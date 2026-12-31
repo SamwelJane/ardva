@@ -6,6 +6,7 @@ query protocol, which accepts several statements and PL/pgSQL bodies in one call
 
 import os
 from pathlib import Path
+from typing import Any
 
 from alembic import op
 
@@ -14,6 +15,6 @@ SQL_DIR = Path(os.environ.get("ARDVA_SQL_DIR", Path(__file__).resolve().parents[
 
 def run(name: str) -> None:
     sql = (SQL_DIR / name).read_text(encoding="utf-8")
-    raw = op.get_bind().connection.driver_connection
+    raw: Any = op.get_bind().connection.driver_connection
     with raw.cursor() as cur:
         cur.execute(sql)

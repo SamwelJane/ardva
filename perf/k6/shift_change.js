@@ -1,6 +1,8 @@
 // Peak shift-change load: many people sign in within minutes, open their tasks and home page, look up records
 // and a dashboard. Run against a validation copy loaded with the volume data (backend/tests/perf), never production.
 //   k6 run -e BASE_URL=https://ardva-val.example -e COMPANY=DEMO -e PASSWORD=... -e USERS=operator.001,operator.002 shift_change.js
+// USERS: at least 120 accounts, because one account may sign in 10 times a minute. MINUTES (default 12) shortens a trial run.
+// RATE (default 10) is the people arriving per second at the peak.
 // Accounts: test accounts without a second factor in the validation company (mfa_required off for the test).
 import http from "k6/http";
 import { check, group, sleep } from "k6";
@@ -9,10 +11,12 @@ const BASE = __ENV.BASE_URL;
 const USERS = (__ENV.USERS || "").split(",").filter(Boolean);
 const H = { headers: { "Content-Type": "application/json", "X-Ardva-Client": "web" } };
 
+const M = Number(__ENV.MINUTES || 12) * 5;  // seconds per twelfth
+const RATE = Number(__ENV.RATE || 10);
 export const options = {
   scenarios: {
     shift_change: { executor: "ramping-arrival-rate", startRate: 1, timeUnit: "1s", preAllocatedVUs: 200, maxVUs: 400,
-                    stages: [{ target: 10, duration: "2m" }, { target: 10, duration: "8m" }, { target: 1, duration: "2m" }] },
+                    stages: [{ target: RATE, duration: `${2 * M}s` }, { target: RATE, duration: `${8 * M}s` }, { target: 1, duration: `${2 * M}s` }] },
   },
   thresholds: {
     "http_req_failed": ["rate<0.01"],

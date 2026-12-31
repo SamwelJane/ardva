@@ -29,7 +29,7 @@ from __future__ import annotations
 import calendar
 import datetime as dt
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -276,7 +276,7 @@ class KpiEngine:
                 continue
             if kpi.position == "live" and str(month) != str(last_complete_month(tz, now)):
                 continue  # a position from today is not the position of an older month end
-            live = Kpi(**{**kpi.__dict__, "position": None}) if kpi.position == "live" else kpi
+            live = replace(kpi, position=None) if kpi.position == "live" else kpi
             v = self.compute(db, live, month, tz, now, modules)
             note = v.get("state_note")
             if kpi.position == "live":

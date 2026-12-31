@@ -3,6 +3,7 @@ request's network details."""
 
 from __future__ import annotations
 
+import ipaddress
 from dataclasses import dataclass
 
 from fastapi import Request, Response
@@ -32,12 +33,14 @@ from app.services.quality_records import QualityRecordsService
 from app.services.warehouse import WarehouseService
 from app.services.training import TrainingService
 from app.services.platform import PlatformService
+from app.services.sso import SsoService
 
 
 @dataclass
 class Services:
     settings: Settings
     auth: AuthService
+    sso: SsoService
     platform: PlatformService
     users: UserService
     roles: RoleService
@@ -73,8 +76,16 @@ def services(request: Request) -> Services:
     return request.app.state.services
 
 
+def _address(host: str | None) -> str | None:
+    """The caller's IP address, or nothing when a proxy passed on something else: that must not stop a sign-in."""
+    try:
+        return str(ipaddress.ip_address(host or ""))
+    except ValueError:
+        return None
+
+
 def meta(request: Request) -> RequestMeta:
-    return RequestMeta(ip=request.client.host if request.client else None,
+    return RequestMeta(ip=_address(request.client.host if request.client else None),
                        user_agent=request.headers.get("user-agent"))
 
 

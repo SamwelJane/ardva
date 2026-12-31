@@ -9,18 +9,16 @@ VALUES (:name, :prefix, :key_sha256, CAST(:scopes AS text[]), :expires_on, :user
 RETURNING id
 
 -- name: list_api_keys
-SELECT k.id, k.name, k.prefix, k.scopes, k.expires_on, k.created_at, k.last_used_at, k.revoked_at, k.revoke_reason, k.row_version,
+SELECT k.id, k.name, k.prefix, k.scopes, k.expires_on, k.created_at, k.revoked_at, k.revoke_reason, k.row_version,
        u.full_name AS created_by_name, k.revoked_at IS NULL AND k.expires_on >= current_date AS usable,
-       (SELECT count(*) FROM integration.api_access a WHERE a.key_id = k.id AND a.at >= now() - interval '30 days') AS calls_30_days
+       (SELECT count(*) FROM integration.api_access a WHERE a.key_id = k.id AND a.at >= now() - interval '30 days') AS calls_30_days,
+       (SELECT max(a.at) FROM integration.api_access a WHERE a.key_id = k.id) AS last_used_at
   FROM integration.api_key k JOIN core.app_user u ON u.id = k.created_by ORDER BY k.created_at DESC
 
 -- name: revoke_api_key
 UPDATE integration.api_key SET revoked_at = clock_timestamp(), revoked_by = :user_id, revoke_reason = :reason
  WHERE id = :key_id AND revoked_at IS NULL AND row_version = :row_version
 RETURNING row_version
-
--- name: touch_api_key
-UPDATE integration.api_key SET last_used_at = clock_timestamp() WHERE id = :key_id AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')
 
 -- name: log_api_access
 INSERT INTO integration.api_access (key_id, method, path, status, rows) VALUES (:key_id, :method, :path, :status, :rows)

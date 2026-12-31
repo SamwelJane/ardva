@@ -24,7 +24,9 @@ from tests.test_services import make_tx  # noqa: E402
 
 pytestmark = requires_pg
 DB = "ardva_owasptest"
-OPEN = {"/health", "/api/v1/auth/sign-in", "/api/v1/auth/badge-sign-in", "/api/v1/platform/sign-in", "/api/v1/platform/auth/sign-in"}
+# The API documentation is open in development only; test_headers_and_docs checks it is off in production.
+DOCS = {"/api/docs", "/api/openapi.json"}
+OPEN = DOCS | {"/health", "/api/v1/auth/sign-in", "/api/v1/auth/badge-sign-in", "/api/v1/platform/sign-in", "/api/v1/platform/auth/sign-in"}
 
 
 def settings(env="development"):
@@ -94,5 +96,5 @@ def test_headers_and_docs(app):
     assert r.headers["X-Frame-Options"] == "DENY" and r.headers["X-Content-Type-Options"] == "nosniff" and r.headers["Cache-Control"] == "no-store"
     prod = create_app(settings("production"), make_tx("ardva_app", DB), make_tx("ardva_platform", DB))
     c = TestClient(prod)
-    assert c.get("/api/docs").status_code == 404
+    assert [c.get(p).status_code for p in sorted(DOCS)] == [404, 404]
     assert "Strict-Transport-Security" in c.get("/health").headers

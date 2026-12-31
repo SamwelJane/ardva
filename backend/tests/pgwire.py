@@ -111,6 +111,8 @@ class Connection:
             self.sock.connect(f"{host}/.s.PGSQL.{port}")
         else:  # TCP, e.g. the CI service container (trust authentication)
             self.sock = socket.create_connection((host, port), timeout=30)
+            self.sock.settimeout(None)  # the limit is for connecting; a large load is one long statement
+            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)  # else every query waits about 40 ms for an ACK
         body = struct.pack(">I", 196608) + b"user\0" + user.encode() + b"\0database\0" + dbname.encode() + b"\0\0"
         self.sock.sendall(struct.pack(">I", len(body) + 4) + body)
         self._until_ready()

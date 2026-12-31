@@ -1,0 +1,44 @@
+# The API is reached only through the web tier; the worker and the jobs accept nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default
+  labels: {{- include "ardva.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }} } }
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-api
+  labels: {{- include "ardva.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: {{ include "ardva.selector" (dict "root" . "part" "api") | fromYaml | toJson }} }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: {{ include "ardva.selector" (dict "root" . "part" "web") | fromYaml | toJson }} } }]
+      ports: [{ port: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- include "ardva.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: {{ include "ardva.selector" (dict "root" . "part" "web") | fromYaml | toJson }} }
+  policyTypes: [Ingress]
+  ingress: [{ ports: [{ port: http }] }]
+{{- range $part := list "api" "web" }}
+{{- if gt (int (index $.Values $part).replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $.Release.Name }}-{{ $part }}
+  labels: {{- include "ardva.labels" $ | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector: { matchLabels: {{ include "ardva.selector" (dict "root" $ "part" $part) | fromYaml | toJson }} }
+{{- end }}
+{{- end }}

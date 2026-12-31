@@ -14,6 +14,7 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.api.v1.admin import spreadsheet_safe  # noqa: E402
 from app.core.config import Settings  # noqa: E402
 from app.db.base import Context  # noqa: E402
 from app.domain import audit_chain  # noqa: E402
@@ -39,7 +40,7 @@ def client(tmp_path_factory):
     secret = totp.new_secret()
     with platform_tx(Context()) as db:
         sid = db.sql("INSERT INTO platform.staff (email, full_name, password_hash) VALUES ($1,$2,$3) RETURNING id",
-                     "ops@ardva.test", "Ops Person", passwords.hash_password("platform-staff-passphrase-1"))[0]["id"]
+                     "ops@ardva.example", "Ops Person", passwords.hash_password("platform-staff-passphrase-1"))[0]["id"]
         db.sql("UPDATE platform.staff SET mfa_secret_enc = $1, mfa_enabled = true WHERE id = $2",
                box.seal(secret, context=f"staff:{sid}"), str(sid))
     from tests.test_services import make_tx
@@ -62,13 +63,13 @@ def test_security_headers(client):
 def test_full_foundation_flow(client):
     staff = TestClient(client.app)
     assert staff.post("/platform/v1/sign-in", headers=H,
-                      json={"email": "ops@ardva.test", "password": "platform-staff-passphrase-1"}).json()["stage"] == "mfa"
+                      json={"email": "ops@ardva.example", "password": "platform-staff-passphrase-1"}).json()["stage"] == "mfa"
     assert staff.get("/platform/v1/tenants").status_code == 403
     code = totp.code_at(client.staff_secret, totp.current_step())
     assert staff.post("/platform/v1/mfa", headers=H, json={"code": code}).status_code == 200
     made = staff.post("/platform/v1/tenants", headers=H, json={
         "code": "ALPHA", "name": "Demo Company Alpha (test)", "is_demo": True, "admin_username": "admin.alpha",
-        "admin_full_name": "Alpha Administrator", "admin_email": "admin@alpha.test"})
+        "admin_full_name": "Alpha Administrator", "admin_email": "admin@alpha.example"})
     assert made.status_code == 201, made.text
     temp = made.json()["admin_temporary_password"]
 
@@ -110,6 +111,9 @@ def test_full_foundation_flow(client):
 
     export = admin.get("/api/v1/audit/export?format=json")
     assert export.status_code == 200 and "attachment" in export.headers["content-disposition"]
+    as_csv = admin.get("/api/v1/audit/export?format=csv")
+    assert as_csv.status_code == 200 and as_csv.text.startswith("id,occurred_at")
+    assert [spreadsheet_safe(v) for v in ("=1+1", "@x", "-1", "plain", None, 5)] == ["'=1+1", "'@x", "'-1", "plain", None, 5]
     rows = export.json()
     assert audit_chain.verify(rows).ok
     assert admin.post("/api/v1/audit/verify", headers=H).status_code == 403, "company admin has no audit.verify"
@@ -120,7 +124,7 @@ def test_full_foundation_flow(client):
     r = admin.put("/api/v1/modules/documents", headers=H, json={
         "enabled": True, "row_version": docs["row_version"], "reason": "Validated",
         "signature": {"password": "copper-river-lantern-74"}})
-    assert r.json()["roles_added"] == 10
+    assert r.json()["roles_added"] == 11
     assert any(p["code"] == "docs.release" for p in admin.get("/api/v1/permissions").json())
     r = admin.get("/api/v1/documents")
     assert r.status_code == 403 and r.json()["error"]["details"]["permission"] == "docs.read"

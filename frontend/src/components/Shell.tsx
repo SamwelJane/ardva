@@ -39,6 +39,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         { to: "/admin/roles", label: "Roles", permission: "users.read" },
         { to: "/admin/departments", label: "Sites and departments" },
         { to: "/admin/settings", label: "Security settings", permission: "settings.manage" },
+        { to: "/admin/sso", label: "Single sign-on", permission: "settings.manage" },
         { to: "/admin/modules", label: "Module switches", permission: "modules.manage" },
         { to: "/admin/numbering", label: "Record numbering", permission: "numbering.manage" },
         { to: "/admin/support", label: "Support access", permission: "support.grant" },

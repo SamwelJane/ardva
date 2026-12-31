@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Protocol
 
+from app.core.config import Settings
 from app.db.base import Db
 from app.domain.errors import DomainError, Invalid, NotFound
 from app.domain.policy import Principal, require
@@ -54,7 +55,7 @@ class Storage(Protocol):
 
 class LocalStorage:
     """Files on a local or mounted volume (on-premise and development).
-    The cloud uses an S3-compatible store with the same interface."""
+    The cloud uses an S3-compatible store with the same interface (S3Storage)."""
 
     def __init__(self, root: str) -> None:
         self.root = Path(root)
@@ -77,6 +78,15 @@ class LocalStorage:
 
     def get(self, key: str) -> bytes:
         return self._path(key).read_bytes()
+
+
+def make_storage(settings: Settings) -> Storage:
+    """The file store the settings name; the API and the worker must use the same one."""
+    if settings.file_storage == "s3":
+        from app.integrations.object_store import S3Storage
+        return S3Storage(settings.s3_bucket, prefix=settings.s3_prefix, endpoint_url=settings.s3_endpoint_url,
+                         region=settings.s3_region, kms_key_id=settings.s3_kms_key_id)
+    return LocalStorage(settings.file_storage_dir)
 
 
 ALLOWED_TYPES = {"application/pdf", "image/png", "image/jpeg", "image/tiff", "text/csv", "text/plain",
@@ -106,13 +116,17 @@ class FileService:
         return {"id": row["id"], "sha256": digest, "size_bytes": len(data)}
 
     def download(self, db: Db, state: AuthState, file_id: uuid.UUID, pending: Pending) -> tuple[dict, bytes | None]:
-        """Checks the checksum on every read; a mismatch is logged and nothing is served."""
+        """Checks the checksum on every read; a mismatch or a missing file is logged and nothing is served."""
         meta = db.one("get_file", file_id=file_id)
         if meta is None:
             raise NotFound("The file was not found.")
-        data = self.storage.get(meta["storage_key"])
-        if hashlib.sha256(data).hexdigest() != meta["sha256"]:
-            log(db, "FILE_INTEGRITY_FAILED", table="core.file_object", record=file_id)
+        try:
+            data = self.storage.get(meta["storage_key"])
+        except FileNotFoundError:
+            data = None
+        if data is None or hashlib.sha256(data).hexdigest() != meta["sha256"]:
+            log(db, "FILE_INTEGRITY_FAILED", table="core.file_object", record=file_id,
+                details={"cause": "missing" if data is None else "checksum"})
             pending.fail(IntegrityFailure("The stored file does not match its checksum. "
                                           "Quality assurance has been notified."))
             return meta, None

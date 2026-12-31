@@ -273,6 +273,11 @@ def verify_audit(request: Request, svc: Services = Depends(services)):
         return svc.audit.verify(db, st.principal)
 
 
+def spreadsheet_safe(value: object) -> object:
+    """Text that a spreadsheet would run as a formula gets a leading apostrophe. The JSON export stays exact."""
+    return f"'{value}" if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
+
+
 @router.get("/audit/export")
 def export_audit(request: Request, format: str = Query("json", pattern="^(json|csv)$"),
                  date_from: dt.datetime | None = None, date_to: dt.datetime | None = None,
@@ -291,7 +296,7 @@ def export_audit(request: Request, format: str = Query("json", pattern="^(json|c
                "signature_id", "prev_hash", "hash"]
     writer.writerow(columns)
     for row in rows:
-        writer.writerow([row.get(c) for c in columns])
+        writer.writerow([spreadsheet_safe(row.get(c)) for c in columns])  # nosemgrep: csv-writer-injection
     return StreamingResponse(iter([buffer.getvalue()]), media_type="text/csv", headers={
         "Content-Disposition": f'attachment; filename="audit-{tenant_code}-{stamp}.csv"'})
 

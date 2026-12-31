@@ -365,3 +365,29 @@ module switched on (the module switch and the backend checks are unchanged). If 
 is off, the screen falls back to its own module, so switching a module off never hides another module's screens.
 `docs/modules.md` is generated from the same list, so the documented classification and the menu cannot drift
 apart; sub-modules without a screen are shown as such rather than left out.
+
+## ADR-034 Single sign-on is OpenID Connect, linked by the person, and never signs a record
+
+The adapter foreseen in ADR-004 is built for OpenID Connect (code flow with PKCE; Entra ID, Google, Keycloak and
+others). SAML is not built: a company that has only SAML puts a broker such as Keycloak in front. Each person links
+their own directory account after signing in and giving their password again. Accounts are never matched by e-mail,
+because whoever controls an address in the directory could then take over an account here. Signing in returns to a
+page of the web app, which posts the code, so the session cookies stay `SameSite=Strict`. The directory's second
+factor replaces ours only when the company chooses it and the token says one was used. Electronic signatures still ask
+for the password (and code) of this system, so everyone keeps one. Only RS256, PS256 and ES256 tokens are accepted,
+and the client secret is sent only to the directory it was entered for. An administrator can unlink an account; that
+ends its sessions.
+
+## ADR-035 Files go to a volume or to an S3-compatible store
+
+`ARDVA_FILE_STORAGE` chooses `local` (on-premise default) or `s3`. The database keeps each file's SHA-256 as before
+and it is checked at every download; uploads also send the checksum to the store. A missing or altered file is an
+integrity failure and is logged; a store that does not answer is an outage and says so. Production refuses a store
+without TLS. `python -m app.cli copy-files` moves an installation from a volume and reads every copy back.
+
+## ADR-036 The cloud runs the same images from a Helm chart, on a platform made by Terraform
+
+The chart (`deploy/helm/ardva`) suits any Kubernetes; the Terraform (`deploy/cloud/terraform`) is for AWS: EKS Auto
+Mode, RDS PostgreSQL 16 and S3. The region has no default because it is the client's data protection decision. The
+migration job runs as the managed database's administrator, which is not a superuser. The application's cloud identity
+may read and add files but not delete them.

@@ -1,5 +1,5 @@
 # Local development and demonstration only. Validation and production use the
-# Helm chart / installer built from the same images (see docs/operations.md).
+# Helm chart (deploy/helm, deploy/cloud) or the installer (deploy/onprem) built from the same images.
 name: ardva
 services:
   db:
@@ -31,6 +31,7 @@ services:
       ARDVA_BADGE_PEPPER: ${ARDVA_BADGE_PEPPER:?set in deploy/.env}
       ARDVA_COOKIE_SECURE: "false"
       ARDVA_FILE_STORAGE_DIR: /data/files
+      ARDVA_PUBLIC_URL: ${ARDVA_PUBLIC_URL:-http://localhost:8080}
     volumes: [files:/data/files]
     depends_on: { migrate: { condition: service_completed_successfully } }
 
@@ -44,6 +45,7 @@ services:
       ARDVA_FILE_STORAGE_DIR: /data/files
     volumes: [files:/data/files]
     command: ["python", "-m", "app.worker", "--every", "300"]
+    healthcheck: { disable: true }  # the image's check asks the API's port, which a worker does not have
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   web:

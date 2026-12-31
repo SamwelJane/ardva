@@ -206,16 +206,19 @@ Stream C is complete.
 | Performance | `backend/tests/perf/test_volumes.py` (a large site's year: 3,600 deviations, 1,200 CAPA, 6,000 batches, 12,000 work orders, 3,000 calibrations) with targets; k6 scenarios for shift change and month end in `perf/k6`; results in `docs/performance.md` |
 | Security | Tenancy separation over the whole catalogue (`db/tests/test_tenancy.sql`); OWASP checks generated from the route table (`tests/test_owasp_http.py`); bandit, semgrep, pip-audit, npm audit and trivy in CI; ZAP baseline nightly; sign-in rate limits in the application and at the edge; the penetration test plan and findings register in `docs/security.md` |
 | Disaster recovery | WAL archiving (archive at least every 5 minutes, RPO 15 min), nightly base backup with a manifest, point-in-time restore (`deploy/dr`); `dr_rehearsal.sh` restores to a time and verifies every company's audit chain and the counts at that time (last run in `docs/validation/dr-rehearsal.txt`) |
+| Single sign-on | OpenID Connect (Entra ID, Google, Keycloak and others): settings under Administration, each person links their own account with their password, an administrator can unlink it; signatures still need the password of this system (ADR-034). SAML only through a broker such as Keycloak. Needs `ARDVA_PUBLIC_URL` |
+| File storage | A volume or an S3-compatible store (`ARDVA_FILE_STORAGE=s3`), checksums as before; `python -m app.cli copy-files` moves an installation (ADR-035) |
+| Cloud package | `deploy/helm/ardva` (chart) and `deploy/cloud` (Terraform for AWS, runbook). Checked for validity; not yet applied to a cloud account (ADR-036) |
 | On-premise package | `deploy/onprem`: Compose stack with TLS, WAL archive and nightly backups; `install.sh` checks the server, writes secrets once, loads images (offline from a tarball) and ends with the installation qualification report (`iq/iq_check.py` against `iq/approved-configuration.json`) |
 
 ## Phase P4: validation and pilot
 
 | Part | What is in it |
 | --- | --- |
-| Requirements and risk | `validation/requirements.csv`: 114 numbered user requirements, each with its clause, specification and tests, rated for patient safety, product quality and data integrity; the highest rating sets the test depth (proposed by the build team, for the validation lead and GMP expert to review) |
+| Requirements and risk | `validation/requirements.csv`: 117 numbered user requirements, each with its clause, specification and tests, rated for patient safety, product quality and data integrity; the highest rating sets the test depth (proposed by the build team, for the validation lead and GMP expert to review) |
 | Operational qualification | `validation/oq/run_oq.py` runs the database, backend and browser suites (and the DR rehearsal with `--with-dr`), keeps every log and screenshot with its SHA-256 and records one outcome per check; a check that could not run is "not executed", never passed. Also a CI job on the nightly schedule |
 | Validation package | `validation/build_docs.py` builds from the register and a run: requirements and risk, traceability matrix, Part 11 and Annex 11 matrix, OQ report (PDF/A) and validation summary (PDF/A, with test deviations, open items and the release decision for Ardva QA to sign). The last build is in `docs/validation/generated` |
-| Open items | `validation/open-items.csv`: everything not done yet, marked "Not done": the checks that run only in CI, the penetration test, agreed performance targets, a migration rehearsal with real data, single sign-on, object storage, the mobile-number screen and the cloud Helm chart. The validation summary lists them; it says "not ready for release" while any is open |
+| Open items | `validation/open-items.csv`: everything not done yet, marked "Not done": the penetration test, agreed performance targets, a migration rehearsal with real data, the first cloud installation and the checks CI still has to confirm. The validation summary lists them; it says "not ready for release" while any is open |
 | Client PQ in the system | Data analytics → Validation protocols: seven PQ templates of the client pack (access and signatures, documents and training, deviations/CAPA/change, batch record and release, warehouse, engineering, dashboards and reports); QA approves a protocol before execution; testers record each step's actual result in order, raise a test deviation for each failed step and sign the run as executed; QA closes test deviations (with the retest decision) and the protocol with its result; the report prints as PDF/A. Roles: Validation tester (new); Validation lead prepares protocols; QA governance approves |
 | Training company | A demo company provisioned in the platform console; `python -m app.cli training-accounts` makes one trainee per standard role in the administrator's name; `demo-history` loads the year. Guides and the training plan in `docs/training` |
 | Pilot runbook | `docs/pilot/runbook.md`: before the visit, installation and IQ, migration, training, the client's PQ, and the exit criteria of P4; `docs/validation/client-pack.md` lists what each client receives |
@@ -240,13 +243,14 @@ sub-modules have a screen; the other 37 say "No screen yet".
 ## Layout
 
 ```
-db/sql/            reviewed SQL migrations (0001 roles ... 0029 validation testing) and cluster files
+db/sql/            reviewed SQL migrations (0001 roles ... 0030 single sign-on) and cluster files
 db/tests/          database tests (run.sh)
 backend/app/       domain (pure rules), security, db (named queries), services, api
 backend/tests/     unit tests, cross-checks against PostgreSQL, service and API tests
 backend/migrations Alembic, running the files in db/sql
 frontend/src/      React app; frontend/e2e/ browser test
-deploy/            Dockerfiles, nginx, docker-compose; dr/ backup and restore; onprem/ installer and IQ
+deploy/            Dockerfiles, nginx, docker-compose; dr/ backup and restore; onprem/ installer and IQ;
+                   helm/ and cloud/ for Kubernetes and AWS
 perf/k6/           load scenarios (shift change, month end)
 validation/        requirements register, open items, OQ runner, validation package builder
 docs/              decision records, validation traceability, SDLC, performance, security
@@ -262,7 +266,7 @@ and `db/sql/cluster_*.sql` once per cluster; `db/apply.sh` does this for tests.
 export PGHOST=/tmp PGPORT=5432 PGUSER=postgres     # or localhost for TCP
 ./db/tests/run.sh                                     # database tests
 cd backend && pip install -r requirements-dev.txt && pytest -q
-ARDVA_TEST_DRIVER=sqlalchemy pytest -q tests/test_services.py tests/test_api.py
+ARDVA_TEST_DRIVER=sqlalchemy pytest -q tests/test_services.py tests/test_api.py tests/test_sso.py
 cd ../frontend && npm install && npm run typecheck && npm run build
 python e2e/test_foundation_ui.py e2e/screens       # needs Playwright and Chromium
 python e2e/test_personnel_ui.py e2e/screens        # and the other e2e/test_*_ui.py files
@@ -290,23 +294,30 @@ company code, the administrator's user name and the temporary password returned.
 
 | Check | Where it ran | Result at hand-over |
 | --- | --- | --- |
-| Database tests (`db/tests`) | PostgreSQL 16.15 | foundation 62, documents and logbooks 33, library and training 21, output and worker 8, personnel 21, paper pages 27, quality 27, quality records 31, warehouse and production 29, stability, OOT and serials 27, engineering 27, monitoring, cleaning, pest control and waste 19, KPI targets and month-end values 12, governance 18, numbered reports 21, role sync 10, migration loads 18, integrations 19, tenancy separation 9, validation testing 21: all 460 passed |
-| Backend tests with the minimal test client | Python 3.13, PostgreSQL 16.15, Tesseract 5.3.4, pikepdf 10.16 | 1013 passed (run by the OQ runner), including the reconciliation test on twelve months of demo history and every SQL query run as the application and the reporting store; 4 skipped: the HTTP tests (FastAPI is not installed here) and the volume run (opt-in) |
-| Volume run (`ARDVA_PERF=1`) | the same container | every target met after the fix (`docs/performance.md`) |
-| Disaster recovery rehearsal | PostgreSQL 16.15 binaries | passed: restored to the target time, counts equal, nothing after the target, audit chain verified (`docs/validation/dr-rehearsal.txt`) |
-| Installation qualification | against a database migrated file by file | SQL files, role templates and row-level security pass; the migration check needs Alembic's table and the WAL check a production server, as expected here |
-| Each SQL file in one transaction (as Alembic runs them) | PostgreSQL 16.15 | all 28 applied |
-| Static type check (mypy), ruff with the pinned rules | Python 3.13 | no errors |
-| Frontend build (esbuild) and browser tests, desktop and phone | Chromium 158 | foundation 48, documents and logbooks 58, training and library 24, personnel and calculated columns 40, paper pages 34, deviations and CAPAs 26, quality records 28, warehouse and production 60, stability, trends and serials 42, engineering 40, dashboards and KPIs 64, governance 18, numbered reports 22, migration loads 16, integrations 18, validation runs 26, modules and sub-modules in the menu 36: all 600 passed |
-| veraPDF, FastAPI routes (API, OWASP and external API tests), SQLAlchemy driver, Alembic, `tsc` with React types, bandit, semgrep, trivy, ZAP, k6, container builds | CI only | not run here: package installs and the network are blocked in this environment |
+| Database tests (`db/tests`) | PostgreSQL 16 | all 21 suites passed |
+| Backend tests with the minimal test client | Python 3.12, PostgreSQL 16 | 1,058 passed, 2 skipped (the S3 round trip and the volume run, both run separately) |
+| File storage round trip and `copy-files` | Versity S3 Gateway 1.12 | passed |
+| Services, API, OWASP, integrations and single sign-on with the production driver | SQLAlchemy, psycopg | 57 passed |
+| Alembic on an empty database, then the IQ check; `init-database` as an administrator who is not a superuser | PostgreSQL 16 | passed (WAL archiving is checked on the real server) |
+| Browser tests, desktop and phone, with replies at once and 200 ms late | Chromium | all 18 suites passed |
+| `tsc`, mypy, ruff, bandit, semgrep, npm audit | this release | no findings |
+| pip-audit | this release | one finding without a fix (Pillow, SEC-003): Ardva security decides |
+| veraPDF | 4 sample prints | all pass as PDF/A-2b |
+| Disaster recovery rehearsal | PostgreSQL 16 | passed |
+| Images, Compose stack | Docker | both images build; the stack starts, signs in and switches modules on |
+| Helm chart, Terraform | kubeconform (Kubernetes 1.34), `terraform validate` | valid; not applied to a cloud account |
+| Volume run and k6 | a laptop | 16 of 17 volume targets met; load targets met at 2 people a second, not at 10 (`docs/performance.md`) |
+| trivy (both images), ZAP baseline | the built images and the running stack | no fixable high or critical finding; ZAP 61 passed, 0 failed, 1 informational warning |
+
+These ran on 31 December 2026 on a developer's computer, before the changes were committed. The validation package in
+`docs/validation/generated` is still that of release 1.4.0: run the OQ on the committed release candidate and build
+it again (`docs/pilot/runbook.md`, section 1).
 
 ## Not done yet
 
-Marked "Not done" in `validation/open-items.csv` and listed in the validation summary: the checks that run only
-in CI (FastAPI routes, production driver, Alembic, `tsc`, veraPDF, bandit, semgrep, dependency and container
-scans, ZAP, k6, image builds, nightly jobs); the independent penetration test; performance targets agreed with
-the client; a migration rehearsal with the client's real data; single sign-on; S3-compatible storage; a screen
-for a person's mobile number (the API is `POST /api/v1/users/{id}/mobile`); the Helm chart and Terraform for the
-cloud. Also not built: idempotency keys and ETag headers; a worker queue; OpenTelemetry; the platform console
-screens and the logged support view; a QR code on the authenticator set-up screen; the large breached-password
-list.
+In `validation/open-items.csv`: the independent penetration test; performance targets agreed with the client, after
+the full load run on the validation environment; a migration rehearsal with the client's real data; the first
+installation on AWS; a green CI run of this release. Also not built: SAML without a broker; idempotency keys and ETag
+headers; a worker queue; OpenTelemetry; the platform console screens and the logged support view; a QR code on the
+authenticator set-up screen; the large breached-password list; a monthly schedule for new audit partitions
+on-premise (a year is made ahead, and a default partition catches the rest).

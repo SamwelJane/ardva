@@ -31,6 +31,7 @@ services:
     image: ardva/api:${ARDVA_VERSION}
     restart: unless-stopped
     environment: &app
+      WEB_CONCURRENCY: "4"  # API processes: one for each CPU core of the 4 vCPU server
       ARDVA_ENVIRONMENT: production
       ARDVA_DATABASE_URL: postgresql+psycopg://ardva_app:${ARDVA_APP_PASSWORD}@db:5432/ardva
       ARDVA_PLATFORM_DATABASE_URL: postgresql+psycopg://ardva_platform:${ARDVA_PLATFORM_PASSWORD}@db:5432/ardva
@@ -39,6 +40,15 @@ services:
       ARDVA_BADGE_PEPPER: ${ARDVA_BADGE_PEPPER}
       ARDVA_COOKIE_SECURE: "true"
       ARDVA_FILE_STORAGE_DIR: /data/files
+      # optional, in .env: the site's address (needed for single sign-on) and an S3-compatible store for the files
+      ARDVA_PUBLIC_URL: ${ARDVA_PUBLIC_URL:-}
+      ARDVA_FILE_STORAGE: ${ARDVA_FILE_STORAGE:-local}
+      ARDVA_S3_BUCKET: ${ARDVA_S3_BUCKET:-}
+      ARDVA_S3_PREFIX: ${ARDVA_S3_PREFIX:-}
+      ARDVA_S3_ENDPOINT_URL: ${ARDVA_S3_ENDPOINT_URL:-}
+      ARDVA_S3_REGION: ${ARDVA_S3_REGION:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       ARDVA_SMTP_HOST: ${ARDVA_SMTP_HOST:-}
       ARDVA_SMTP_USER: ${ARDVA_SMTP_USER:-}
       ARDVA_SMTP_PASSWORD: ${ARDVA_SMTP_PASSWORD:-}
@@ -56,6 +66,7 @@ services:
       ARDVA_WORKER_DATABASE_URL: postgresql+psycopg://ardva_worker:${ARDVA_APP_PASSWORD}@db:5432/ardva
     volumes: [files:/data/files]
     command: ["python", "-m", "app.worker", "--every", "300"]
+    healthcheck: { disable: true }  # the image's check asks the API's port, which a worker does not have
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   web:

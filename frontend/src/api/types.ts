@@ -22,7 +22,14 @@ export type User = {
   id: string; username: string; full_name: string; email: string | null; job_title: string | null;
   department_id: string | null; department_name: string | null; status: "active" | "locked" | "disabled";
   mfa_enabled: boolean; must_change_password: boolean; last_sign_in_at: string | null; row_version: number;
-  roles: RoleRef[];
+  roles: RoleRef[]; mobile: string | null; sso_linked: boolean;
+};
+
+export type SsoLink = { offered: boolean; issuer: string | null; linked: boolean; linked_at: string | null };
+
+export type SsoSettings = {
+  issuer: string; client_id: string; has_secret: boolean; trust_mfa: boolean; enabled: boolean;
+  redirect_uri: string; row_version: number;
 };
 
 export type Role = {

@@ -200,10 +200,12 @@ export function QualityRecord({ kind, id, specs = SPECS }: { kind: string; id: s
       ? o.step.post(rec, o.row, body)
       : [`${b.api}/${kind}/${id}/${o.step.action}`,
          o.row ? (o.step.noVersion ? { ...body, child_id: o.row.id } : { ...body, child_id: o.row.id, row_version: o.row.row_version }) : o.step.noVersion ? body : { ...body, row_version: rec.row_version }];
+    setNotice(null);  // the last step's notice must not look like the answer to this one
     await api.post(url, finalBody);
     setOpen(null); setSigning(false);
+    // the record is shown as it now stands before it is said to be done, so the next step offered is the right one
+    await data.reload();
     setNotice(o.step.done);
-    void data.reload();
   };
   const submit = async () => {
     if (!open) return;

@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import ext
 from app.api.deps import Services
-from app.api.v1 import (admin, analytics, auth, documents, engineering, governance, output, paper, personnel, platform, production, quality, reports, migration, integrations, validation,
+from app.api.v1 import (admin, sso, analytics, auth, documents, engineering, governance, output, paper, personnel, platform, production, quality, reports, migration, integrations, validation,
                         quality_records, training, warehouse)
 from app.core.config import CLIENT_HEADER, Settings
 from app.db.base import TxFactory
@@ -18,7 +18,7 @@ from app.domain.errors import DomainError
 from app.security.tokens import SecretBox
 from app.services.admin import (ModuleService, NumberingService, OrgService, RoleService, SettingsService,
                                 SignatureService, SupportService, UserService)
-from app.services.audit_files import AuditService, FileService, LocalStorage
+from app.services.audit_files import AuditService, FileService, make_storage
 from app.services.auth import AuthService
 from app.services.documents import DocumentService
 from app.services.logbooks import LogbookService
@@ -39,6 +39,7 @@ from app.services.quality_records import QualityRecordsService
 from app.services.warehouse import WarehouseService
 from app.services.training import TrainingService
 from app.services.platform import PlatformService
+from app.services.sso import SsoService
 
 log = logging.getLogger("ardva")
 
@@ -75,9 +76,10 @@ def build_services(settings: Settings, app_tx: TxFactory, platform_tx: TxFactory
     governance_service = GovernanceService(auth_service, signatures)
     validation_service = ValidationService(auth_service, signatures)
     analytics_service = AnalyticsService(auth_service, signatures)
-    files = FileService(LocalStorage(settings.file_storage_dir), settings.max_upload_bytes)
+    files = FileService(make_storage(settings), settings.max_upload_bytes)
     return Services(
-        settings=settings, auth=auth_service, platform=PlatformService(platform_tx, box), users=users,
+        settings=settings, auth=auth_service, sso=SsoService(app_tx, box, settings, auth_service),
+        platform=PlatformService(platform_tx, box), users=users,
         roles=RoleService(), org=OrgService(), company_settings=SettingsService(), signatures=signatures,
         modules=ModuleService(auth_service, signatures), numbering=NumberingService(), support=SupportService(),
         audit=AuditService(), files=files, paper=PaperPageService(auth_service, signatures, files),
@@ -105,7 +107,7 @@ def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None
 
     app = FastAPI(title="Ad Solutions API", version="1.0.0-p1",
                   docs_url="/api/docs" if settings.environment == "development" else None,
-                  openapi_url="/api/openapi.json")
+                  openapi_url="/api/openapi.json" if settings.environment == "development" else None)
     app.state.services = build_services(settings, app_tx, platform_tx, reporting_tx)
 
     @app.middleware("http")
@@ -139,6 +141,7 @@ def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None
         return {"status": "ok"}
 
     app.include_router(auth.router)
+    app.include_router(sso.router)
     app.include_router(admin.router)
     app.include_router(documents.router)
     app.include_router(training.router)

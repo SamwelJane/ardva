@@ -114,7 +114,7 @@ function AddPerson({ open, onClose, departments, roles, onDone }: {
   );
 }
 
-type Action = null | "edit" | "disable" | "enable" | "reset-password" | "reset-mfa" | "badge" | "role" | { end: string };
+type Action = null | "edit" | "disable" | "enable" | "reset-password" | "reset-mfa" | "badge" | "mobile" | "unlink-sso" | "role" | { end: string };
 
 function PersonDialog({ user, departments, roles, canManage, onClose, onChanged }: {
   user: User; departments: Department[]; roles: Role[]; canManage: boolean;
@@ -124,6 +124,7 @@ function PersonDialog({ user, departments, roles, canManage, onClose, onChanged 
   const [edit, setEdit] = useState({ full_name: user.full_name, email: user.email ?? "", job_title: user.job_title ?? "",
     department_id: user.department_id ?? "" });
   const [badge, setBadge] = useState({ badge: "", pin: "" });
+  const [mobile, setMobile] = useState(user.mobile ?? "");
   const [role, setRole] = useState({ role_id: "", department_id: "", valid_to: "" });
 
   const run = async (reason: string) => {
@@ -145,6 +146,12 @@ function PersonDialog({ user, departments, roles, canManage, onClose, onChanged 
     } else if (action === "badge") {
       await api.post(`/api/v1/users/${user.id}/badge`, { ...badge, reason });
       onChanged(`Badge and PIN saved for ${user.full_name}.`);
+    } else if (action === "mobile") {
+      await api.post(`/api/v1/users/${user.id}/mobile`, { mobile: mobile.trim() || null, reason });
+      onChanged(mobile.trim() ? `Mobile number saved for ${user.full_name}.` : `Mobile number removed for ${user.full_name}.`);
+    } else if (action === "unlink-sso") {
+      await api.post(`/api/v1/users/${user.id}/sso/unlink`, { reason });
+      onChanged(`${user.full_name}'s company account is unlinked.`);
     } else if (action && typeof action === "object") {
       await api.post(`/api/v1/role-assignments/${action.end}/end`, { reason });
       onChanged(`Role ended for ${user.full_name}.`);
@@ -158,7 +165,8 @@ function PersonDialog({ user, departments, roles, canManage, onClose, onChanged 
   };
 
   const titles: Record<string, string> = { edit: "Save changes", disable: "Disable account", enable: "Enable account",
-    "reset-password": "Reset password", "reset-mfa": "Reset authenticator", badge: "Save badge and PIN" };
+    "reset-password": "Reset password", "reset-mfa": "Reset authenticator", badge: "Save badge and PIN",
+    mobile: "Save mobile number", "unlink-sso": "Unlink company account" };
 
   return (
     <>
@@ -167,6 +175,8 @@ function PersonDialog({ user, departments, roles, canManage, onClose, onChanged 
           <dt>User name</dt><dd>{user.username}</dd>
           <dt>Status</dt><dd><Chip tone={STATUS_TONE[user.status]}>{user.status}</Chip></dd>
           <dt>Authenticator</dt><dd>{user.mfa_enabled ? "Set up" : "Not set up"}</dd>
+          <dt>Mobile number</dt><dd>{user.mobile ?? "—"}</dd>
+          <dt>Company account</dt><dd>{user.sso_linked ? "Linked" : "Not linked"}</dd>
         </dl>
         <h3>Roles</h3>
         <ul className="plain">
@@ -200,6 +210,8 @@ function PersonDialog({ user, departments, roles, canManage, onClose, onChanged 
             <Button onClick={() => setAction("reset-password")}>Reset password</Button>
             {user.mfa_enabled && <Button onClick={() => setAction("reset-mfa")}>Reset authenticator</Button>}
             <Button onClick={() => setAction("badge")}>Badge and PIN</Button>
+            <Button onClick={() => setAction("mobile")}>Mobile number</Button>
+            {user.sso_linked && <Button onClick={() => setAction("unlink-sso")}>Unlink company account</Button>}
           </div>
         ) : <p className="hint">You can change other people's accounts, not your own, and only with the users.manage permission.</p>}
       </Dialog>
@@ -218,6 +230,9 @@ function PersonDialog({ user, departments, roles, canManage, onClose, onChanged 
           <TextField label="PIN" type="password" inputMode="numeric" maxLength={8} value={badge.pin}
                      onChange={(v) => setBadge({ ...badge, pin: v })} hint="4 to 8 digits." />
         </>}
+        {action === "mobile" && <TextField label="Mobile number" type="tel" value={mobile} maxLength={20} onChange={setMobile}
+          hint="With the country code, e.g. +254700000000. SMS notifications go to it. Leave empty to remove it." />}
+        {action === "unlink-sso" && <p>{user.full_name} will be signed out and signs in with their password until they link an account again.</p>}
         {action === "disable" && <p>{user.full_name} will be signed out and cannot sign in until enabled again.</p>}
         {action === "reset-password" && <p>{user.full_name} will be signed out and must choose a new password.</p>}
       </ReasonDialog>

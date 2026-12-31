@@ -179,6 +179,5 @@ class IntegrationService:
     @staticmethod
     def record_call(db: Db, key_id: Any, method: str, path: str, status: int, rows: int | None) -> None:
         db.run("log_api_access", key_id=key_id, method=method, path=path[:300], status=status, rows=rows)
-        db.run("touch_api_key", key_id=key_id)
         if status >= 400:
             log(db, "API_REFUSED", table="integration.api_key", record=key_id, details={"path": path[:300], "status": status})

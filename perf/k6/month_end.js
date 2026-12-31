@@ -8,7 +8,7 @@ const BOARDS = ["executive", "quality", "manufacturing", "laboratory", "engineer
 const H = { headers: { "Content-Type": "application/json", "X-Ardva-Client": "web" } };
 
 export const options = {
-  vus: 25, duration: "10m",
+  vus: 25, duration: `${__ENV.MINUTES || 10}m`,
   thresholds: { "http_req_failed": ["rate<0.01"], "http_req_duration{name:dashboard}": ["p(95)<3000"], "http_req_duration{name:kpi}": ["p(95)<2000"] },
 };
 

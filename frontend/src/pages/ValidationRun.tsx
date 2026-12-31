@@ -35,9 +35,9 @@ export function ValidationRun({ id }: { id: string }) {
   const mine = r.tester_id === me.user.id && r.status === "in_progress" && can("val.execute");
   const next = steps.find((s) => !s.result);
   const failedWithout = steps.filter((s) => s.result === "fail" && !devs.some((d) => d.step_seq === s.seq));
-  const post = async (action: string, body: Record<string, unknown>, done: string) => {
+  const post = async (action: string, body: Record<string, unknown>, done: string, saved?: () => void) => {
     setError(null);
-    try { await api.post(`/api/v1/validation/runs/${id}/${action}`, body); setNotice(done); await run.reload(); return true; }
+    try { await api.post(`/api/v1/validation/runs/${id}/${action}`, body); saved?.(); await run.reload(); setNotice(done); return true; }
     catch (e) { setError(e as ApiError); return false; }
   };
   return (
@@ -65,7 +65,8 @@ export function ValidationRun({ id }: { id: string }) {
           <TextArea label="Actual result" value={actual} onChange={setActual} />
           <SelectField label="Result" value={result} onChange={setResult} options={[{ value: "pass", label: "Pass" }, { value: "fail", label: "Fail" }, { value: "na", label: "Not applicable (say why)" }]} />
           <Button variant="primary" disabled={actual.trim().length < 2} onClick={async () => {
-            if (await post("record_step", { step_seq: next.seq, actual, result }, `Step ${next.seq} recorded.`)) { setActual(""); setResult("pass"); }
+            // cleared as soon as it is saved, so what the tester types next for the following step is never wiped
+            await post("record_step", { step_seq: next.seq, actual, result }, `Step ${next.seq} recorded.`, () => { setActual(""); setResult("pass"); });
           }}>Record step {next.seq}</Button>
           <p className="hint">Recorded steps cannot be changed. If a step was recorded wrongly, invalidate the run with the reason and start a new one.</p></div>}
         {mine && !next && (failedWithout.length > 0

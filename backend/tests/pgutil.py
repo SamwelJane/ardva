@@ -4,6 +4,7 @@ user may create databases; the tests are skipped when none is reachable."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -30,7 +31,15 @@ requires_pg = pytest.mark.skipif(not available(), reason="no PostgreSQL reachabl
 
 
 def migrate(db: str) -> None:
-    subprocess.run([str(APPLY), db], check=True, capture_output=True, timeout=120)
+    """A fresh database with every migration. The files are applied once per version of db/sql, to a template that
+    each test module's database is then copied from: the same schema, without applying 30 files every time."""
+    digest = hashlib.sha256(b"".join(p.read_bytes() for p in sorted((ROOT / "db" / "sql").glob("*.sql")))).hexdigest()
+    template = f"ardva_template_{digest[:12]}"
+    if psql("postgres", f"SELECT count(*) FROM pg_database WHERE datname = '{template}'") == "0":
+        subprocess.run([str(APPLY), f"{template}_new"], check=True, capture_output=True, timeout=300)
+        psql("postgres", f'ALTER DATABASE "{template}_new" RENAME TO "{template}"')  # only a complete one gets the name
+    psql("postgres", f'DROP DATABASE IF EXISTS "{db}" WITH (FORCE)')
+    psql("postgres", f'CREATE DATABASE "{db}" TEMPLATE "{template}" OWNER ardva_owner')
 
 
 def psql(db: str, sql: str) -> str:

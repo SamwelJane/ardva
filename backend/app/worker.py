@@ -71,11 +71,9 @@ def main() -> None:
     tx = SqlAlchemyTxFactory(os.environ["ARDVA_WORKER_DATABASE_URL"], pool_size=2)
     services = build_services(settings, tx, tx)
     from app.reading.tesseract import TesseractReader
-    from app.services.audit_files import LocalStorage
-
     from app.integrations.delivery import NetworkSender
 
-    storage, reader = LocalStorage(settings.file_storage_dir), TesseractReader(lang=settings.reader_lang)
+    storage, reader = services.files.storage, TesseractReader(lang=settings.reader_lang)
     sender = NetworkSender(smtp_host=settings.smtp_host, smtp_port=settings.smtp_port, smtp_user=settings.smtp_user,
                            smtp_password=settings.smtp_password, mail_from=settings.mail_from, sms_url=settings.sms_url,
                            sms_token=settings.sms_token)

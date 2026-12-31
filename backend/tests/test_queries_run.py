@@ -130,6 +130,7 @@ EXPLAIN_ONLY = {"add_movement", "create_lot", "create_batch", "copy_batch_steps"
 def value_for(name: str, query: str, ids: dict) -> str | None:
     """SQL literal (or NULL) for a parameter; chosen so every query can run."""
     fixed = {
+        "issuer": "https://login.example/t", "client_id": "ardva", "client_secret_enc": "sealed", "trust_mfa": "false",
         "protocol_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4()), "script_id": str(uuid.uuid4()),
         "user_id": ids["user"], "signer_user_id": ids["user"], "granted_by": ids["user"], "created_by": ids["user"],
         "staff_id": ids["staff"], "actor": "Ops Person", "target": "ALPHA", "tenant_id": ids["tenant"], "role_id": ids["role"],
@@ -378,7 +379,7 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
         ("quality_deviation", "close_test_deviation"): None,
         ("prefix", "key_for_prefix"): "abcdefghij", ("prefix", "create_api_key"): "abcdefghij", ("name", "create_api_key"): "Client BI",
         ("key_sha256", "create_api_key"): "b" * 64, ("scopes", "create_api_key"): "{kpis.read}", ("expires_on", "create_api_key"): "2027-03-01",
-        ("key_id", "revoke_api_key"): str(uuid.uuid4()), ("key_id", "touch_api_key"): str(uuid.uuid4()), ("key_id", "log_api_access"): str(uuid.uuid4()),
+        ("key_id", "revoke_api_key"): str(uuid.uuid4()), ("key_id", "log_api_access"): str(uuid.uuid4()),
         ("method", "log_api_access"): "GET", ("path", "log_api_access"): "/api/ext/v1/kpis", ("status", "log_api_access"): "200",
         ("rows", "log_api_access"): "1", ("id", "create_webhook"): str(uuid.uuid4()), ("url", "create_webhook"): "https://erp.example/hook",
         ("events", "create_webhook"): "{deviation.closed}", ("secret_enc", "create_webhook"): "sealed",

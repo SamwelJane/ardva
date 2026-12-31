@@ -1,0 +1,26 @@
+# Applied once per cluster (README, step 4).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ardva
+  labels: { pod-security.kubernetes.io/enforce: restricted }
+---
+# EKS Auto Mode enforces NetworkPolicy objects only with this.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: amazon-vpc-cni, namespace: kube-system }
+data: { enable-network-policy-controller: "true" }
+---
+apiVersion: eks.amazonaws.com/v1
+kind: IngressClassParams
+metadata: { name: alb }
+spec:
+  scheme: internet-facing
+  certificateARNs: ["<ARN of the certificate>"]
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata: { name: alb }
+spec:
+  controller: eks.amazonaws.com/alb
+  parameters: { apiGroup: eks.amazonaws.com, kind: IngressClassParams, name: alb }

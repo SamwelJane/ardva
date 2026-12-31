@@ -19,8 +19,9 @@ accepts its PQ. Each step names who does it and the evidence it leaves.
 ## 2. Installation (on-premise) or provisioning (cloud)
 
 On-premise: `deploy/onprem/install.sh` with the release's images and `iq/approved-configuration.json`; the IQ
-report is printed at the end and kept (`deploy/onprem/iq-reports/`). Cloud: Ardva staff provision the company
-in the platform console; the cloud's own IQ is Ardva's.
+report is printed at the end and kept (`deploy/onprem/iq-reports/`). Cloud: the environment is made once with
+`deploy/cloud/README.md`, whose step 7 is the cloud's IQ (Ardva's); Ardva staff then provision the company in the
+platform console.
 
 Then, in the client's company: the administrator sets a password and the authenticator, completes the company
 set-up (sites, departments, document layout, security settings), and switches on the modules of the pilot with a

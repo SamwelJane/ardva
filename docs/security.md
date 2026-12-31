@@ -33,7 +33,14 @@ exposed ports, secrets on disk).
 | --- | --- | --- | --- | --- |
 | SEC-001 | Volume run | — (performance) | Executive and quality dashboards took 9-10 s at volume | Closed: indexes (0028) and engine change |
 | SEC-002 | Design review | Medium | The in-process rate limits count per application process | Accepted: the edge (nginx `limit_req`) limits sign-in across processes; the external API limit is per process |
+| SEC-003 | pip-audit (31 December 2026) | Moderate | Pillow 13.0.0, CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9): a crash through `ImageMath`; no fixed release | **Proposed acceptance, for Ardva security to decide**: the system never calls `ImageMath`. The CI exception names this one CVE; remove it when a fixed Pillow is released |
+| SEC-004 | Review of the web configuration | Medium | The app's page was served without its security headers (Content-Security-Policy, X-Frame-Options, nosniff, HSTS) in the local and on-premise configurations: a `Cache-Control` header in the same nginx location cancelled the inherited ones | Fixed; `tests/test_web_config.py`. On-premise sites installed before 1.5.0 need the new `nginx-tls.conf` |
+| SEC-005 | OWASP HTTP tests, first run | Low | `/api/openapi.json` was served without a session in production | Fixed: documentation only in development |
+| SEC-006 | semgrep (31 December 2026) | Medium | The audit trail's CSV export could carry text that a spreadsheet runs as a formula | Fixed: such text gets a leading apostrophe; the JSON export stays exact |
+| SEC-007 | k6 trial | Low | Many sign-ins at once can use all processor time (password hashing is costly by design) | Reduced: several API processes; limits per account and at the edge. Confirm under full load on the validation environment |
+| SEC-008 | trivy (31 December 2026) | High | 9 fixable findings in the web image (busybox) and 11 in the API image (openssl, glibc, zstd, shadow), all from the base images | Fixed: the images install the distribution's security updates when they are built; both scan clean |
 
-No high findings are open from the automated checks that could run here. The CI-only tools (bandit, semgrep,
-trivy, ZAP) and the external penetration test have not run yet: the gate "no open high security findings" is met
-only when they have.
+On 31 December 2026 bandit, semgrep, npm audit, trivy and the ZAP baseline (61 checks passed, no failure; one
+informational warning, 10109 "Modern Web Application") ran on this release on a developer's computer, with no high
+finding left open. CI has to confirm it on the committed release. The gate "no open high security findings" also needs
+the independent penetration test, which has not been done.

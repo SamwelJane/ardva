@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlparse
 
+import settled  # noqa: F401  (reads wait until the page is at rest)
 from playwright.sync_api import Route, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -45,6 +46,7 @@ class DocsApi:
         self.logbooks: dict[str, dict] = {}
         self.entries: dict[str, list[dict]] = {}
         self.signatures: list[str] = []
+        self.changed: list[dict] = []
         self.missing_header: list[str] = []
 
     def me(self):
@@ -116,6 +118,12 @@ class DocsApi:
             return reply(200, self.doc_detail(parts[3]))
         if len(parts) == 4 and parts[2] == "document-versions" and method == "GET":
             return reply(200, self.versions[parts[3]])
+        if len(parts) == 4 and parts[2] in ("document-versions", "logbook-templates") and method == "PATCH":
+            self.changed.append(body)
+            kept = {k: v for k, v in body.items() if k not in ("reason", "row_version")}
+            target = self.versions[parts[3]] if parts[2] == "document-versions" else next(t for t in self.templates if t["id"] == parts[3])
+            target.update(kept, row_version=body["row_version"] + 1)
+            return reply(200, {"row_version": target["row_version"]})
         if len(parts) == 5 and parts[2] == "document-versions" and parts[4] == "transition":
             v = self.versions[parts[3]]
             if body.get("row_version") != v["row_version"]:
@@ -256,6 +264,17 @@ def run(viewport, label, shots: Path):
         page.get_by_role("heading", name="SOP-0001 Cleaning of the granulation suite").wait_for()
         check(f"{label}: new document opens as draft version 1", page.get_by_text("draft", exact=True).first.is_visible())
 
+        page.get_by_role("button", name="Edit draft").click()
+        d = page.get_by_role("dialog")
+        d.get_by_label("Change summary").fill("First issue")
+        d.get_by_role("button", name="Save draft").click()
+        page.get_by_label("Reason").fill("Summary added before review")
+        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+        page.get_by_text("Draft saved.").wait_for()
+        page.get_by_role("button", name="Edit draft").count()  # waits until the version has reloaded
+        check(f"{label}: a draft is changed with a reason", api.changed[-1]["change_summary"] == "First issue"
+              and api.changed[-1]["reason"] == "Summary added before review", str(api.changed))
+
         for button, expect in (("Submit for review", "in review"), ("Review", "in approval"),
                                ("Approve", "approved"), ("Release", "effective")):
             page.get_by_role("button", name=button, exact=True).click()
@@ -307,6 +326,15 @@ def run(viewport, label, shots: Path):
         page.locator("tr", has_text="TEMP-HUM").wait_for()
         check(f"{label}: own template cannot be approved by its designer",
               page.locator("tr", has_text="TEMP-HUM").get_by_role("button", name="Approve").count() == 0)
+        page.locator("tr", has_text="TEMP-HUM").get_by_role("button", name="Edit").click()
+        dlg = page.get_by_role("dialog")
+        dlg.get_by_label("Purpose").fill("Storage rooms")
+        dlg.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_label("Reason").fill("Purpose was missing")
+        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+        page.get_by_role("dialog").wait_for(state="hidden")
+        check(f"{label}: a template draft is changed with a reason", api.changed[-1].get("purpose") == "Storage rooms"
+              and api.changed[-1]["reason"] == "Purpose was missing", str(api.changed[-1]))
         row.get_by_role("button", name="Approve").click()
         dlg = page.get_by_role("dialog")
         dlg.get_by_label("Password").fill("harbour-mango-violet-38")

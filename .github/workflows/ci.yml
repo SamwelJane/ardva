@@ -1,5 +1,6 @@
 # Every change: database tests, backend (both drivers), API and OWASP tests, frontend type check, build and
 # browser tests, static analysis, dependency and container scans, container builds.
+# The cloud package (Helm chart, Terraform) is checked without a cloud account.
 # Nightly (and on demand): the performance run at volume, the disaster recovery rehearsal and the DAST baseline.
 name: ci
 on:
@@ -35,6 +36,8 @@ jobs:
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v4
+      - name: an S3-compatible store for the file storage tests
+        run: docker run -d -p 9000:7070 -v s3:/data -e ROOT_ACCESS_KEY=ardva-test -e ROOT_SECRET_KEY=ardva-test-only ghcr.io/versity/versitygw:v1.12.0 posix /data
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: sudo apt-get install -y postgresql-client tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
@@ -43,12 +46,13 @@ jobs:
       - run: mypy
       - name: tests with the minimal test client
         run: pytest -q
+        env: { ARDVA_TEST_S3_ENDPOINT: "http://localhost:9000", AWS_ACCESS_KEY_ID: ardva-test, AWS_SECRET_ACCESS_KEY: ardva-test-only }
       - name: sample prints pass veraPDF as PDF/A-2b
         run: |
           python -m app.output.samples /tmp/prints
           docker run --rm -v /tmp/prints:/data verapdf/cli:v1.28.2 --flavour 2b --format text /data
       - name: services and API with the production driver (SQLAlchemy + psycopg)
-        run: pytest -q tests/test_services.py tests/test_api.py tests/test_owasp_http.py tests/test_integrations.py
+        run: pytest -q tests/test_services.py tests/test_api.py tests/test_owasp_http.py tests/test_integrations.py tests/test_sso.py
         env: { ARDVA_TEST_DRIVER: sqlalchemy }
       - name: migrations through Alembic on an empty database
         run: |
@@ -71,8 +75,9 @@ jobs:
           test "$(psql -d ardva_alembic -tAc "select count(*) from platform.permission where code like 'val.%'")" = "3"
       - name: installation qualification against the Alembic database
         run: |
+          export PGDATABASE=ardva_alembic
           python ../deploy/onprem/iq/make_manifest.py --version ci --sql-dir ../db/sql --versions migrations/versions > /tmp/manifest.json
-          PGDATABASE=ardva_alembic python ../deploy/onprem/iq/iq_check.py --manifest /tmp/manifest.json --sql-dir ../db/sql --out /tmp/iq || true
+          python ../deploy/onprem/iq/iq_check.py --manifest /tmp/manifest.json --sql-dir ../db/sql --out /tmp/iq || true
           grep -q "\[PASS\] Database at the approved migration" /tmp/iq.txt
           grep -q "\[PASS\] Forced row-level security" /tmp/iq.txt
 
@@ -88,7 +93,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
-      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: pip install playwright pillow && python -m playwright install --with-deps chromium
       - run: python e2e/test_foundation_ui.py e2e/screens
       - run: python e2e/test_documents_ui.py e2e/screens
       - run: python e2e/test_training_ui.py e2e/screens
@@ -106,6 +111,10 @@ jobs:
       - run: python e2e/test_integrations_ui.py e2e/screens
       - run: python e2e/test_validation_ui.py e2e/screens
       - run: python e2e/test_modules_ui.py e2e/screens
+      - run: python e2e/test_sso_ui.py e2e/screens
+      - name: every screen again with a slow network (replies 200 ms late)
+        run: ls e2e/test_*_ui.py | xargs -P 2 -I{} python {} /tmp/screens-slow
+        env: { ARDVA_E2E_DELAY_MS: "200" }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ui-screens, path: frontend/e2e/screens }
@@ -116,7 +125,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install pip-audit && pip-audit -r backend/requirements.txt
+      # CVE-2026-137940 (Pillow, ImageMath): no fixed release, and ImageMath is not used. Register: docs/security.md SEC-003.
+      - run: pip install pip-audit && pip-audit -r backend/requirements.txt --ignore-vuln CVE-2026-137940
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - run: cd frontend && npm install --no-audit --no-fund && npm audit --omit=dev
@@ -127,7 +137,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install bandit semgrep
+      - run: pip install bandit semgrep==1.190.0
       - name: SAST (Python), high severity fails the build
         run: bandit -r backend/app -lll -iii
       - name: SAST (Python and TypeScript, OWASP rules)
@@ -143,8 +153,22 @@ jobs:
       - name: container scan (high and critical fail the build)
         run: |
           for img in ardva/api ardva/web; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed $img:${{ github.sha }}
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy:0.77.0 image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed $img:${{ github.sha }}
           done
+
+  cloud-package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Helm chart renders to valid Kubernetes objects
+        run: |
+          helm lint --strict deploy/helm/ardva -f deploy/helm/ardva/ci-values.yaml
+          helm template ardva deploy/helm/ardva -f deploy/helm/ardva/ci-values.yaml > /tmp/rendered.yaml
+          docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -kubernetes-version 1.34.0 - < /tmp/rendered.yaml
+      - name: Terraform is formatted and valid
+        run: |
+          docker run --rm -v "$PWD/deploy/cloud/terraform:/w" -w /w --entrypoint sh hashicorp/terraform:1.17 \
+            -c "terraform fmt -check -diff && terraform init -backend=false -input=false && terraform validate"
 
   performance:
     if: github.event_name != 'pull_request'
@@ -219,7 +243,7 @@ jobs:
           printf 'POSTGRES_PASSWORD=ci\nARDVA_APP_PASSWORD=ci\nARDVA_PLATFORM_PASSWORD=ci\nARDVA_SECRET_BOX_KEY=%s\nARDVA_BADGE_PEPPER=%s\n' "$(head -c32 /dev/urandom | base64)" "$(head -c32 /dev/urandom | base64)" > .env
           docker compose up -d --build --wait web
       - name: OWASP ZAP baseline (passive scan; warnings reviewed, failures stop the release)
-        run: docker run --rm --network host -v "$PWD:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://localhost:8080 -c deploy/zap-rules.tsv -r zap-report.html
+        run: docker run --rm --user root --network host -v "$PWD:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://localhost:8080 -c deploy/zap-rules.tsv -r zap-report.html -I
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: zap-report, path: zap-report.html }

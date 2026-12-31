@@ -2,3 +2,16 @@ venv/
 __pycache__/
 *.pyc
 .env
+
+# Cloud installation: settings and state of a real environment
+deploy/cloud/values-*.yaml
+**/.terraform/
+*.tfstate*
+*.tfvars
+*.plan
+deploy/cloud/terraform/backend-*.hcl
+
+# Local development
+node_modules/
+frontend/dist/
+.devdata/

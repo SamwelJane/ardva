@@ -13,6 +13,15 @@
       In a demo (training) company: one account per standard role of the modules switched on, made in the named
       administrator's name, with temporary passwords printed once (changed at first sign-in).
 
+  python -m app.cli init-database
+      Before the migrations, on a managed database server (deploy/helm): the cluster roles, their passwords
+      (ARDVA_APP_PASSWORD, ARDVA_PLATFORM_PASSWORD, ARDVA_REPORTING_PASSWORD) and the empty database. Uses
+      ARDVA_MIGRATION_DATABASE_URL (the server's administrator; it need not be a superuser). Safe to repeat.
+
+  python -m app.cli copy-files --from-dir /data/files
+      Before changing an installation from a volume to an S3-compatible store: copies every file into the store the
+      settings name (ARDVA_FILE_STORAGE=s3) and reads each one back. Safe to repeat; the volume is not changed.
+
   python -m app.cli ensure-partitions --months 3
       Creates the audit trail partitions ahead of time. Run monthly by the
       scheduler with ARDVA_MIGRATION_DATABASE_URL (the owner role).
@@ -117,6 +126,59 @@ def training_accounts(args: argparse.Namespace) -> int:
     return 0
 
 
+def init_database(args: argparse.Namespace) -> int:
+    from psycopg import sql
+    from sqlalchemy.engine import make_url
+
+    from migrations.sqlfile import SQL_DIR
+
+    url = make_url(os.environ["ARDVA_MIGRATION_DATABASE_URL"])
+    passwords_for = {"ardva_app": "ARDVA_APP_PASSWORD", "ardva_worker": "ARDVA_APP_PASSWORD",
+                     "ardva_platform": "ARDVA_PLATFORM_PASSWORD", "ardva_reporting": "ARDVA_REPORTING_PASSWORD"}
+    engine = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with engine.connect() as conn:
+        raw = conn.connection.driver_connection
+        assert raw is not None
+        with raw.cursor() as cur:
+            for path in [SQL_DIR / "0001_roles.sql", *sorted(SQL_DIR.glob("cluster_*.sql"))]:
+                cur.execute(path.read_text(encoding="utf-8"))
+            # an administrator who is not a superuser must be a member of the owner role to work as it
+            cur.execute("GRANT ardva_owner TO CURRENT_USER")
+            for role, name in passwords_for.items():
+                cur.execute(sql.SQL("ALTER ROLE {} PASSWORD {}").format(sql.Identifier(role), sql.Literal(os.environ[name])))
+            if cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (url.database,)).fetchone() is None:
+                cur.execute(sql.SQL("CREATE DATABASE {} OWNER ardva_owner").format(sql.Identifier(url.database or "ardva")))
+    print("roles, passwords and database are in place")
+    return 0
+
+
+def copy_files(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from app.services.audit_files import make_storage
+
+    settings = Settings()
+    root = Path(args.from_dir)
+    if settings.file_storage != "s3" or not root.is_dir():
+        print("Set ARDVA_FILE_STORAGE=s3 with its bucket, and name the folder the files are in now.", file=sys.stderr)
+        return 1
+    settings.check()
+    storage = make_storage(settings)
+    copied = failed = 0
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix == ".part":
+            continue
+        key, data = path.relative_to(root).as_posix(), path.read_bytes()
+        storage.put(key, data)
+        if storage.get(key) == data:
+            copied += 1
+        else:
+            failed += 1
+            print(f"differs after copying: {key}", file=sys.stderr)
+    print(f"{copied} files copied and read back, {failed} failed")
+    return 1 if failed else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -132,6 +194,11 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--tenant", required=True)
     demo.add_argument("--user", required=True)
     demo.set_defaults(run=demo_history)
+    first = sub.add_parser("init-database")
+    first.set_defaults(run=init_database)
+    files = sub.add_parser("copy-files")
+    files.add_argument("--from-dir", required=True)
+    files.set_defaults(run=copy_files)
     parts = sub.add_parser("ensure-partitions")
     parts.add_argument("--months", type=int, default=3)
     parts.set_defaults(run=ensure_partitions)

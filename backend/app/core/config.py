@@ -33,6 +33,15 @@ class Settings:
     # base64 of 32 random bytes; keyed hash of badge numbers
     badge_pepper: str = field(default_factory=lambda: os.environ.get("ARDVA_BADGE_PEPPER", ""))
     file_storage_dir: str = field(default_factory=lambda: os.environ.get("ARDVA_FILE_STORAGE_DIR", "/var/lib/ardva/files"))
+    # where files go: "local" (a volume) or "s3" (an S3-compatible store; app/integrations/object_store.py)
+    file_storage: str = field(default_factory=lambda: os.environ.get("ARDVA_FILE_STORAGE", "local"))
+    s3_bucket: str = field(default_factory=lambda: os.environ.get("ARDVA_S3_BUCKET", ""))
+    s3_prefix: str = field(default_factory=lambda: os.environ.get("ARDVA_S3_PREFIX", ""))
+    s3_endpoint_url: str = field(default_factory=lambda: os.environ.get("ARDVA_S3_ENDPOINT_URL", ""))
+    s3_region: str = field(default_factory=lambda: os.environ.get("ARDVA_S3_REGION", ""))
+    s3_kms_key_id: str = field(default_factory=lambda: os.environ.get("ARDVA_S3_KMS_KEY_ID", ""))
+    # the address people open, e.g. https://ardva.example; single sign-on needs it to be sent back here
+    public_url: str = field(default_factory=lambda: os.environ.get("ARDVA_PUBLIC_URL", ""))
     reader_lang: str = field(default_factory=lambda: os.environ.get("ARDVA_READER_LANG", "eng"))
     max_upload_bytes: int = field(default_factory=lambda: int(os.environ.get("ARDVA_MAX_UPLOAD_BYTES", str(50 * 1024 * 1024))))
     cookie_secure: bool = field(default_factory=lambda: _bool("ARDVA_COOKIE_SECURE", True))
@@ -49,8 +58,17 @@ class Settings:
             raise RuntimeError(f"missing settings: {', '.join(missing)}")
         if self.environment in {"validation", "production"} and not self.cookie_secure:
             raise RuntimeError("secure cookies are required in validation and production")
+        if self.file_storage not in {"local", "s3"}:
+            raise RuntimeError("ARDVA_FILE_STORAGE is local or s3")
+        if self.file_storage == "s3" and not self.s3_bucket:
+            raise RuntimeError("ARDVA_S3_BUCKET is needed with ARDVA_FILE_STORAGE=s3")
+        if self.environment in {"validation", "production"}:
+            for name, url in (("ARDVA_PUBLIC_URL", self.public_url), ("ARDVA_S3_ENDPOINT_URL", self.s3_endpoint_url)):
+                if url and not url.startswith("https://"):
+                    raise RuntimeError(f"{name} must be an https:// address in validation and production")
 
 
 COOKIE_NAME = "ardva_session"
 PLATFORM_COOKIE_NAME = "ardva_platform_session"
+SSO_COOKIE_NAME = "ardva_sso"
 CLIENT_HEADER = "X-Ardva-Client"

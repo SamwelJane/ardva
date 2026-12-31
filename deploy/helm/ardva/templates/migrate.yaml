@@ -1,0 +1,72 @@
+# Before every install and upgrade: the roles and database (first time), then the migrations. The new version starts
+# only when this succeeds.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels: {{- include "ardva.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels: {{- include "ardva.selector" (dict "root" . "part" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- with .Values.images.pullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- include "ardva.podSecurity" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "ardva.image" (dict "root" . "part" "api") }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          command: ["sh", "-c", "python -m app.cli init-database && exec alembic upgrade head"]
+          securityContext: {{- include "ardva.containerSecurity" . | nindent 12 }}
+          env:
+            {{- range list "ARDVA_DB_ADMIN_PASSWORD" "ARDVA_APP_PASSWORD" "ARDVA_PLATFORM_PASSWORD" "ARDVA_REPORTING_PASSWORD" }}
+            {{- include "ardva.secretEnv" (dict "root" $ "key" .) | nindent 12 }}
+            {{- end }}
+            - name: ARDVA_MIGRATION_DATABASE_URL
+              value: {{ include "ardva.dsn" (dict "root" . "user" .Values.database.adminUser "password" "ARDVA_DB_ADMIN_PASSWORD") | quote }}
+          volumeMounts: {{- include "ardva.mounts" . | nindent 12 }}
+      volumes: {{- include "ardva.volumes" . | nindent 8 }}
+---
+# Audit trail partitions, a year ahead.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-partitions
+  labels: {{- include "ardva.labels" . | nindent 4 }}
+spec:
+  schedule: "15 1 1 * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        metadata:
+          labels: {{- include "ardva.selector" (dict "root" . "part" "partitions") | nindent 12 }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          {{- with .Values.images.pullSecrets }}
+          imagePullSecrets: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext: {{- include "ardva.podSecurity" . | nindent 12 }}
+          containers:
+            - name: partitions
+              image: {{ include "ardva.image" (dict "root" . "part" "api") }}
+              imagePullPolicy: {{ .Values.images.pullPolicy }}
+              command: ["python", "-m", "app.cli", "ensure-partitions", "--months", "12"]
+              securityContext: {{- include "ardva.containerSecurity" . | nindent 16 }}
+              env:
+                {{- include "ardva.secretEnv" (dict "root" . "key" "ARDVA_DB_ADMIN_PASSWORD") | nindent 16 }}
+                - name: ARDVA_MIGRATION_DATABASE_URL
+                  value: {{ include "ardva.dsn" (dict "root" . "user" .Values.database.adminUser "password" "ARDVA_DB_ADMIN_PASSWORD") | quote }}
+              volumeMounts: {{- include "ardva.mounts" . | nindent 16 }}
+          volumes: {{- include "ardva.volumes" . | nindent 12 }}

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import settled  # noqa: F401  (reads wait until the page is at rest)
 from playwright.sync_api import Route, sync_playwright
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
@@ -49,6 +50,7 @@ class FakeApi:
                        "changes": {"username": {"new": "admin.alpha"}}, "reason": "Company provisioned", "signature_id": None}]
         self.missing_header: list[str] = []
         self.wrong_signatures = 0
+        self.changed: list[dict] = []
 
     def me(self) -> dict:
         return {"stage": self.stage, "user": {"id": "u1", "username": "admin.alpha", "full_name": "Alpha Administrator"},
@@ -121,6 +123,17 @@ class FakeApi:
                                "full_name": body["full_name"], "mfa_enabled": False, "last_sign_in_at": None,
                                "roles": [], "row_version": 1})
             return reply(201, {"id": "u2", "temporary_password": "abcd-efgh-jkmn-pqrs"})
+        if method == "PATCH" and path.startswith(("/api/v1/users/", "/api/v1/roles/")):
+            self.changed.append(body)
+            for u in self.users:
+                if path == f"/api/v1/users/{u['id']}":
+                    u.update(full_name=body["full_name"], row_version=u["row_version"] + 1)
+            return reply(200, {"row_version": body["row_version"] + 1})
+        if path == "/api/v1/users/u2/status":
+            self.users[1]["status"] = body["status"]
+            return reply(200, {"row_version": body["row_version"] + 1})
+        if path == "/api/v1/permissions":
+            return reply(200, [{"code": "audit.read", "description": "Read the audit trail"}])
         if path in ("/api/v1/departments", "/api/v1/sites"):
             return reply(200, [])
         if path == "/api/v1/roles":
@@ -243,6 +256,38 @@ def run(viewport: dict, label: str, shots: Path) -> None:
         page.get_by_text("Temporary password:").wait_for()
         check(f"{label}: temporary password shown once after adding", "abcd-efgh-jkmn-pqrs" in page.locator(".banner").inner_text())
         check(f"{label}: new person listed", page.get_by_role("button", name="Jane Doe").count() == 1)
+
+        # Changing a person or a role: the first dialog makes way for the one that asks for the reason.
+        page.get_by_role("button", name="Jane Doe").click()
+        page.get_by_role("dialog").get_by_role("button", name="Edit details").click()
+        d = page.get_by_role("dialog")
+        d.get_by_label("Full name").fill("Jane Mary Doe")
+        d.get_by_role("button", name="Cancel").click()
+        page.get_by_role("dialog").get_by_role("button", name="Edit details").click()
+        check(f"{label}: Cancel goes back to the person", page.get_by_role("dialog").get_by_label("Full name").is_visible())
+        page.get_by_role("dialog").get_by_label("Full name").fill("Jane Mary Doe")
+        page.get_by_role("dialog").get_by_label("Reason").fill("Name as in the passport")
+        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+        page.get_by_role("button", name="Jane Mary Doe").wait_for()
+        check(f"{label}: a person's details are changed with a reason", api.changed[-1]["reason"] == "Name as in the passport", str(api.changed))
+        page.get_by_role("button", name="Jane Mary Doe").click()
+        page.get_by_role("dialog").get_by_role("button", name="Disable", exact=True).click()
+        page.get_by_role("dialog").get_by_label("Reason").fill("Left the company")
+        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+        page.locator("tbody").get_by_text("disabled").wait_for()
+        check(f"{label}: an account is disabled with a reason", api.users[1]["status"] == "disabled")
+        page.get_by_role("button", name="Jane Mary Doe").click()
+        page.keyboard.press("Escape")
+        check(f"{label}: Escape closes a dialog", page.get_by_role("dialog").count() == 0)
+        page.goto(f"{BASE}/admin/roles")
+        page.get_by_role("button", name="Auditor (read only)").click()
+        page.get_by_role("dialog").get_by_label("Description").fill("Inspectors")
+        page.get_by_role("dialog").get_by_role("button", name="Continue").click()
+        page.get_by_role("dialog").get_by_label("Reason").fill("Clearer description")
+        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+        page.get_by_role("dialog").wait_for(state="hidden")
+        check(f"{label}: a role is changed with a reason", api.changed[-1].get("description") == "Inspectors"
+              and api.changed[-1]["reason"] == "Clearer description", str(api.changed[-1]))
 
         if label == "phone":
             page.get_by_role("button", name="Menu").click()

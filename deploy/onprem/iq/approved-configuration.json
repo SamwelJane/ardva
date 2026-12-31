@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0-p4",
-  "alembic_head": "0023_validation",
+  "version": "1.5.0-p4",
+  "alembic_head": "0024_sso",
   "sql_files": {
     "0001_roles.sql": "ab41cddab2b0129e5bfdaa642340a5746bfa9b6b30dcd1a44ea3c291f4e01717",
     "0002_foundation.sql": "a7d2f255f7a9eca0323f3c6b2f53a2025376dd4a895abf0248a5215389d66984",
@@ -31,6 +31,7 @@
     "0027_integrations.sql": "71a8f2b4f60c475199b077d8fa968e70fc76e6100b0265c0a02cec80c740394a",
     "0028_kpi_indexes.sql": "9b20490f55359161bfca769a1a6deb17a8bd75f9c5a9706ba2655ac08cd76dfe",
     "0029_validation.sql": "d342e5e070957372c492afec04fda397f282003896b3ae48792dedcaea3cec7a",
+    "0030_sso.sql": "b2f98a9697593667a6b50548160714644b8c358cac1152b56f372ae3930e3342",
     "cluster_0002_worker_role.sql": "5577a51d04b75731c034b61118f3334ddb74ed9f916d4047aedae2e187e68b92",
     "cluster_0003_history_load.sql": "26028bde5c8ecaaa2652f592625ffb9b785da4ecbdf9b4eefaff80d7a16d9f8d"
   },

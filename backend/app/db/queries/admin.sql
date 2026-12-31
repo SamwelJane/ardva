@@ -2,7 +2,8 @@
 -- module switches, numbering, support access, files, signatures.
 
 -- name: list_users
-SELECT u.id, u.username, u.full_name, u.email, u.job_title, u.department_id, d.name AS department_name,
+SELECT u.id, u.username, u.full_name, u.email, u.mobile, u.job_title, u.department_id, d.name AS department_name,
+       EXISTS (SELECT 1 FROM core.sso_identity i WHERE i.user_id = u.id AND i.unlinked_at IS NULL) AS sso_linked,
        u.status, u.mfa_enabled, u.must_change_password, u.last_sign_in_at, u.row_version,
        coalesce((SELECT json_agg(json_build_object(
                    'id', ra.id, 'role_id', r.id, 'role_code', r.code, 'role_name', r.name,

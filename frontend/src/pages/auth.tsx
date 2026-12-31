@@ -19,7 +19,7 @@ function AuthCard({ title, intro, children }: { title: string; intro?: string; c
 }
 
 export function SignIn({ onStage, notice }: { onStage: (s: Stage) => void; notice?: string }) {
-  const [mode, setMode] = useState<"password" | "badge">("password");
+  const [mode, setMode] = useState<"password" | "badge" | "sso">("password");
   const [company, setCompany] = useState(() => localStorageGet("ardva.company") ?? "");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -33,6 +33,12 @@ export function SignIn({ onStage, notice }: { onStage: (s: Stage) => void; notic
     setBusy(true);
     setError(null);
     try {
+      if (mode === "sso") {
+        const { url } = await api.post<{ url: string }>("/api/v1/auth/sso/start", { company_code: company });
+        localStorageSet("ardva.company", company);
+        window.location.assign(url);
+        return;
+      }
       const out = mode === "password"
         ? await api.post<{ stage: Stage }>("/api/v1/auth/sign-in", { company_code: company, username, password })
         : await api.post<{ stage: Stage }>("/api/v1/auth/badge-sign-in", { company_code: company, badge, pin });
@@ -57,6 +63,9 @@ export function SignIn({ onStage, notice }: { onStage: (s: Stage) => void; notic
         <button type="button" role="tab" aria-selected={mode === "badge"} onClick={() => setMode("badge")}>
           Badge and PIN
         </button>
+        <button type="button" role="tab" aria-selected={mode === "sso"} onClick={() => setMode("sso")}>
+          Company account
+        </button>
       </div>
       <form onSubmit={submit} className="stack">
         <ErrorBanner error={error} />
@@ -68,6 +77,8 @@ export function SignIn({ onStage, notice }: { onStage: (s: Stage) => void; notic
             <TextField label="Password" type="password" value={password} onChange={setPassword}
                        autoComplete="current-password" required />
           </>
+        ) : mode === "sso" ? (
+          <p className="hint">You will sign in at your company's own directory. Link your account first, from the home page.</p>
         ) : (
           <>
             <TextField label="Badge" value={badge} onChange={setBadge} autoComplete="off" required
@@ -76,7 +87,7 @@ export function SignIn({ onStage, notice }: { onStage: (s: Stage) => void; notic
                        autoComplete="off" required maxLength={8} />
           </>
         )}
-        <Button type="submit" variant="primary" busy={busy}>Sign in</Button>
+        <Button type="submit" variant="primary" busy={busy}>{mode === "sso" ? "Continue" : "Sign in"}</Button>
       </form>
       <p className="fineprint">Use only your own account. Every sign-in is recorded.</p>
     </AuthCard>

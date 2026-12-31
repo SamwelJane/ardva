@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
+import settled  # noqa: F401  (reads wait until the page is at rest)
 from playwright.sync_api import Route, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent))

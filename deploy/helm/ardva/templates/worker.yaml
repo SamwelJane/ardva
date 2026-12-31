@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-worker
+  labels: {{- include "ardva.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "ardva.selector" (dict "root" . "part" "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "ardva.selector" (dict "root" . "part" "worker") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      automountServiceAccountToken: false
+      {{- with .Values.images.pullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- include "ardva.podSecurity" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "ardva.image" (dict "root" . "part" "api") }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          command: ["python", "-m", "app.worker", "--every", {{ .Values.worker.everySeconds | quote }}]
+          securityContext: {{- include "ardva.containerSecurity" . | nindent 12 }}
+          env:
+            {{- include "ardva.appEnv" . | nindent 12 }}
+            - name: ARDVA_WORKER_DATABASE_URL
+              value: {{ include "ardva.dsn" (dict "root" . "user" "ardva_worker" "password" "ARDVA_APP_PASSWORD") | quote }}
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts: {{- include "ardva.mounts" . | nindent 12 }}
+      volumes: {{- include "ardva.volumes" . | nindent 8 }}

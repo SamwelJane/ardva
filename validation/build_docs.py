@@ -153,7 +153,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--version", default="1.4.0-p4")
+    ap.add_argument("--version", default="1.5.0-p4")
     a = ap.parse_args()
     run = json.loads(Path(a.run).read_text())
     results = run["results"]

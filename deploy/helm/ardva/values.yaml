@@ -1,0 +1,58 @@
+# Required: publicUrl, images.*.repository, images.tag, database.host, storage.bucket, secretName.
+publicUrl: ""            # https://ardva.example, the address people open
+environment: production  # validation or production
+
+images:
+  api: { repository: "" }
+  web: { repository: "" }
+  tag: ""                # the release; never "latest"
+  pullPolicy: IfNotPresent
+  pullSecrets: []        # [{ name: registry }]
+
+# An existing Secret (see deploy/cloud/README.md) with these keys:
+#   ARDVA_DB_ADMIN_PASSWORD ARDVA_APP_PASSWORD ARDVA_PLATFORM_PASSWORD ARDVA_REPORTING_PASSWORD (letters and digits only)
+#   ARDVA_SECRET_BOX_KEY ARDVA_BADGE_PEPPER
+#   and, when used, ARDVA_SMTP_PASSWORD ARDVA_SMS_TOKEN AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+secretName: ""
+
+database:
+  host: ""
+  reportingHost: ""      # a read replica for dashboards and reports; empty uses the primary
+  port: 5432
+  name: ardva
+  adminUser: ardva_admin
+  # A ConfigMap with the server's CA in ca.pem: the certificate and name are then verified (verify-full).
+  # Without it the connection is encrypted only (require).
+  caConfigMap: ""
+
+storage:                 # S3 or an S3-compatible store
+  bucket: ""
+  prefix: files
+  region: ""
+  endpointUrl: ""        # only for a store other than AWS
+  kmsKeyId: ""
+
+mail: { smtpHost: "", smtpPort: 587, smtpUser: "", from: "" }
+sms: { url: "" }
+
+serviceAccount:
+  name: ardva            # bound to the cloud identity that may use the bucket
+  annotations: {}
+
+api:
+  replicas: 2
+  processes: 2           # for each replica; one uses about one core
+  resources: { requests: { cpu: 250m, memory: 384Mi }, limits: { memory: 1Gi } }
+worker:                  # always one: it runs the companies' scheduled jobs in turn
+  everySeconds: 300
+  resources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 1Gi } }
+web:
+  replicas: 2
+  trustedProxies: [10.0.0.0/8]  # the load balancer's network: whose X-Forwarded-For is believed for the audit trail
+  resources: { requests: { cpu: 50m, memory: 32Mi }, limits: { memory: 128Mi } }
+
+ingress:
+  enabled: true
+  className: ""
+  annotations: {}
+  tls: []                # empty when the load balancer holds the certificate

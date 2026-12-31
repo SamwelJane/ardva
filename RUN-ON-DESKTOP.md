@@ -108,6 +108,34 @@ database still exists: it would not accept the new passwords.
 - **Locked out after five wrong passwords**: another administrator unlocks you; on a demo company it is quicker to
   start over (above).
 
+## Developing with live reload
+
+The database stays in Docker; the API and the web app run on your computer, so a saved change needs no image build.
+You need Python 3.12 and Node 22 or later. Once (Windows PowerShell, from the project folder):
+
+```powershell
+python deploy\make-env.py          # only if deploy\.env does not exist
+python -m venv venv                # only if there is no venv folder; use Python 3.12
+venv\Scripts\python -m pip install -r backend\requirements.txt
+npm --prefix frontend install
+```
+
+Then, each time:
+
+```powershell
+# the database, with its migrations; run it again after adding a migration
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up --build -d migrate
+
+# terminal 1: the API on port 8000; restarts when backend/app changes
+venv\Scripts\python deploy\dev-api.py
+
+# terminal 2: the web app; rebuilds when frontend/src changes, then refresh the browser
+npm --prefix frontend run dev
+```
+
+Open **http://localhost:3000**. The database answers on `127.0.0.1:55432`, from this computer only. The worker does
+not run in this set-up, and making PDFs needs the folder of the DejaVu Sans fonts in `ARDVA_PDF_FONT_DIR`.
+
 ## Developing without Docker
 
 See `README.md`, "Running the checks": PostgreSQL 16, Python 3.12 with `backend/requirements-dev.txt`, and Node 22 for

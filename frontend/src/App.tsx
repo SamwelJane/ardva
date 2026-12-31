@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, onSignedOut } from "./api/client";
 import type { Me, Stage } from "./api/types";
 import { Shell } from "./components/Shell";
-import { Empty, Loading, PageHeader } from "./components/ui";
+import { Banner, Empty, Loading, PageHeader } from "./components/ui";
 import { Link, Router, pathOnly, useRouter } from "./lib/router";
 import { useApi } from "./lib/useApi";
 import { SessionContext, useCan, useSession } from "./lib/session";
 import { People } from "./pages/People";
 import { Departments, DocumentLayout, ModuleSwitches, NumberingPage, Roles, SecuritySettings, SupportAccess } from "./pages/admin";
 import { AuditTrail } from "./pages/Audit";
+import { CALLBACK_PATH, CompanyAccount, SsoSettingsPage, finishSso } from "./pages/sso";
 import { ChangePassword, MfaEnrol, MfaVerify, SignIn } from "./pages/auth";
 import { DocumentPage, Documents } from "./pages/Documents";
 import { LogbookPage, LogbookTemplates, Logbooks } from "./pages/Logbooks";
@@ -32,10 +33,17 @@ export function App() {
   return <Router><Session /></Router>;
 }
 
+// Back from the company's directory: taken once, before anything renders, because the code works only once.
+const ssoReturn = window.location.pathname === CALLBACK_PATH ? finishSso(window.location.search) : null;
+// The code leaves the address bar and the history at once.
+if (ssoReturn) { ssoReturn.catch(() => undefined); window.history.replaceState(null, "", "/"); }
+
 function Session() {
   const [me, setMe] = useState<Me | null>(null);
   const [state, setState] = useState<"loading" | "signed-out" | "ready">("loading");
   const [notice, setNotice] = useState<string | undefined>();
+  const [linkProblem, setLinkProblem] = useState<string | undefined>();
+  const { navigate } = useRouter();
 
   const load = useCallback(async () => {
     try {
@@ -49,14 +57,18 @@ function Session() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!ssoReturn) { void load(); return; }
+    ssoReturn.then(async (out) => { if (out.linked) navigate("/profile/company-account?linked=1"); await load(); },
+      async (e: ApiError) => { await load(); setNotice(e.message); setLinkProblem(e.message); });
+  }, [load]);
   useEffect(() => onSignedOut((e) => {
     setMe(null);
     setState("signed-out");
     setNotice(e.code === "session_expired" ? "Your session ended. Sign in again." : undefined);
   }), []);
 
-  const onStage = (_s: Stage) => { setNotice(undefined); void load(); };
+  const onStage = (_s: Stage) => { setNotice(undefined); setLinkProblem(undefined); void load(); };
   const signOut = async () => {
     try { await api.post("/api/v1/auth/sign-out"); } finally { setMe(null); setState("signed-out"); }
   };
@@ -68,7 +80,7 @@ function Session() {
   if (me.stage === "change_password") return <ChangePassword onStage={onStage} forced />;
   return (
     <SessionContext.Provider value={{ me, reload: load, signOut }}>
-      <Shell><Pages /></Shell>
+      <Shell>{linkProblem && <Banner tone="warning">{linkProblem}</Banner>}<Pages /></Shell>
     </SessionContext.Provider>
   );
 }
@@ -102,6 +114,8 @@ function Pages() {
   if (path === "/admin/support" && can("support.grant")) return <SupportAccess />;
   if (path === "/admin/layout" && can("settings.manage") && me.modules.some((m) => m.code === "documents")) return <DocumentLayout />;
   if (path === "/audit" && can("audit.read")) return <AuditTrail />;
+  if (path === "/admin/sso" && can("settings.manage")) return <SsoSettingsPage />;
+  if (path === "/profile/company-account") return <CompanyAccount justLinked={full.includes("linked=1")} />;
   if (path === "/profile/password") return <ChangePassword forced={false} onStage={() => window.history.back()} />;
   const docsOn = me.modules.some((m) => m.code === "documents");
   if (docsOn && path === "/modules/documents") return <Documents key={full} initialGroup={new URLSearchParams(full.split("?")[1] ?? "").get("group") ?? undefined} />;
@@ -284,7 +298,7 @@ function Home() {
           : me.modules.map((m) => <Link key={m.code} to={`/modules/${m.code}`} className="tile"><h2>{m.name}</h2></Link>)}
       </section>
       {links.length > 0 && <section><h2>Quick links</h2><ul className="plain">{links.map((l) => <li key={l.to}><Link to={l.to}>{l.label}</Link></li>)}</ul></section>}
-      <p><Link to="/profile/password">Change your password</Link></p>
+      <p><Link to="/profile/password">Change your password</Link> · <Link to="/profile/company-account">Company account</Link></p>
     </>
   );
 }

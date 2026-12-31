@@ -85,8 +85,11 @@ export function Dialog({ open, title, onClose, children, footer, wide }:
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+  // The browser's close event also follows our own close() above, when another dialog takes over (the reason, the
+  // signature). Only a dialog that should still be open was closed by the user (Escape).
+  const closedByUser = () => { if (open && !ref.current?.open) onClose(); };
   return (
-    <dialog ref={ref} className={`dialog${wide ? " dialog-wide" : ""}`} onClose={onClose} aria-labelledby="dialog-title">
+    <dialog ref={ref} className={`dialog${wide ? " dialog-wide" : ""}`} onClose={closedByUser} aria-labelledby="dialog-title">
       {open && (
         <form method="dialog" onSubmit={(e) => e.preventDefault()}>
           <header className="dialog-head">

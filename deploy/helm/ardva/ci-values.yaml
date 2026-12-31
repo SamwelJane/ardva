@@ -1,0 +1,10 @@
+# Example values, used by the chart checks in CI. Nothing here is a real address or account.
+publicUrl: https://ardva.example
+secretName: ardva
+images:
+  api: { repository: registry.example/ardva/api }
+  web: { repository: registry.example/ardva/web }
+  tag: ci
+database: { host: db.example, caConfigMap: ardva-db-ca }
+storage: { bucket: ardva-example-files, region: eu-west-1 }
+ingress: { className: alb }

@@ -42,6 +42,7 @@ ARDVA_REPORTING_PASSWORD=$(pw)
 ARDVA_SECRET_BOX_KEY=$(rnd)
 ARDVA_BADGE_PEPPER=$(rnd)
 ENV
+  [ -n "$URL" ] && echo "ARDVA_PUBLIC_URL=$URL" >> .env
   echo "wrote .env (keep a copy in the site's safe: the secret box key opens stored authenticator and webhook secrets)"
 else
   sed -i "s/^ARDVA_VERSION=.*/ARDVA_VERSION=$VERSION/" .env
