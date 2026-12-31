@@ -1,0 +1,41 @@
+PASS desktop: home lists an expiring qualification and a due effectiveness check
+PASS desktop: cannot qualify before a qualification type exists
+PASS desktop: the assessor is not offered as the person to qualify
+PASS desktop: signature meaning is assessed and qualified
+PASS desktop: qualification shown with its assessor and status
+PASS desktop: revoked qualification stays visible with its reason
+PASS desktop: a visitor with a health concern cannot be signed into clean rooms
+PASS desktop: the briefing is needed before clean rooms
+PASS desktop: visitor on site with their area
+PASS desktop: the day's log keeps who signed the visitor out
+PASS desktop: retraining is explained before signing
+PASS desktop: effectiveness check signed and retraining reported
+PASS desktop: header shows the formula of the calculated column
+PASS desktop: the value is worked out while typing, past midnight
+PASS desktop: a result over its limit is flagged before saving
+PASS desktop: the calculated value is not sent; the server stores it
+PASS desktop: designer preview shows the calculated column's formula
+PASS desktop: a calculated column cannot be marked required
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: home lists an expiring qualification and a due effectiveness check
+PASS phone: cannot qualify before a qualification type exists
+PASS phone: the assessor is not offered as the person to qualify
+PASS phone: signature meaning is assessed and qualified
+PASS phone: qualification shown with its assessor and status
+PASS phone: revoked qualification stays visible with its reason
+PASS phone: a visitor with a health concern cannot be signed into clean rooms
+PASS phone: the briefing is needed before clean rooms
+PASS phone: visitor on site with their area
+PASS phone: the day's log keeps who signed the visitor out
+PASS phone: retraining is explained before signing
+PASS phone: effectiveness check signed and retraining reported
+PASS phone: header shows the formula of the calculated column
+PASS phone: the value is worked out while typing, past midnight
+PASS phone: a result over its limit is flagged before saving
+PASS phone: the calculated value is not sent; the server stores it
+PASS phone: designer preview shows the calculated column's formula
+PASS phone: a calculated column cannot be marked required
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 40 passed, 0 failed

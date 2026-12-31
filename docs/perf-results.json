@@ -1,0 +1,189 @@
+{
+  "volumes": {
+    "assets": 60,
+    "mbrs": 8,
+    "deviations": 3600,
+    "capas": 1200,
+    "batches": 6000,
+    "work_orders": 12000,
+    "calibrations": 3000
+  },
+  "load_seconds": {
+    "assets": 0.06,
+    "mbrs": 0.03,
+    "deviations": 7.79,
+    "capas": 1.1,
+    "batches": 16.08,
+    "work_orders": 90.99,
+    "calibrations": 3.38
+  },
+  "timings": {
+    "dashboard:executive": {
+      "median": 1.215,
+      "max": 1.264
+    },
+    "dashboard:engineering": {
+      "median": 0.16,
+      "max": 0.161
+    },
+    "dashboard:maintenance": {
+      "median": 0.485,
+      "max": 0.486
+    },
+    "dashboard:reliability": {
+      "median": 0.549,
+      "max": 0.552
+    },
+    "dashboard:quality": {
+      "median": 0.321,
+      "max": 0.323
+    },
+    "dashboard:manufacturing": {
+      "median": 0.361,
+      "max": 0.38
+    },
+    "dashboard:laboratory": {
+      "median": 0.054,
+      "max": 0.055
+    },
+    "dashboard:validation": {
+      "median": 0.214,
+      "max": 0.216
+    },
+    "dashboard:ai": {
+      "median": 0.016,
+      "max": 0.016
+    },
+    "dashboard:warehouse": {
+      "median": 0.028,
+      "max": 0.029
+    },
+    "all_kpis": {
+      "median": 0.795,
+      "max": 0.802
+    },
+    "rpt_512": {
+      "median": 0.774,
+      "max": 0.774
+    },
+    "rpt_513": {
+      "median": 1.64,
+      "max": 1.64
+    },
+    "list:list_deviations": {
+      "median": 0.018,
+      "max": 0.019
+    },
+    "list:list_work_orders": {
+      "median": 0.027,
+      "max": 0.028
+    },
+    "list:list_capas": {
+      "median": 0.015,
+      "max": 0.015
+    },
+    "audit_chain": {
+      "median": 0.435,
+      "max": 0.435
+    }
+  },
+  "targets": {
+    "dashboard": 3.0,
+    "all_kpis": 10.0,
+    "rpt_512": 30.0,
+    "rpt_513": 120.0,
+    "list": 1.0,
+    "audit_chain": 60.0
+  },
+  "verdicts": {
+    "dashboard:executive": {
+      "seconds": 1.264,
+      "target": 3.0,
+      "met": true
+    },
+    "dashboard:engineering": {
+      "seconds": 0.161,
+      "target": 3.0,
+      "met": true
+    },
+    "dashboard:maintenance": {
+      "seconds": 0.486,
+      "target": 3.0,
+      "met": true
+    },
+    "dashboard:reliability": {
+      "seconds": 0.552,
+      "target": 3.0,
+      "met": true
+    },
+    "dashboard:quality": {
+      "seconds": 0.323,
+      "target": 3.0,
+      "met": true
+    },
+    "dashboard:manufacturing": {
+      "seconds": 0.38,
+      "target": 3.0,
+      "met": true
+    },
+    "dashboard:laboratory": {
+      "seconds": 0.055,
+      "target": 3.0,
+      "met": true
+    },
+    "dashboard:validation": {
+      "seconds": 0.216,
+      "target": 3.0,
+      "met": true
+    },
+    "dashboard:ai": {
+      "seconds": 0.016,
+      "target": 3.0,
+      "met": true
+    },
+    "dashboard:warehouse": {
+      "seconds": 0.029,
+      "target": 3.0,
+      "met": true
+    },
+    "all_kpis": {
+      "seconds": 0.802,
+      "target": 10.0,
+      "met": true
+    },
+    "rpt_512": {
+      "seconds": 0.774,
+      "target": 30.0,
+      "met": true
+    },
+    "rpt_513": {
+      "seconds": 1.64,
+      "target": 120.0,
+      "met": true
+    },
+    "list:list_deviations": {
+      "seconds": 0.019,
+      "target": 1.0,
+      "met": true
+    },
+    "list:list_work_orders": {
+      "seconds": 0.028,
+      "target": 1.0,
+      "met": true
+    },
+    "list:list_capas": {
+      "seconds": 0.015,
+      "target": 1.0,
+      "met": true
+    },
+    "audit_chain": {
+      "seconds": 0.435,
+      "target": 60.0,
+      "met": true
+    }
+  },
+  "environment": {
+    "note": "local developer container, not the reference server",
+    "scale": 1.0
+  }
+}

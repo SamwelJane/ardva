@@ -1,0 +1,49 @@
+PASS desktop: sign-in page shown when signed out
+PASS desktop: company code is upper-cased
+PASS desktop: wrong password gives the generic message
+PASS desktop: password field is cleared after a failure
+PASS desktop: set-up key shown in groups
+PASS desktop: temporary password forces a change
+PASS desktop: mismatch is shown and blocks saving
+PASS desktop: home shown after the last sign-in step
+PASS desktop: demo data is labelled
+PASS desktop: no module group before any module is on
+PASS desktop: the foundation is not listed as a module
+PASS desktop: seven module switches listed
+PASS desktop: signature dialog names the signer and meaning
+PASS desktop: Sign stays disabled until reason and password are given
+PASS desktop: wrong signature password is refused and cleared
+PASS desktop: module switched on after signing
+PASS desktop: the module appears as its own group, Quality management
+PASS desktop: user name is lower-cased
+PASS desktop: temporary password shown once after adding
+PASS desktop: new person listed
+PASS desktop: audit trail shows reason and old/new values
+PASS desktop: sign-out returns to the sign-in page
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: sign-in page shown when signed out
+PASS phone: company code is upper-cased
+PASS phone: wrong password gives the generic message
+PASS phone: password field is cleared after a failure
+PASS phone: set-up key shown in groups
+PASS phone: temporary password forces a change
+PASS phone: mismatch is shown and blocks saving
+PASS phone: home shown after the last sign-in step
+PASS phone: demo data is labelled
+PASS phone: no module group before any module is on
+PASS phone: the foundation is not listed as a module
+PASS phone: seven module switches listed
+PASS phone: signature dialog names the signer and meaning
+PASS phone: Sign stays disabled until reason and password are given
+PASS phone: wrong signature password is refused and cleared
+PASS phone: module switched on after signing
+PASS phone: the module appears as its own group, Quality management
+PASS phone: user name is lower-cased
+PASS phone: temporary password shown once after adding
+PASS phone: new person listed
+PASS phone: audit trail shows reason and old/new values
+PASS phone: sign-out returns to the sign-in page
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 48 passed, 0 failed

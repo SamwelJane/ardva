@@ -1,0 +1,6 @@
+target time        2026-12-31 04:42:15.228693 +00
+departments        source at T 35, restored 35, made after T 0
+audit events       source at T 50, restored 50
+audit chain DEMO: verified (50 events)
+restore and replay 0s (RTO 4 h); WAL archived at least every 300 s (RPO 15 min)
+RESULT DR rehearsal passed

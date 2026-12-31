@@ -1,0 +1,56 @@
+# Local development and demonstration only. Validation and production use the
+# Helm chart / installer built from the same images (see docs/operations.md).
+name: ardva
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in deploy/.env}
+      ARDVA_APP_PASSWORD: ${ARDVA_APP_PASSWORD:?set in deploy/.env}
+      ARDVA_PLATFORM_PASSWORD: ${ARDVA_PLATFORM_PASSWORD:?set in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../db/sql:/sql:ro
+      - ./docker/db-init.sh:/docker-entrypoint-initdb.d/10-ardva.sh:ro
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres"], interval: 5s, retries: 20 }
+
+  migrate:
+    build: { context: .., dockerfile: deploy/docker/backend.Dockerfile }
+    environment:
+      ARDVA_MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/ardva
+    command: ["alembic", "upgrade", "head"]
+    depends_on: { db: { condition: service_healthy } }
+
+  api:
+    build: { context: .., dockerfile: deploy/docker/backend.Dockerfile }
+    environment:
+      ARDVA_ENVIRONMENT: development
+      ARDVA_DATABASE_URL: postgresql+psycopg://ardva_app:${ARDVA_APP_PASSWORD}@db:5432/ardva
+      ARDVA_PLATFORM_DATABASE_URL: postgresql+psycopg://ardva_platform:${ARDVA_PLATFORM_PASSWORD}@db:5432/ardva
+      ARDVA_SECRET_BOX_KEY: ${ARDVA_SECRET_BOX_KEY:?set in deploy/.env}
+      ARDVA_BADGE_PEPPER: ${ARDVA_BADGE_PEPPER:?set in deploy/.env}
+      ARDVA_COOKIE_SECURE: "false"
+      ARDVA_FILE_STORAGE_DIR: /data/files
+    volumes: [files:/data/files]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  worker:
+    build: { context: .., dockerfile: deploy/docker/backend.Dockerfile }
+    environment:
+      ARDVA_ENVIRONMENT: development
+      ARDVA_WORKER_DATABASE_URL: postgresql+psycopg://ardva_worker:${ARDVA_APP_PASSWORD}@db:5432/ardva
+      ARDVA_SECRET_BOX_KEY: ${ARDVA_SECRET_BOX_KEY}
+      ARDVA_BADGE_PEPPER: ${ARDVA_BADGE_PEPPER}
+      ARDVA_FILE_STORAGE_DIR: /data/files
+    volumes: [files:/data/files]
+    command: ["python", "-m", "app.worker", "--every", "300"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  web:
+    build: { context: .., dockerfile: deploy/docker/web.Dockerfile }
+    ports: ["8080:8080"]
+    depends_on: [api]
+
+volumes:
+  pgdata: {}
+  files: {}

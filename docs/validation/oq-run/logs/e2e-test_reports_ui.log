@@ -1,0 +1,23 @@
+PASS desktop: the from month is asked only for the management review pack
+PASS desktop: the management review pack asks for its first month
+PASS desktop: only the code and month are sent
+PASS desktop: the report shows the figures it holds
+PASS desktop: the PDF/A is drawn from the saved report
+PASS desktop: the author cannot review
+PASS desktop: the reviewer cannot approve
+PASS desktop: the report is approved with three signatures in order
+PASS desktop: the review note is kept
+PASS desktop: the list shows the report and its state
+PASS desktop: no script errors
+PASS phone: the from month is asked only for the management review pack
+PASS phone: the management review pack asks for its first month
+PASS phone: only the code and month are sent
+PASS phone: the report shows the figures it holds
+PASS phone: the PDF/A is drawn from the saved report
+PASS phone: the author cannot review
+PASS phone: the reviewer cannot approve
+PASS phone: the report is approved with three signatures in order
+PASS phone: the review note is kept
+PASS phone: the list shows the report and its state
+PASS phone: no script errors
+RESULT 22 passed, 0 failed

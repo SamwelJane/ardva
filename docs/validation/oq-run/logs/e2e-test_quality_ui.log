@@ -1,0 +1,27 @@
+PASS desktop: cannot report without the immediate action
+PASS desktop: the report is sent with its batches and times
+PASS desktop: a reporter cannot classify
+PASS desktop: the due date follows the classification
+PASS desktop: the CAPA is planned with the investigator as owner
+PASS desktop: missing fields are pointed out
+PASS desktop: the investigation is saved before it is submitted
+PASS desktop: the signature names the root cause and CAPAs
+PASS desktop: closed with the approval signature shown
+PASS desktop: the owner cannot check their own CAPA
+PASS desktop: CAPA verified effective
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: cannot report without the immediate action
+PASS phone: the report is sent with its batches and times
+PASS phone: a reporter cannot classify
+PASS phone: the due date follows the classification
+PASS phone: the CAPA is planned with the investigator as owner
+PASS phone: missing fields are pointed out
+PASS phone: the investigation is saved before it is submitted
+PASS phone: the signature names the root cause and CAPAs
+PASS phone: closed with the approval signature shown
+PASS phone: the owner cannot check their own CAPA
+PASS phone: CAPA verified effective
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 26 passed, 0 failed

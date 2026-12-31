@@ -1,0 +1,37 @@
+PASS desktop: the seven modules in the design's order, then Administration and Audit trail
+PASS desktop: the foundation is not listed as a module
+PASS desktop: the page's module is the open group
+PASS desktop: Document management lists its screens under its menu headings
+PASS desktop: Quality management lists its screens under its menu headings
+PASS desktop: Warehouse, materials and sales lists its screens under its menu headings
+PASS desktop: Production and QC laboratory lists its screens under its menu headings
+PASS desktop: Facility and engineering lists its screens under its menu headings
+PASS desktop: Data analytics lists its screens under its menu headings
+PASS desktop: Training and personnel lists its screens under its menu headings
+PASS desktop: one group open at a time
+PASS desktop: a screen names the sub-modules it carries
+PASS desktop: master batch records sit under Document management
+PASS desktop: suppliers sit under Warehouse
+PASS desktop: management reviews sit under Data analytics
+PASS desktop: process trends sit under Data analytics
+PASS desktop: monitoring sits under Facility and engineering
+PASS desktop: a document group in the menu opens that group's tab
+PASS phone: the seven modules in the design's order, then Administration and Audit trail
+PASS phone: the foundation is not listed as a module
+PASS phone: the page's module is the open group
+PASS phone: Document management lists its screens under its menu headings
+PASS phone: Quality management lists its screens under its menu headings
+PASS phone: Warehouse, materials and sales lists its screens under its menu headings
+PASS phone: Production and QC laboratory lists its screens under its menu headings
+PASS phone: Facility and engineering lists its screens under its menu headings
+PASS phone: Data analytics lists its screens under its menu headings
+PASS phone: Training and personnel lists its screens under its menu headings
+PASS phone: one group open at a time
+PASS phone: a screen names the sub-modules it carries
+PASS phone: master batch records sit under Document management
+PASS phone: suppliers sit under Warehouse
+PASS phone: management reviews sit under Data analytics
+PASS phone: process trends sit under Data analytics
+PASS phone: monitoring sits under Facility and engineering
+PASS phone: a document group in the menu opens that group's tab
+RESULT 36 passed, 0 failed

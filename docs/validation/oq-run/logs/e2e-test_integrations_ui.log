@@ -1,0 +1,19 @@
+PASS desktop: a key needs what it may read and a reason
+PASS desktop: the key's scopes, expiry and reason are sent
+PASS desktop: the key is shown once in full
+PASS desktop: afterwards only its prefix shows
+PASS desktop: a webhook address must be HTTPS
+PASS desktop: the rule reads as a sentence
+PASS desktop: what was sent and what waits, with the reason
+PASS desktop: a revoked key shows why
+PASS desktop: no script errors
+PASS phone: a key needs what it may read and a reason
+PASS phone: the key's scopes, expiry and reason are sent
+PASS phone: the key is shown once in full
+PASS phone: afterwards only its prefix shows
+PASS phone: a webhook address must be HTTPS
+PASS phone: the rule reads as a sentence
+PASS phone: what was sent and what waits, with the reason
+PASS phone: a revoked key shows why
+PASS phone: no script errors
+RESULT 18 passed, 0 failed

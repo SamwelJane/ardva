@@ -1,0 +1,17 @@
+PASS desktop: the file is sent as pasted
+PASS desktop: the rejected row is listed with its reason
+PASS desktop: nothing is loaded before a rehearsal
+PASS desktop: the rehearsal report shows counts, checksums and fields
+PASS desktop: the person who prepared it cannot approve
+PASS desktop: QA cannot run the load
+PASS desktop: the live load report is shown
+PASS desktop: no script errors
+PASS phone: the file is sent as pasted
+PASS phone: the rejected row is listed with its reason
+PASS phone: nothing is loaded before a rehearsal
+PASS phone: the rehearsal report shows counts, checksums and fields
+PASS phone: the person who prepared it cannot approve
+PASS phone: QA cannot run the load
+PASS phone: the live load report is shown
+PASS phone: no script errors
+RESULT 16 passed, 0 failed

@@ -1,0 +1,65 @@
+PASS desktop: a tile shows value, x of y, state word, target and change
+PASS desktop: a KPI not measured yet says why
+PASS desktop: a rate axis runs 0 to 100%
+PASS desktop: axes are titled with their unit
+PASS desktop: months carry the year
+PASS desktop: a month with no figure is a marked gap
+PASS desktop: the target line is labelled
+PASS desktop: a count axis starts at zero in whole steps
+PASS desktop: counts are drawn as bars
+PASS desktop: a count axis is titled as a count
+PASS desktop: the table view holds the same values
+PASS desktop: needs attention lists the records themselves, linked
+PASS desktop: the scorecard shows each area with met, not met and nothing due
+PASS desktop: scorecard rows end with the area's total
+PASS desktop: raised and closed are grouped bars with a legend and a counted axis
+PASS desktop: hovering a month shows both values
+PASS desktop: the panel's table holds the same values
+PASS desktop: ranked bars are largest first
+PASS desktop: the control chart marks the rule break and its limits
+PASS desktop: choosing a product and test asks for its results
+PASS desktop: the department filter is sent and changes the figures
+PASS desktop: figures without departments are marked as site figures
+PASS desktop: a tile opens the KPI for the same department
+PASS desktop: a month opens the KPI for that month
+PASS desktop: the KPI page lists the records it counts
+PASS desktop: a director does not change targets
+PASS desktop: a target change needs a reason
+PASS desktop: the new target is sent with its reason and signature
+PASS desktop: the target history shows who changed it and why
+PASS desktop: the catalogue marks what is not measured yet
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: a tile shows value, x of y, state word, target and change
+PASS phone: a KPI not measured yet says why
+PASS phone: a rate axis runs 0 to 100%
+PASS phone: axes are titled with their unit
+PASS phone: months carry the year
+PASS phone: a month with no figure is a marked gap
+PASS phone: the target line is labelled
+PASS phone: a count axis starts at zero in whole steps
+PASS phone: counts are drawn as bars
+PASS phone: a count axis is titled as a count
+PASS phone: the table view holds the same values
+PASS phone: needs attention lists the records themselves, linked
+PASS phone: the scorecard shows each area with met, not met and nothing due
+PASS phone: scorecard rows end with the area's total
+PASS phone: raised and closed are grouped bars with a legend and a counted axis
+PASS phone: hovering a month shows both values
+PASS phone: the panel's table holds the same values
+PASS phone: ranked bars are largest first
+PASS phone: the control chart marks the rule break and its limits
+PASS phone: choosing a product and test asks for its results
+PASS phone: the department filter is sent and changes the figures
+PASS phone: figures without departments are marked as site figures
+PASS phone: a tile opens the KPI for the same department
+PASS phone: a month opens the KPI for that month
+PASS phone: the KPI page lists the records it counts
+PASS phone: a director does not change targets
+PASS phone: a target change needs a reason
+PASS phone: the new target is sent with its reason and signature
+PASS phone: the target history shows who changed it and why
+PASS phone: the catalogue marks what is not measured yet
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 64 passed, 0 failed

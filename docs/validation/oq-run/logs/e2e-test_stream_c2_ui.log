@@ -1,0 +1,43 @@
+PASS desktop: a compendial method asks no validation date
+PASS desktop: the author cannot approve their method
+PASS desktop: the protocol is sent with its limits by test
+PASS desktop: the approval names the condition
+PASS desktop: an unpulled time point past due is marked
+PASS desktop: the pull is sent for its time point only
+PASS desktop: the deviation number is asked only for a deviation
+PASS desktop: a deviation outcome needs its number
+PASS desktop: the assessor does not close
+PASS desktop: the chart draws every batch
+PASS desktop: the rule break is labelled, not colour alone
+PASS desktop: specification and control limits are labelled
+PASS desktop: the axes carry their titles
+PASS desktop: capability is shown
+PASS desktop: the table view holds the same figures
+PASS desktop: the count is sent
+PASS desktop: the pack's serial is sent
+PASS desktop: a decommissioned pack is not to be supplied
+PASS desktop: the customer from the shipment is listed
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: a compendial method asks no validation date
+PASS phone: the author cannot approve their method
+PASS phone: the protocol is sent with its limits by test
+PASS phone: the approval names the condition
+PASS phone: an unpulled time point past due is marked
+PASS phone: the pull is sent for its time point only
+PASS phone: the deviation number is asked only for a deviation
+PASS phone: a deviation outcome needs its number
+PASS phone: the assessor does not close
+PASS phone: the chart draws every batch
+PASS phone: the rule break is labelled, not colour alone
+PASS phone: specification and control limits are labelled
+PASS phone: the axes carry their titles
+PASS phone: capability is shown
+PASS phone: the table view holds the same figures
+PASS phone: the count is sent
+PASS phone: the pack's serial is sent
+PASS phone: a decommissioned pack is not to be supplied
+PASS phone: the customer from the shipment is listed
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 42 passed, 0 failed

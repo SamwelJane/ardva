@@ -1,0 +1,12 @@
+# ZAP baseline rules: FAIL stops the release, WARN is reviewed and recorded in the security findings register.
+10020	FAIL	(Anti-clickjacking header)
+10021	FAIL	(X-Content-Type-Options header missing)
+10035	WARN	(Strict-Transport-Security header: the CI stack runs without TLS; on-premise and cloud use TLS)
+10038	FAIL	(Content Security Policy header not set)
+10055	WARN	(CSP: review)
+10096	WARN	(Timestamp disclosure)
+10202	FAIL	(Absence of anti-CSRF tokens: the API refuses requests without the X-Ardva-Client header; review any hit)
+40012	FAIL	(Cross-site scripting, reflected)
+40014	FAIL	(Cross-site scripting, persistent)
+40018	FAIL	(SQL injection)
+90022	FAIL	(Application error disclosure)

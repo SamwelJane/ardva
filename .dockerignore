@@ -1,0 +1,10 @@
+# Keep host-built and private files out of the images (a Windows node_modules would break the Linux build).
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+frontend/e2e/screens
+deploy/.env
+docs/validation/oq-run

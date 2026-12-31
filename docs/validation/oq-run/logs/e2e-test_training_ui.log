@@ -1,0 +1,25 @@
+PASS desktop: the document text is shown to read
+PASS desktop: cannot confirm before answering every question
+PASS desktop: signature meaning is read and understood
+PASS desktop: a failed assessment is shown with the score and the answers are cleared
+PASS desktop: training completed after passing and signing
+PASS desktop: curriculum links a role and a document and reports new assignments
+PASS desktop: matrix shows done and overdue
+PASS desktop: matrix summary counts completed training
+PASS desktop: library logbook can be previewed as paper
+PASS desktop: library logbook added as a draft template
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: the document text is shown to read
+PASS phone: cannot confirm before answering every question
+PASS phone: signature meaning is read and understood
+PASS phone: a failed assessment is shown with the score and the answers are cleared
+PASS phone: training completed after passing and signing
+PASS phone: curriculum links a role and a document and reports new assignments
+PASS phone: matrix shows done and overdue
+PASS phone: matrix summary counts completed training
+PASS phone: library logbook can be previewed as paper
+PASS phone: library logbook added as a draft template
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 24 passed, 0 failed

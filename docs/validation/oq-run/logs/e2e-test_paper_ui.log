@@ -1,0 +1,35 @@
+PASS desktop: upload waits for a scan
+PASS desktop: the scan is sent as an image
+PASS desktop: the scanned image is shown beside the lines
+PASS desktop: the reader and its confidence are named
+PASS desktop: a hard-to-read value is marked to check
+PASS desktop: the proposal fills the form
+PASS desktop: the calculated column is worked out in the form
+PASS desktop: only typed values are sent, with the writer and date
+PASS desktop: an out-of-limit value needs the comment from the page
+PASS desktop: the transcriber waits for someone else
+PASS desktop: the checker can return the page with a reason
+PASS desktop: the check signature says what is confirmed
+PASS desktop: page checked with one signature
+PASS desktop: each paper entry shows its page, line and writer
+PASS desktop: paper entries are not verified one by one
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: upload waits for a scan
+PASS phone: the scan is sent as an image
+PASS phone: the scanned image is shown beside the lines
+PASS phone: the reader and its confidence are named
+PASS phone: a hard-to-read value is marked to check
+PASS phone: the proposal fills the form
+PASS phone: the calculated column is worked out in the form
+PASS phone: only typed values are sent, with the writer and date
+PASS phone: an out-of-limit value needs the comment from the page
+PASS phone: the transcriber waits for someone else
+PASS phone: the checker can return the page with a reason
+PASS phone: the check signature says what is confirmed
+PASS phone: page checked with one signature
+PASS phone: each paper entry shows its page, line and writer
+PASS phone: paper entries are not verified one by one
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 34 passed, 0 failed

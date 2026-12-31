@@ -1,0 +1,41 @@
+PASS desktop: GMP-critical is sent as a yes/no
+PASS desktop: an uncalibrated asset is shown not fit for use
+PASS desktop: the plan shows its open work
+PASS desktop: the out-of-tolerance reading is marked
+PASS desktop: the technician does not review
+PASS desktop: an IQ has no validity date
+PASS desktop: approval names the stage and report
+PASS desktop: the failure time is sent in UTC
+PASS desktop: the technician does not verify
+PASS desktop: a GMP-critical asset is returned to service with a signature
+PASS desktop: only upper limits are asked for an upper-limit point
+PASS desktop: the trend shows the limits
+PASS desktop: the action reading is marked
+PASS desktop: an action excursion needs its deviation
+PASS desktop: the assessor does not close
+PASS desktop: a change-over asks the previous product
+PASS desktop: the cleaner does not check their cleaning
+PASS desktop: reliability shows MTBF, MTTR, availability and the failure pattern
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: GMP-critical is sent as a yes/no
+PASS phone: an uncalibrated asset is shown not fit for use
+PASS phone: the plan shows its open work
+PASS phone: the out-of-tolerance reading is marked
+PASS phone: the technician does not review
+PASS phone: an IQ has no validity date
+PASS phone: approval names the stage and report
+PASS phone: the failure time is sent in UTC
+PASS phone: the technician does not verify
+PASS phone: a GMP-critical asset is returned to service with a signature
+PASS phone: only upper limits are asked for an upper-limit point
+PASS phone: the trend shows the limits
+PASS phone: the action reading is marked
+PASS phone: an action excursion needs its deviation
+PASS phone: the assessor does not close
+PASS phone: a change-over asks the previous product
+PASS phone: the cleaner does not check their cleaning
+PASS phone: reliability shows MTBF, MTTR, availability and the failure pattern
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 40 passed, 0 failed

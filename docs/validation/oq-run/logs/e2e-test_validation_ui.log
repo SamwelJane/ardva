@@ -1,0 +1,27 @@
+PASS desktop: a template needs no title of its own
+PASS desktop: a blank protocol asks for its purpose and acceptance
+PASS desktop: only the template is sent
+PASS desktop: each script shows its steps and expected results
+PASS desktop: the author cannot approve
+PASS desktop: the run opens at step 1
+PASS desktop: a failed step needs its test deviation before signing
+PASS desktop: the run shows each step's actual result and the deviation
+PASS desktop: the steps are sent in order with their results
+PASS desktop: the person who raised it cannot close it
+PASS desktop: the closure is sent with the retest decision
+PASS desktop: the protocol shows its result and the report link
+PASS desktop: no script errors
+PASS phone: a template needs no title of its own
+PASS phone: a blank protocol asks for its purpose and acceptance
+PASS phone: only the template is sent
+PASS phone: each script shows its steps and expected results
+PASS phone: the author cannot approve
+PASS phone: the run opens at step 1
+PASS phone: a failed step needs its test deviation before signing
+PASS phone: the run shows each step's actual result and the deviation
+PASS phone: the steps are sent in order with their results
+PASS phone: the person who raised it cannot close it
+PASS phone: the closure is sent with the retest decision
+PASS phone: the protocol shows its result and the report link
+PASS phone: no script errors
+RESULT 26 passed, 0 failed

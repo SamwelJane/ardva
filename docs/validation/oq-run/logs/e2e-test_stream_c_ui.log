@@ -1,0 +1,61 @@
+PASS desktop: with document management off, master batch records stay listed under production
+PASS desktop: the sidebar lists the production screens under their sub-modules
+PASS desktop: the warehouse lists its lots
+PASS desktop: a master record needs at least one step
+PASS desktop: a dispensing step has no critical box (it is always verified)
+PASS desktop: steps are sent as a typed list
+PASS desktop: the author cannot approve their own master record
+PASS desktop: the receiver cannot release their own delivery
+PASS desktop: a controlled movement waits for a witness
+PASS desktop: witnessing is a signature
+PASS desktop: release and witness are listed as signatures
+PASS desktop: line clearance is verified by a second person
+PASS desktop: steps are recorded in order
+PASS desktop: the limits are shown while recording
+PASS desktop: an out-of-limits value is marked with its deviation
+PASS desktop: the batch cannot be completed before critical steps are verified
+PASS desktop: nobody verifies their own step
+PASS desktop: both critical steps wait for verification
+PASS desktop: the yield is sent exactly
+PASS desktop: release names the certification
+PASS desktop: every batch signature is listed
+PASS desktop: the result form shows the limits
+PASS desktop: the out-of-specification result is marked
+PASS desktop: the result is sent against its test
+PASS desktop: the analyst cannot approve the outcome
+PASS desktop: approving an invalidation says the test is repeated
+PASS desktop: the invalidated result stays on the record
+PASS desktop: the picked lot is shown
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: with document management off, master batch records stay listed under production
+PASS phone: the sidebar lists the production screens under their sub-modules
+PASS phone: the warehouse lists its lots
+PASS phone: a master record needs at least one step
+PASS phone: a dispensing step has no critical box (it is always verified)
+PASS phone: steps are sent as a typed list
+PASS phone: the author cannot approve their own master record
+PASS phone: the receiver cannot release their own delivery
+PASS phone: a controlled movement waits for a witness
+PASS phone: witnessing is a signature
+PASS phone: release and witness are listed as signatures
+PASS phone: line clearance is verified by a second person
+PASS phone: steps are recorded in order
+PASS phone: the limits are shown while recording
+PASS phone: an out-of-limits value is marked with its deviation
+PASS phone: the batch cannot be completed before critical steps are verified
+PASS phone: nobody verifies their own step
+PASS phone: both critical steps wait for verification
+PASS phone: the yield is sent exactly
+PASS phone: release names the certification
+PASS phone: every batch signature is listed
+PASS phone: the result form shows the limits
+PASS phone: the out-of-specification result is marked
+PASS phone: the result is sent against its test
+PASS phone: the analyst cannot approve the outcome
+PASS phone: approving an invalidation says the test is repeated
+PASS phone: the invalidated result stays on the record
+PASS phone: the picked lot is shown
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 60 passed, 0 failed

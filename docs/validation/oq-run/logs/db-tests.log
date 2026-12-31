@@ -1,0 +1,520 @@
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_analytics
+PASS platform console cannot read KPI values
+PASS analytics brings its eleven roles
+PASS a target change needs a signature
+PASS the signature is for this target change
+PASS the app cannot edit a target change
+PASS a falling target has no number
+PASS a month that has not ended is not saved
+PASS the app cannot change a saved month-end value
+PASS the app cannot delete a saved month-end value
+PASS not even the owner changes a saved month-end value
+PASS batches carry their creation time
+PASS audit chain verifies after KPI work
+RESULT 12 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_documents
+PASS platform console cannot read documents
+PASS platform console cannot read logbook entries
+PASS a new company has only the foundation roles
+PASS switching documents on adds its eleven standard roles
+PASS adding module roles twice adds nothing
+PASS only one version of a document is worked on at a time
+PASS changing a draft needs a reason
+PASS a draft can be edited
+PASS a submitted version is locked
+PASS the author of a version cannot be changed
+PASS only one version is effective at a time
+PASS a superseded version cannot become effective again
+PASS versions cannot be deleted
+PASS workflow steps are in the audit trail
+PASS controlled copy numbers do not repeat
+PASS a logbook cannot use a draft template
+PASS an approved template is locked
+PASS template columns must be a list
+PASS first entry number is 1
+PASS nobody makes an entry in someone else's name
+PASS the next entry number follows
+PASS entry values never change
+PASS the person who made an entry cannot verify it
+PASS verification is made in the verifier's own name
+PASS a second person verifies
+PASS a correction needs a reason
+PASS a corrected entry stays as it is
+PASS an entry is corrected only once
+PASS entries are in the audit trail
+PASS no entry numbers in a closed logbook
+PASS no entries in a closed logbook
+PASS a closed logbook cannot be reopened
+PASS audit chain verifies after document and logbook work
+RESULT 33 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_engineering
+PASS platform console cannot read assets
+PASS engineering brings its nine roles
+PASS an instrument never calibrated is not fit for use
+PASS a non-GMP asset without calibration is fit for use
+PASS a GMP-critical asset starts not qualified
+PASS an out-of-tolerance calibration names its deviation
+PASS the database decides out of tolerance as found and within as left
+PASS the technician does not approve their calibration
+PASS readings are never changed
+PASS the next calibration is due one interval after the last
+PASS a calibrated GMP instrument is still not fit for use until it is qualified
+PASS an instrument left out of tolerance is not approved
+PASS OQ follows an approved IQ
+PASS a PQ says how long it is valid
+PASS the author does not approve their qualification
+PASS qualified, and flagged when requalification is due within 60 days
+PASS an approved qualification is never changed
+PASS planned maintenance is not cancelled
+PASS the technician does not verify their own work
+PASS returning a GMP-critical asset to service is signed
+PASS verified preventive work moves the plan on by its interval
+PASS a breakdown records when it failed
+PASS an asset with an open breakdown is not fit for use
+PASS a breakdown records its cause
+PASS the request is never rewritten
+PASS a modification names its change control
+PASS audit chain verifies after engineering work
+RESULT 27 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_facility
+PASS platform console cannot read monitoring results
+PASS engineering brings its nine roles
+PASS a lower-limit point has its action limit
+PASS the database decides within, alert and action and opens excursions
+PASS a pressure below its action limit is an action excursion
+PASS a reading is never changed
+PASS an action excursion names its deviation
+PASS the assessor does not close the excursion
+PASS QA closes the excursion with a signature
+PASS a change-over names the previous product
+PASS the cleaner does not check their own cleaning
+PASS the clean hold time runs from the check
+PASS no poison bait inside GMP areas
+PASS high activity records the action taken
+PASS a pest control check is never changed
+PASS pharmaceutical waste leaves with its consignment note
+PASS closing needs the destruction certificate
+PASS a closed waste record stays as it is
+PASS audit chain verifies after monitoring, cleaning, pest and waste work
+RESULT 19 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_foundation
+PASS platform console sees both companies
+PASS platform console cannot read company users
+PASS platform console cannot read the audit trail
+PASS platform console cannot read signatures
+PASS provisioning needs a named Ardva staff member
+PASS seven modules in the catalogue
+PASS the foundation is not listed as a module
+PASS no company set: no rows visible
+PASS no company set: no company visible
+PASS company A sees only its own user
+PASS company A sees its administrator
+PASS company A sees only its own company row
+PASS new company has seven module switches, all off
+PASS new company has the four standard roles
+PASS first administrator holds users.manage
+PASS company A cannot write a row for company B
+PASS company A cannot move a row to company B
+PASS company B does not see company A departments
+PASS a change without a user or actor is refused
+PASS provisioning is in the audit trail under the staff name
+PASS department creation captured with the user
+PASS changing a person without a reason is refused
+PASS update captured with old value, new value and reason
+PASS row version increases on update
+PASS password change is recorded without the hash
+PASS company A reads only its own audit events
+PASS bookkeeping-only updates are not audited and need no reason
+PASS records cannot be deleted
+PASS application cannot change audit events
+PASS application cannot delete audit events
+PASS application cannot write audit events directly
+PASS application cannot call the raw append
+PASS row-change actions cannot be forged through log_event
+PASS a sign-in event can be logged
+PASS the owner cannot change audit events
+PASS the owner cannot delete audit events
+PASS the owner cannot truncate the audit trail
+PASS company A audit chain verifies
+PASS a company cannot verify another company's chain
+PASS application cannot read partitions directly
+PASS events land in monthly partitions, not the default one
+PASS a changed audit event is detected by the hash chain
+PASS company B chain is unaffected
+PASS nobody can sign in another person's name
+PASS signer name is taken from the account, not from the request
+PASS the author cannot approve their own record
+PASS a second person approves
+PASS each signature is in the audit trail, linked by its id
+PASS application cannot change a signature
+PASS application cannot delete a signature
+PASS the owner cannot change a signature
+PASS a disabled account cannot sign
+PASS first number
+PASS second number
+PASS a number longer than its width is not cut
+PASS an unknown numbering key is refused
+PASS a role cannot hold an unknown permission
+PASS a company role with known permissions is accepted
+PASS file checksum cannot be changed
+PASS legal hold can be set with a reason
+PASS tampered chain of company A stays flagged
+PASS company B chain verifies after signatures and changes
+RESULT 62 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_governance
+PASS platform console cannot read the AI register
+PASS analytics brings its eleven roles
+PASS the periodic review is overdue a year after validation
+PASS a GxP system has an audit trail review interval
+PASS the reviewer does not approve their review
+PASS the next review runs from the approved review
+PASS issues found name their deviation
+PASS a recorded audit trail review stays as it is
+PASS all nine ALCOA+ principles are scored
+PASS a principle not fully met records its actions
+PASS a learning model is not used in a GMP decision
+PASS a GMP model is validated before use
+PASS a model in use changes only as a new version
+PASS the database decides the drift alert
+PASS the model owner does not close their own alert
+PASS the same file is never imported twice
+PASS an import record is never changed
+PASS audit chain verifies after governance work
+RESULT 18 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_integrations
+PASS platform console cannot read the outbox
+PASS a mobile number is written in full with the country code
+PASS webhooks are HTTPS only
+PASS nobody writes to the outbox directly: only events do
+PASS reporting a deviation queues the webhook, the email and the SMS
+PASS the message names the record, not the people or the details
+PASS what is sent never changes
+PASS a sent message records when
+PASS a sent message stays sent
+PASS attempts only count up
+PASS a test message can be sent to a webhook
+PASS keys only read
+PASS a key lasts at most a year
+PASS a key is found by its prefix
+PASS a key's scopes never change
+PASS a revoked key is not usable
+PASS a revoked key stays revoked
+PASS the access log is never changed
+PASS audit chain verifies after integration work
+RESULT 19 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_migration
+PASS platform console cannot read company loads
+PASS a load is numbered and its rows carry their SHA-256
+PASS the rows of a load never change
+PASS only the loader marks a load as done
+PASS no live load before approval
+PASS the rehearsal loads 2 rows that reconcile by count, checksum and field
+PASS a rehearsal leaves no records behind
+PASS the rehearsal report is kept
+PASS the person who prepared the load does not approve it
+PASS the approved load runs and reconciles
+PASS the records keep their original dates and states
+PASS one audit event per loaded record, naming the load
+PASS the load is marked as done
+PASS the same file is never loaded twice
+PASS a record pointing at a department that does not exist is found
+PASS and the rehearsal fails
+PASS demo history loads in a demo company
+PASS audit chain verifies after loads
+RESULT 18 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_output
+PASS the application cannot list companies
+PASS the worker lists active companies only
+PASS the worker sees no company records without a company set
+PASS with a company set, the worker sees only that company
+PASS the worker cannot change the audit trail
+PASS changing the layout needs a reason
+PASS layout changes are in the audit trail
+PASS module roles are still added once
+RESULT 8 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_paper_pages
+PASS platform console cannot read paper pages
+PASS documents brings the logbook transcriber role
+PASS a page is uploaded in the uploader's own name
+PASS a new page always starts in the reading queue
+PASS each page of a book once
+PASS the page image cannot be swapped
+PASS no paper lines before the page is read
+PASS reading records the engine
+PASS what the reader proposed is never changed
+PASS no proposals after reading
+PASS what the reader found is kept
+PASS a paper entry says who wrote it on paper
+PASS every paper entry waits for a second person
+PASS each line of a page is transcribed once
+PASS provenance never changes
+PASS electronic and paper entries share one sequence
+PASS no new lines once the page is handed over
+PASS the transcriber cannot return their own page
+PASS returning needs a reason
+PASS handing over again clears the return reason
+PASS a page is checked only when all its entries are verified
+PASS checking needs the checker's signature
+PASS the page is checked and signed
+PASS a checked page stays as it is
+PASS a mistake found later is corrected as a new entry for the same line
+PASS pages are never deleted
+PASS audit chain verifies after paper work
+RESULT 27 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_personnel
+PASS the library has its two calculated columns
+PASS platform console cannot read the visitor log
+PASS training now brings six standard roles
+PASS nobody qualifies themselves
+PASS the assessor is the signed-in person
+PASS a qualification cannot be extended by editing it
+PASS one active qualification of a type per person
+PASS revoking needs a reason
+PASS a revoked qualification stays revoked
+PASS a visitor with a health problem does not enter clean areas
+PASS nobody enters GMP areas without the briefing
+PASS a visitor is signed in in the receptionist's own name
+PASS a visit record cannot be changed
+PASS the departure is recorded
+PASS a finished visit stays as it is
+PASS retraining is a separate assignment of the same version
+PASS only one open retraining per version
+PASS the trainee does not check their own training
+PASS a check needs the observation and a signature
+PASS a finished check stays as it is
+PASS audit chain verifies after personnel work
+RESULT 21 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_quality
+PASS platform console cannot read deviations
+PASS quality brings its ten standard roles
+PASS a deviation is reported in the reporter's own name
+PASS it is discovered after it happened
+PASS a new deviation always starts as reported, unclassified
+PASS what was reported cannot be rewritten
+PASS classification needs its reason
+PASS investigation needs a class, investigator and due date
+PASS the triage time is recorded
+PASS only the investigator writes the investigation
+PASS a major deviation needs a CAPA or a reason
+PASS a deviation CAPA names its deviation
+PASS a new CAPA always starts open
+PASS the investigation is submitted
+PASS a submitted investigation is locked
+PASS the investigator cannot return their own investigation
+PASS the reporter cannot close their own deviation
+PASS closing needs a signature
+PASS the deviation is closed
+PASS a closed deviation stays as it is
+PASS the planned action is fixed
+PASS only the owner records the CAPA as done
+PASS the owner does not verify their own CAPA
+PASS effectiveness needs a signature
+PASS a verified CAPA stays as it is
+PASS deviations are never deleted
+PASS audit chain verifies after quality work
+RESULT 27 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_quality_records
+PASS quality now brings ten standard roles
+PASS the proposer does not assess their own change
+PASS the assessment is complete before approval
+PASS the proposal is fixed
+PASS approval needs a plan of actions
+PASS nothing is implemented before approval
+PASS review waits for every action
+PASS the proposer does not close their own change
+PASS a change goes through to closed
+PASS an adverse event report cannot be withdrawn
+PASS an adverse event goes to pharmacovigilance first
+PASS the investigator does not close the complaint
+PASS a complaint goes through to closed
+PASS stock comes back only with storage assured
+PASS a completed return stays as it is
+PASS the proposer does not decide the recall
+PASS a real recall records when the authority was told
+PASS a recall closes only when every customer was told
+PASS what was supplied stays as recorded
+PASS a recall goes through to closed
+PASS a high-risk supplier is audited before approval
+PASS an internal auditor does not audit their own department
+PASS findings come with the report
+PASS a major finding closes only with a CAPA
+PASS an audited high-risk supplier is approved
+PASS what a supplier is approved for changes only with a new approval
+PASS a disqualified supplier stays disqualified
+PASS a held review records the meeting
+PASS the preparer does not approve the review
+PASS an approved review stays as it is
+PASS audit chain verifies after the quality records
+RESULT 31 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_reports
+PASS platform console cannot read company reports
+PASS analytics brings its eleven roles, report author, reviewer and approver among them
+PASS a report covers a period that has ended
+PASS a report covers whole months
+PASS the annual report covers a calendar year
+PASS the database numbers the report, sets the revision and the SHA-256, and starts it as a draft
+PASS the figures of a report never change
+PASS no step is skipped
+PASS only the author signs it as prepared
+PASS preparing needs a signature
+PASS the author does not review
+PASS the reviewer does not approve
+PASS three people signed: the report is approved
+PASS an approved report is not withdrawn
+PASS only a later approved revision supersedes it
+PASS preparing again gives the next revision
+PASS approving revision 2 supersedes revision 1
+PASS reports are never deleted
+PASS a management review pack is numbered by its months
+PASS an unapproved report can be withdrawn with a reason
+PASS audit chain verifies after report work
+RESULT 21 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_role_sync
+PASS no sync for a module that is off
+PASS the gaps list the missing permission and the new role, nothing else
+PASS a sync needs a reason
+PASS one role extended and one role added
+PASS the missing permission is added
+PASS what the company added stays
+PASS nothing left to sync
+PASS a second sync changes nothing
+PASS the sync is in the audit trail with its reason
+PASS audit chain verifies after the sync
+RESULT 10 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_stream_c
+PASS platform console cannot read stock
+PASS warehouse and production bring their roles
+PASS the balance is the sum of movements
+PASS nothing is issued from quarantine
+PASS the unit is fixed once lots exist
+PASS the receiver does not release the lot
+PASS stock never goes below zero
+PASS movements are never changed
+PASS a count takes the system quantity itself and flags a difference
+PASS the counter does not approve their own difference
+PASS a controlled substance movement waits for a witness
+PASS nobody witnesses their own movement
+PASS the witness signs the movement
+PASS no batch from an unapproved master record
+PASS an approved master record changes only by a new version
+PASS no steps before the batch starts
+PASS line clearance is verified by a second person
+PASS steps are done in order
+PASS a value outside its limits names its deviation
+PASS the database works out whether the value is within limits
+PASS a batch completes only when critical steps are verified
+PASS QA who verified a step does not release
+PASS the batch is released
+PASS the database decides that 97.5% is out of specification
+PASS a result is never changed
+PASS a sample with an open OOS is not submitted
+PASS the analyst does not review their own results
+PASS the sample is approved after the invalidated result was retested
+PASS audit chain verifies after warehouse, production and lab work
+RESULT 29 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_stream_c2
+PASS platform console cannot read serial numbers
+PASS the module roles stay four and five
+PASS the QC reviewer role assesses OOT and writes methods
+PASS a validated method gives its validation date
+PASS the author does not approve their own method
+PASS an approved method changes only by a new version
+PASS a protocol uses an approved specification
+PASS time points are in increasing months
+PASS time points are scheduled only once the protocol is approved
+PASS an approved protocol is not changed
+PASS the database works out each due date (month ends kept)
+PASS only the protocol's time points are scheduled
+PASS a time point is pulled once
+PASS what was found stays as found
+PASS an OOT that leads to a deviation names it
+PASS the assessor does not close the OOT
+PASS a study completes only when every pull is reviewed
+PASS QA closes the OOT with a signature
+PASS the GTIN check digit is checked
+PASS only finished packs carry a GTIN
+PASS a lot never has more serial numbers than packs
+PASS the GTIN is fixed once serials exist
+PASS decommissioning needs a reason
+PASS a serialised order ships only with its serial numbers
+PASS a decommissioned pack is never shipped
+PASS the order ships with one serial number per pack
+PASS audit chain verifies after stability, OOT and serial work
+RESULT 27 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_tenancy
+PASS the catalogue lists the company tables (112)
+PASS every company table the application or reporting store can reach has forced row-level security with a policy: none missing
+PASS the platform console's role reads no company table
+PASS company A has records
+PASS the application with company B in context sees no row of company A
+PASS nor does the reporting store
+PASS with no company in context nothing of company A is seen
+PASS company B cannot write a row into company A
+PASS company B cannot change company A's people
+RESULT 9 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_training
+PASS the standard library holds 120 logbooks
+PASS in 11 categories
+PASS library columns use known types only
+PASS platform console cannot read training records
+PASS switching training on adds its six standard roles
+PASS an approved template keeps its header
+PASS a logbook keeps its header values
+PASS the correct answer must be one of the options
+PASS questions are locked once the version leaves draft
+PASS a person is assigned a version once
+PASS nobody answers an assessment for someone else
+PASS nobody completes training for someone else
+PASS completion needs the read-and-understood signature
+PASS completion needs a passed assessment when there is one
+PASS an attempt cannot be changed
+PASS the trainee completes after passing and signing
+PASS completed training stays as it is
+PASS attempts cannot be deleted
+PASS cancelling training needs a reason
+PASS training can be cancelled with a reason
+PASS audit chain verifies after training work
+RESULT 21 passed, 0 failed
+psql:/home/claude/ardva-platform/db/sql/cluster_0002_worker_role.sql:12: NOTICE:  role "ardva_worker" has already been granted membership in role "ardva_app" by role "postgres"
+== test_validation
+PASS platform console cannot read validation records
+PASS analytics brings its eleven roles, the validation tester among them
+PASS the protocol is numbered and starts as a draft
+PASS a protocol needs a script
+PASS each step has an expected result
+PASS no execution before the protocol is approved
+PASS the author does not approve the protocol
+PASS QA approves the protocol with a signature
+PASS scripts are fixed once approved
+PASS an approved protocol is not changed
+PASS steps are recorded in order
+PASS a recorded step is never changed
+PASS all steps are recorded before the run ends
+PASS a failed step needs a test deviation
+PASS the test deviation is numbered within its protocol
+PASS the tester signs the failed run
+PASS the person who raised a test deviation does not close it
+PASS a retest is needed before acceptance
+PASS QA accepts the PQ with a signature
+PASS a closed protocol stays
+PASS audit chain verifies after validation work
+RESULT 21 passed, 0 failed

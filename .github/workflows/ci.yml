@@ -1,0 +1,227 @@
+# Every change: database tests, backend (both drivers), API and OWASP tests, frontend type check, build and
+# browser tests, static analysis, dependency and container scans, container builds.
+# Nightly (and on demand): the performance run at volume, the disaster recovery rehearsal and the DAST baseline.
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: "30 1 * * *" }]
+  workflow_dispatch:
+
+jobs:
+  database:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env: { PGHOST: localhost, PGPORT: "5432", PGUSER: postgres }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y postgresql-client
+      - run: ./db/tests/run.sh
+
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env: { PGHOST: localhost, PGPORT: "5432", PGUSER: postgres }
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get install -y postgresql-client tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check app tests
+      - run: mypy
+      - name: tests with the minimal test client
+        run: pytest -q
+      - name: sample prints pass veraPDF as PDF/A-2b
+        run: |
+          python -m app.output.samples /tmp/prints
+          docker run --rm -v /tmp/prints:/data verapdf/cli:v1.28.2 --flavour 2b --format text /data
+      - name: services and API with the production driver (SQLAlchemy + psycopg)
+        run: pytest -q tests/test_services.py tests/test_api.py tests/test_owasp_http.py tests/test_integrations.py
+        env: { ARDVA_TEST_DRIVER: sqlalchemy }
+      - name: migrations through Alembic on an empty database
+        run: |
+          psql -d postgres -f ../db/sql/0001_roles.sql
+          for f in ../db/sql/cluster_*.sql; do psql -d postgres -f "$f"; done
+          psql -d postgres -c "CREATE DATABASE ardva_alembic OWNER ardva_owner"
+          ARDVA_MIGRATION_DATABASE_URL=postgresql+psycopg://postgres@localhost:5432/ardva_alembic alembic upgrade head
+          test "$(psql -d ardva_alembic -tAc 'select count(*) from platform.module')" = "7"
+          test "$(psql -d ardva_alembic -tAc 'select count(*) from platform.document_group')" = "4"
+          test "$(psql -d ardva_alembic -tAc 'select count(*) from platform.logbook_library')" = "120"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'training'")" = "6"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'documents'")" = "11"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'quality'")" = "10"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'analytics'")" = "11"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'engineering'")" = "9"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'warehouse'")" = "4"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'production'")" = "5"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.logbook_library where columns @> '[{\"type\": \"calc\"}]'")" = "2"
+          test "$(psql -d ardva_alembic -tAc 'select count(*) from migration.target')" = "9"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.permission where code like 'val.%'")" = "3"
+      - name: installation qualification against the Alembic database
+        run: |
+          python ../deploy/onprem/iq/make_manifest.py --version ci --sql-dir ../db/sql --versions migrations/versions > /tmp/manifest.json
+          PGDATABASE=ardva_alembic python ../deploy/onprem/iq/iq_check.py --manifest /tmp/manifest.json --sql-dir ../db/sql --out /tmp/iq || true
+          grep -q "\[PASS\] Database at the approved migration" /tmp/iq.txt
+          grep -q "\[PASS\] Forced row-level security" /tmp/iq.txt
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python e2e/test_foundation_ui.py e2e/screens
+      - run: python e2e/test_documents_ui.py e2e/screens
+      - run: python e2e/test_training_ui.py e2e/screens
+      - run: python e2e/test_personnel_ui.py e2e/screens
+      - run: python e2e/test_paper_ui.py e2e/screens
+      - run: python e2e/test_quality_ui.py e2e/screens
+      - run: python e2e/test_quality_records_ui.py e2e/screens
+      - run: python e2e/test_stream_c_ui.py e2e/screens
+      - run: python e2e/test_stream_c2_ui.py e2e/screens
+      - run: python e2e/test_engineering_ui.py e2e/screens
+      - run: python e2e/test_analytics_ui.py e2e/screens
+      - run: python e2e/test_governance_ui.py e2e/screens
+      - run: python e2e/test_reports_ui.py e2e/screens
+      - run: python e2e/test_migration_ui.py e2e/screens
+      - run: python e2e/test_integrations_ui.py e2e/screens
+      - run: python e2e/test_validation_ui.py e2e/screens
+      - run: python e2e/test_modules_ui.py e2e/screens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-screens, path: frontend/e2e/screens }
+
+  dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pip-audit && pip-audit -r backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: cd frontend && npm install --no-audit --no-fund && npm audit --omit=dev
+
+  static-analysis:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install bandit semgrep
+      - name: SAST (Python), high severity fails the build
+        run: bandit -r backend/app -lll -iii
+      - name: SAST (Python and TypeScript, OWASP rules)
+        run: semgrep scan --config p/owasp-top-ten --config p/python --config p/typescript --error --severity ERROR backend/app frontend/src
+
+  images:
+    needs: [database, backend, frontend]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f deploy/docker/backend.Dockerfile -t ardva/api:${{ github.sha }} .
+      - run: docker build -f deploy/docker/web.Dockerfile -t ardva/web:${{ github.sha }} .
+      - name: container scan (high and critical fail the build)
+        run: |
+          for img in ardva/api ardva/web; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed $img:${{ github.sha }}
+          done
+
+  performance:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env: { PGHOST: localhost, PGPORT: "5432", PGUSER: postgres, ARDVA_PERF: "1", ARDVA_PERF_OUT: perf-results.json }
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get install -y postgresql-client fonts-dejavu-core
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q tests/perf/test_volumes.py
+      - run: python -c "import json,sys; v=json.load(open('perf-results.json'))['verdicts']; bad=[k for k,x in v.items() if not x['met']]; print(bad or 'all targets met'); sys.exit(1 if bad else 0)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: perf-results, path: backend/perf-results.json }
+
+  disaster-recovery:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get install -y postgresql-common && sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-16
+      - name: backup, point-in-time restore and verification
+        run: PGBIN=/usr/lib/postgresql/16/bin ./deploy/dr/dr_rehearsal.sh
+
+  operational-qualification:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env: { PGHOST: localhost, PGPORT: "5432", PGUSER: postgres }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: sudo apt-get install -y postgresql-client tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
+      - run: pip install -r backend/requirements-dev.txt playwright && python -m playwright install --with-deps chromium
+      - run: cd frontend && npm install --no-audit --no-fund && npm run build
+      - name: run every suite and keep the evidence
+        run: python validation/oq/run_oq.py --out oq-run
+      - name: build the validation package from the run
+        run: python validation/build_docs.py --run oq-run/results.json --out oq-run/package
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: operational-qualification, path: oq-run }
+
+  dast:
+    if: github.event_name != 'pull_request'
+    needs: [images]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: start the stack
+        run: |
+          cd deploy
+          printf 'POSTGRES_PASSWORD=ci\nARDVA_APP_PASSWORD=ci\nARDVA_PLATFORM_PASSWORD=ci\nARDVA_SECRET_BOX_KEY=%s\nARDVA_BADGE_PEPPER=%s\n' "$(head -c32 /dev/urandom | base64)" "$(head -c32 /dev/urandom | base64)" > .env
+          docker compose up -d --build --wait web
+      - name: OWASP ZAP baseline (passive scan; warnings reviewed, failures stop the release)
+        run: docker run --rm --network host -v "$PWD:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://localhost:8080 -c deploy/zap-rules.tsv -r zap-report.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: zap-report, path: zap-report.html }
+      # Release builds add: SBOM (syft), image signing (cosign) and push to the
+      # registry; see docs/sdlc.md "Release".

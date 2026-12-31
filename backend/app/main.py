@@ -1,0 +1,161 @@
+"""The FastAPI application."""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.api import ext
+from app.api.deps import Services
+from app.api.v1 import (admin, analytics, auth, documents, engineering, governance, output, paper, personnel, platform, production, quality, reports, migration, integrations, validation,
+                        quality_records, training, warehouse)
+from app.core.config import CLIENT_HEADER, Settings
+from app.db.base import TxFactory
+from app.domain.errors import DomainError
+from app.security.tokens import SecretBox
+from app.services.admin import (ModuleService, NumberingService, OrgService, RoleService, SettingsService,
+                                SignatureService, SupportService, UserService)
+from app.services.audit_files import AuditService, FileService, LocalStorage
+from app.services.auth import AuthService
+from app.services.documents import DocumentService
+from app.services.logbooks import LogbookService
+from app.services.output import OutputService
+from app.services.tasks import TaskService
+from app.services.paper import PaperPageService
+from app.services.personnel import PersonnelService
+from app.services.quality import QualityService
+from app.services.analytics import AnalyticsService
+from app.services.engineering import EngineeringService
+from app.services.governance import GovernanceService
+from app.services.reports import ReportService
+from app.services.migration import MigrationService
+from app.services.integrations import IntegrationService
+from app.services.validation import ValidationService
+from app.services.production import ProductionService
+from app.services.quality_records import QualityRecordsService
+from app.services.warehouse import WarehouseService
+from app.services.training import TrainingService
+from app.services.platform import PlatformService
+
+log = logging.getLogger("ardva")
+
+UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cache-Control": "no-store",
+}
+
+
+def build_services(settings: Settings, app_tx: TxFactory, platform_tx: TxFactory,
+                   reporting_tx: TxFactory | None = None) -> Services:
+    box = SecretBox(settings.secret_box_key)
+    auth_service = AuthService(app_tx, box, settings, reporting_tx)
+    signatures = SignatureService()
+    users = UserService()
+    docs = DocumentService(auth_service, signatures)
+    training_service = TrainingService(auth_service, signatures)
+    docs.on_effective.append(training_service.on_version_effective)
+    users.on_role_added.append(training_service.sync_user)
+    personnel_service = PersonnelService(auth_service, signatures)
+    training_service.on_completed.append(personnel_service.schedule_check)
+    quality_service = QualityService(auth_service, signatures)
+    records_service = QualityRecordsService(auth_service, signatures)
+    warehouse_service = WarehouseService(auth_service, signatures)
+    production_service = ProductionService(auth_service, signatures)
+    engineering_service = EngineeringService(auth_service, signatures)
+    governance_service = GovernanceService(auth_service, signatures)
+    validation_service = ValidationService(auth_service, signatures)
+    analytics_service = AnalyticsService(auth_service, signatures)
+    files = FileService(LocalStorage(settings.file_storage_dir), settings.max_upload_bytes)
+    return Services(
+        settings=settings, auth=auth_service, platform=PlatformService(platform_tx, box), users=users,
+        roles=RoleService(), org=OrgService(), company_settings=SettingsService(), signatures=signatures,
+        modules=ModuleService(auth_service, signatures), numbering=NumberingService(), support=SupportService(),
+        audit=AuditService(), files=files, paper=PaperPageService(auth_service, signatures, files),
+        documents=docs, logbooks=LogbookService(auth_service, signatures), training=training_service,
+        personnel=personnel_service,
+        output=OutputService(), tasks=TaskService(quality_service, records_service, [warehouse_service, production_service, engineering_service, governance_service, validation_service]),
+        quality=quality_service,
+        quality_records=records_service, warehouse=warehouse_service, production=production_service,
+        engineering=engineering_service, analytics=analytics_service,
+        governance=governance_service, reports=ReportService(auth_service, signatures, analytics_service),
+        migration=MigrationService(auth_service, signatures), integrations=IntegrationService(box), validation=validation_service,
+    )
+
+
+def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None,
+               platform_tx: TxFactory | None = None, reporting_tx: TxFactory | None = None) -> FastAPI:
+    settings = settings or Settings()
+    settings.check()
+    if app_tx is None or platform_tx is None:
+        from app.db.sqlalchemy_db import SqlAlchemyTxFactory
+        app_tx = app_tx or SqlAlchemyTxFactory(settings.database_url)
+        platform_tx = platform_tx or SqlAlchemyTxFactory(settings.platform_database_url, pool_size=2)
+        if reporting_tx is None and settings.reporting_database_url:
+            reporting_tx = SqlAlchemyTxFactory(settings.reporting_database_url, pool_size=4)
+
+    app = FastAPI(title="Ad Solutions API", version="1.0.0-p1",
+                  docs_url="/api/docs" if settings.environment == "development" else None,
+                  openapi_url="/api/openapi.json")
+    app.state.services = build_services(settings, app_tx, platform_tx, reporting_tx)
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        # State-changing requests must come from the web client: a custom header
+        # cannot be sent cross-site without a CORS pre-flight, which is refused.
+        if request.method in UNSAFE and request.headers.get(CLIENT_HEADER) != "web":
+            return JSONResponse({"error": {"code": "client_header_missing",
+                                           "message": "Requests must come from the Ad Solutions web app."}},
+                                status_code=403)
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        if settings.cookie_secure:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        return response
+
+    @app.exception_handler(DomainError)
+    async def domain_error(_request: Request, exc: DomainError):
+        return JSONResponse({"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
+                            status_code=exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_request: Request, exc: RequestValidationError):
+        fields = [{"field": ".".join(str(p) for p in e["loc"][1:]), "message": e["msg"]} for e in exc.errors()]
+        return JSONResponse({"error": {"code": "invalid", "message": "Check the highlighted fields.",
+                                       "details": {"fields": fields}}}, status_code=422)
+
+    @app.get("/health", include_in_schema=False)
+    def health():
+        return {"status": "ok"}
+
+    app.include_router(auth.router)
+    app.include_router(admin.router)
+    app.include_router(documents.router)
+    app.include_router(training.router)
+    app.include_router(personnel.router)
+    app.include_router(paper.router)
+    app.include_router(quality.router)
+    app.include_router(quality_records.router)
+    app.include_router(warehouse.router)
+    app.include_router(production.router)
+    app.include_router(engineering.router)
+    app.include_router(analytics.router)
+    app.include_router(governance.router)
+    app.include_router(reports.router)
+    app.include_router(migration.router)
+    app.include_router(integrations.router)
+    app.include_router(validation.router)
+    app.include_router(ext.router)
+    app.include_router(output.router)
+    app.include_router(platform.router)
+    return app

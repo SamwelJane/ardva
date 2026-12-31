@@ -1,0 +1,29 @@
+PASS desktop: the proposer cannot assess their own change
+PASS desktop: the assessment asks every question
+PASS desktop: yes/no answers are sent as booleans
+PASS desktop: approval is a signature
+PASS desktop: only the action's owner may record it as done
+PASS desktop: both signatures are listed
+PASS desktop: supplier and auditor fields follow the kind
+PASS desktop: the CAPA points to the finding
+PASS desktop: the audit is closed with its CAPA listed
+PASS desktop: an adverse event is flagged
+PASS desktop: the received time is sent in UTC
+PASS desktop: review figures are shown from the records
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: the proposer cannot assess their own change
+PASS phone: the assessment asks every question
+PASS phone: yes/no answers are sent as booleans
+PASS phone: approval is a signature
+PASS phone: only the action's owner may record it as done
+PASS phone: both signatures are listed
+PASS phone: supplier and auditor fields follow the kind
+PASS phone: the CAPA points to the finding
+PASS phone: the audit is closed with its CAPA listed
+PASS phone: an adverse event is flagged
+PASS phone: the received time is sent in UTC
+PASS phone: review figures are shown from the records
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 28 passed, 0 failed

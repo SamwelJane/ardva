@@ -1,0 +1,19 @@
+PASS desktop: the audit trail interval is asked only for a GxP system
+PASS desktop: the category is sent as a number and GxP as yes/no
+PASS desktop: the reviewer does not approve their review
+PASS desktop: the nine ALCOA+ scores are sent together
+PASS desktop: issues found need their deviation
+PASS desktop: the owner does not approve their model
+PASS desktop: the import shows its SHA-256 and rejected rows
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: the audit trail interval is asked only for a GxP system
+PASS phone: the category is sent as a number and GxP as yes/no
+PASS phone: the reviewer does not approve their review
+PASS phone: the nine ALCOA+ scores are sent together
+PASS phone: issues found need their deviation
+PASS phone: the owner does not approve their model
+PASS phone: the import shows its SHA-256 and rejected rows
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 18 passed, 0 failed

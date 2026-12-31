@@ -1,0 +1,59 @@
+PASS desktop: home lists what is waiting: a version to approve and an entry to verify
+PASS desktop: documents page opens from the module
+PASS desktop: Document management lists its screens under the sub-module headings
+PASS desktop: the site documents link opens the documents on that tab
+PASS desktop: four document groups as tabs
+PASS desktop: new document opens as draft version 1
+PASS desktop: signature dialog has an optional comment, not a required reason
+PASS desktop: wrong password signs nothing
+PASS desktop: submit for review moves the version to in review
+PASS desktop: review moves the version to in approval
+PASS desktop: approve moves the version to approved
+PASS desktop: release asks for the effective date
+PASS desktop: release moves the version to effective
+PASS desktop: four signatures listed on the version
+PASS desktop: controlled copy issued and listed
+PASS desktop: effective version has a PDF and the copy prints as a controlled copy
+PASS desktop: a template made by someone else can be approved
+PASS desktop: key is suggested from the label
+PASS desktop: paper preview shows the limits
+PASS desktop: own template cannot be approved by its designer
+PASS desktop: template approved with a signature
+PASS desktop: logbook page shows the paper layout with limits
+PASS desktop: an entry by someone else can be verified
+PASS desktop: out-of-limit value needs a comment
+PASS desktop: out-of-limit value is flagged in the book
+PASS desktop: own entry has no Verify button
+PASS desktop: entry verified with a signature
+PASS desktop: corrected entry stays, struck through
+PASS desktop: every state-changing request carried X-Ardva-Client
+PASS desktop: no script errors
+PASS phone: home lists what is waiting: a version to approve and an entry to verify
+PASS phone: documents page opens from the module
+PASS phone: four document groups as tabs
+PASS phone: new document opens as draft version 1
+PASS phone: signature dialog has an optional comment, not a required reason
+PASS phone: wrong password signs nothing
+PASS phone: submit for review moves the version to in review
+PASS phone: review moves the version to in approval
+PASS phone: approve moves the version to approved
+PASS phone: release asks for the effective date
+PASS phone: release moves the version to effective
+PASS phone: four signatures listed on the version
+PASS phone: controlled copy issued and listed
+PASS phone: effective version has a PDF and the copy prints as a controlled copy
+PASS phone: a template made by someone else can be approved
+PASS phone: key is suggested from the label
+PASS phone: paper preview shows the limits
+PASS phone: own template cannot be approved by its designer
+PASS phone: template approved with a signature
+PASS phone: logbook page shows the paper layout with limits
+PASS phone: an entry by someone else can be verified
+PASS phone: out-of-limit value needs a comment
+PASS phone: out-of-limit value is flagged in the book
+PASS phone: own entry has no Verify button
+PASS phone: entry verified with a signature
+PASS phone: corrected entry stays, struck through
+PASS phone: every state-changing request carried X-Ardva-Client
+PASS phone: no script errors
+RESULT 58 passed, 0 failed
