@@ -112,6 +112,8 @@ jobs:
       - run: python e2e/test_validation_ui.py e2e/screens
       - run: python e2e/test_modules_ui.py e2e/screens
       - run: python e2e/test_sso_ui.py e2e/screens
+      - run: python e2e/test_experience_ui.py e2e/screens
+      - run: python e2e/test_command_centre_ui.py e2e/screens
       - name: every screen again with a slow network (replies 200 ms late)
         run: ls e2e/test_*_ui.py | xargs -P 2 -I{} python {} /tmp/screens-slow
         env: { ARDVA_E2E_DELAY_MS: "200" }

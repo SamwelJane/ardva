@@ -10,12 +10,13 @@ import pytest
 
 from app.core.config import Settings
 from app.db.base import Context
-from app.domain.errors import Conflict, Forbidden, Invalid, SegregationOfDuties
+from app.domain.errors import Conflict, Forbidden, Invalid, NotFound, SegregationOfDuties
 from app.security import passwords
 from app.security.tokens import SecretBox
 from app.services.admin import ModuleService, RoleService, SignatureService, UserService
 from app.services.auth import AuthService
 from app.services.common import Pending
+from app.services.overview import OverviewService
 from app.services.quality import QualityService
 from app.services.tasks import TaskService
 from tests.pgutil import migrate, requires_pg
@@ -229,3 +230,55 @@ def test_07_segregation_of_duties(w):
         assert w.tasks.for_user(db, st.principal)["deviations_to_approve"] == []
         with pytest.raises(SegregationOfDuties):
             w.q.return_investigation(db, st.principal, d["id"], row_version=2, reason="Mine")
+
+
+def test_08_home_figures_agree_with_the_lists(w):
+    home = OverviewService()
+    with w.auth.request(w.qa) as (db, st):
+        got = home.for_user(db, st.principal)
+        rows = w.q.deviations(db, st.principal, open_only=True)
+        capas = w.q.capas(db, st.principal, open_only=False)
+    c = got["quality"]["counts"]
+    assert set(got) == {"quality"}  # only modules that are on and that the person may read
+    assert c["deviations_open"] == len(rows) and c["deviations_overdue"] == sum(1 for r in rows if r["overdue"])
+    assert c["deviations_to_classify"] == sum(1 for r in rows if r["status"] == "reported")
+    assert c["capas_open"] == sum(1 for r in capas if r["status"] == "open")
+    assert c["capas_to_check"] == sum(1 for r in capas if r["status"] == "implemented")
+    months = got["quality"]["deviation_months"]
+    assert len(months) == 12 and len(got["quality"]["capa_months"]) == 12
+    assert sum(m["reported"] for m in months) == 2  # the cancelled report is not counted
+    assert all(m["reported"] == m["minor"] + m["major"] + m["critical"] + m["unclassified"] for m in months)
+    assert sum(m["effective"] for m in got["quality"]["capa_months"]) == 1
+    with w.auth.request(w.op) as (db, st):
+        assert home.for_user(db, st.principal) == {}  # a reporter reads no company figures
+
+
+def test_09_search_shows_only_what_the_person_may_open(w):
+    home = OverviewService()
+    mine = report(w, title="Balance BAL-7 out of level", description="Bubble outside the ring at the start of shift")
+    with w.auth.request(w.qa) as (db, st):
+        number = w.q.get(db, st.principal, w.dev["id"])["deviation"]["number"]
+    with w.auth.request(w.qa) as (db, st):
+        found = home.find(db, st.principal, number.lower())
+        assert found[0]["number"] == number and found[0]["kind"] == "deviations"
+        assert any(r["kind"] == "capas" for r in home.find(db, st.principal, "CAPA-"))
+        assert home.find(db, st.principal, "x") == [] and home.find(db, st.principal, "%%") == []  # no wildcards from outside
+        assert [r["number"] for r in home.find(db, st.principal, "BAL-7")] == [mine["number"]]
+    with w.auth.request(w.op) as (db, st):
+        assert [r["number"] for r in home.find(db, st.principal, "BAL-7")] == [mine["number"]]  # their own report
+        assert {r["kind"] for r in home.find(db, st.principal, "-20")} == {"deviations"}
+    with w.auth.request(w.admin) as (db, st):
+        assert home.find(db, st.principal, "BAL-7") == []  # an administrator has no quality permission
+
+
+def test_10_one_capa_for_its_owner_and_for_quality(w):
+    for who in (w.inv, w.qa):
+        with w.auth.request(who) as (db, st):
+            got = w.q.capa(db, st.principal, w.capa["id"])
+            assert got["capa"]["status"] == "effective" and [s["meaning"] for s in got["signatures"]] == ["verified"]
+            assert got["capa"]["deviation_root_cause"] and got["capa"]["verified_by_name"] == "QA One"
+            with pytest.raises(NotFound):
+                w.q.capa(db, st.principal, w.dev["id"])
+    with w.auth.request(w.op) as (db, st):
+        with pytest.raises(Forbidden):
+            w.q.capa(db, st.principal, w.capa["id"])

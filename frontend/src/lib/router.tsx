@@ -2,7 +2,7 @@
 // and fewer third-party parts means less to qualify in a validated system.
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-type RouterValue = { path: string; navigate: (to: string) => void };
+type RouterValue = { path: string; navigate: (to: string, how?: { replace?: boolean }) => void };
 const RouterContext = createContext<RouterValue>({ path: "/", navigate: () => undefined });
 
 export function Router({ children }: { children: React.ReactNode }) {
@@ -12,10 +12,11 @@ export function Router({ children }: { children: React.ReactNode }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-  const navigate = (to: string) => {
-    if (to !== window.location.pathname + window.location.search) window.history.pushState({}, "", to);
+  // replace: the same page with other filters. The address changes so it can be shared, but Back leaves the page.
+  const navigate = (to: string, how?: { replace?: boolean }) => {
+    if (to !== window.location.pathname + window.location.search) window.history[how?.replace ? "replaceState" : "pushState"]({}, "", to);
     setPath(to);
-    window.scrollTo(0, 0);
+    if (!how?.replace) window.scrollTo(0, 0);
   };
   return <RouterContext.Provider value={{ path, navigate }}>{children}</RouterContext.Provider>;
 }

@@ -39,7 +39,11 @@ SELECT v.id AS version_id, d.id AS document_id, d.number, d.title, v.version_no,
  LIMIT 50
 
 -- name: tasks_drafts
-SELECT v.id AS version_id, d.id AS document_id, d.number, d.title, v.version_no, v.updated_at
+SELECT v.id AS version_id, d.id AS document_id, d.number, d.title, v.version_no, v.updated_at,
+       (SELECT a.reason FROM audit.audit_event a
+         WHERE a.table_name = 'docs.document_version' AND a.record_id = v.id::text AND a.action = 'UPDATE'
+           AND a.changes -> 'status' ->> 'new' = 'draft'
+         ORDER BY a.id DESC LIMIT 1) AS returned_reason
   FROM docs.document_version v JOIN docs.document d ON d.id = v.document_id
  WHERE v.status = 'draft' AND v.author_id = :user_id
  ORDER BY v.updated_at

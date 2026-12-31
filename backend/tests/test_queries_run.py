@@ -132,6 +132,7 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
     fixed = {
         "issuer": "https://login.example/t", "client_id": "ardva", "client_secret_enc": "sealed", "trust_mfa": "false",
         "protocol_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4()), "script_id": str(uuid.uuid4()),
+        "words": "%DEV%", "can_read": "true",
         "user_id": ids["user"], "signer_user_id": ids["user"], "granted_by": ids["user"], "created_by": ids["user"],
         "staff_id": ids["staff"], "actor": "Ops Person", "target": "ALPHA", "tenant_id": ids["tenant"], "role_id": ids["role"],
         "token_hash": "a" * 64, "badge_hash": "b" * 64, "sha256": "c" * 64, "content_sha256": "d" * 64,
@@ -163,7 +164,7 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
         "logbook_id": ids.get("logbook"), "entry_id": ids.get("entry"), "copy_id": str(uuid.uuid4()),
         "author_id": ids["user"], "opened_by": ids["user"], "closed_by": ids["user"], "entered_by": ids["user"],
         "verified_by": ids["user"], "issued_by": ids["user"], "retrieved_by": ids["user"],
-        "group_code": None, "departments": None, "due_only": "false", "doc_type": "sop", "number": "SOP-9999",
+        "group_code": None, "departments": None, "due_only": "false", "in_content": "true", "descending": "false", "doc_type": "sop", "number": "SOP-9999",
         "title": "A title", "body": "Body text", "change_summary": "Change summary", "effective_from": None,
         "review_period_months": "24", "version_no": "2", "seq_no": "2", "copy_no": "1", "holder": "Store",
         "columns": '[{"key":"temp","label":"Temperature","type":"number"}]', "verify_all": "false",
@@ -240,6 +241,8 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
     if name == "status" and query == "set_tenant_status":
         return "suspended"
     overrides = {
+        ("state", "list_documents"): "effective", ("sort", "list_documents"): "changed", ("doc_type", "list_documents"): None,
+        ("department_id", "list_documents"): None,
         ("status", "set_version_status"): "in_review", ("status", "set_template_status"): "draft",
         ("status", "retrieve_copy"): "retrieved", ("status", "list_templates"): None,
         ("status", "list_logbooks"): None, ("status", "add_entry"): "recorded",

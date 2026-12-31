@@ -1,13 +1,16 @@
 // The component library for the foundation screens. Light and dark themes come
 // from the CSS variables in styles/app.css.
-import React, { useEffect, useId, useRef } from "react";
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../api/client";
+import { Icon, type IconName } from "./icons";
 
-export function Button({ variant = "secondary", busy, children, ...rest }:
-  { variant?: "primary" | "secondary" | "danger" | "ghost"; busy?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+// A button does only what it says: it never submits a form by accident (Enter in a field used to press Cancel), and a
+// busy one cannot be pressed again.
+export function Button({ variant = "secondary", busy, children, disabled, icon, type = "button", ...rest }:
+  { variant?: "primary" | "secondary" | "danger" | "ghost"; busy?: boolean; icon?: IconName } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button className={`btn btn-${variant}`} disabled={busy || rest.disabled} aria-busy={busy || undefined} {...rest}>
-      {busy ? "Working…" : children}
+    <button {...rest} type={type} className={`btn btn-${variant}`} disabled={busy || disabled} aria-busy={busy || undefined}>
+      {icon && !busy && <Icon name={icon} size={18} />}{busy ? "Working…" : children}
     </button>
   );
 }
@@ -52,15 +55,23 @@ export function TextArea({ label, hint, error, value, onChange, ...rest }:
   );
 }
 
-export function SelectField({ label, value, onChange, options, hint }:
-  { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; hint?: string }) {
+/** find: above a long list (people, suppliers) a box narrows the choices to those with the words typed. */
+export function SelectField({ label, value, onChange, options, hint, error, find }:
+  { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; hint?: string; error?: string; find?: boolean }) {
+  const [words, setWords] = useState("");
+  const narrow = find && options.length > 12;
+  const w = words.trim().toLowerCase();
+  const shown = narrow && w ? options.filter((o) => o.value === "" || o.value === value || o.label.toLowerCase().includes(w)) : options;
+  const matches = shown.filter((o) => o.value !== "" && o.label.toLowerCase().includes(w)).length;
   return (
-    <Field label={label} hint={hint}>
-      {(id, describedBy) => (
-        <select id={id} aria-describedby={describedBy} value={value} onChange={(e) => onChange(e.target.value)}>
-          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    <Field label={label} hint={hint} error={error}>
+      {(id, describedBy) => (<>
+        {narrow && <input type="search" className="narrow" aria-label={`Narrow the list: ${label}`} placeholder="Type a name to narrow the list" value={words} onChange={(e) => setWords(e.target.value)} />}
+        <select id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} value={value} onChange={(e) => onChange(e.target.value)}>
+          {shown.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-      )}
+        {narrow && w && <span className="hint" role="status">{matches === 0 ? "No match" : `${matches} ${matches === 1 ? "match" : "matches"} in the list`}</span>}
+      </>)}
     </Field>
   );
 }
@@ -79,23 +90,44 @@ export function Checkbox({ label, checked, onChange, hint }:
 export function Dialog({ open, title, onClose, children, footer, wide }:
   { open: boolean; title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  // Something was typed here: Escape and the cross ask before it is thrown away. A password is not work to lose.
+  const [typed, setTyped] = useState(false);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { setTyped(false); setAsking(false); }, [open]);
+  useEffect(() => {
+    if (!open || !typed) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [open, typed]);
+  const leave = () => { if (typed) setAsking(true); else onClose(); };
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // The browser starts on the first button, the cross: work starts in the first field.
+      if (document.activeElement?.closest(".dialog-head")) d.querySelector<HTMLElement>(".dialog-body :is(input, select, textarea):not(:disabled)")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
   // The browser's close event also follows our own close() above, when another dialog takes over (the reason, the
   // signature). Only a dialog that should still be open was closed by the user (Escape).
   const closedByUser = () => { if (open && !ref.current?.open) onClose(); };
   return (
-    <dialog ref={ref} className={`dialog${wide ? " dialog-wide" : ""}`} onClose={closedByUser} aria-labelledby="dialog-title">
+    <dialog ref={ref} className={`dialog${wide ? " dialog-wide" : ""}`} onClose={closedByUser} aria-labelledby={heading}
+            onCancel={(e) => { if (typed && e.target === e.currentTarget) { e.preventDefault(); setAsking(true); } }}>
       {open && (
-        <form method="dialog" onSubmit={(e) => e.preventDefault()}>
+        <form method="dialog" onSubmit={(e) => e.preventDefault()}
+              onChange={(e) => { if ((e.target as unknown as HTMLInputElement).type !== "password") setTyped(true); }}>
           <header className="dialog-head">
-            <h2 id="dialog-title">{title}</h2>
-            <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>×</button>
+            <h2 id={heading}>{title}</h2>
+            <button type="button" className="icon-btn" aria-label="Close" onClick={leave}><Icon name="close" /></button>
           </header>
+          {asking && <div className="dialog-ask" role="alert"><span>Close and lose what you typed?</span>
+            <Button autoFocus onClick={() => setAsking(false)}>Keep editing</Button>
+            <Button variant="danger" onClick={onClose}>Discard</Button></div>}
           <div className="dialog-body">{children}</div>
           {footer && <footer className="dialog-foot">{footer}</footer>}
         </form>
@@ -105,7 +137,8 @@ export function Dialog({ open, title, onClose, children, footer, wide }:
 }
 
 export function Banner({ tone = "info", children }: { tone?: "info" | "success" | "warning" | "danger"; children: React.ReactNode }) {
-  return <div className={`banner banner-${tone}`} role={tone === "danger" ? "alert" : "status"}>{children}</div>;
+  const icon: IconName = tone === "success" ? "check" : tone === "info" ? "info" : "alert";
+  return <div className={`banner banner-${tone}`} role={tone === "danger" ? "alert" : "status"}><Icon name={icon} /><div>{children}</div></div>;
 }
 
 export function ErrorBanner({ error }: { error?: ApiError | Error | null }) {
@@ -129,11 +162,22 @@ export function ErrorBanner({ error }: { error?: ApiError | Error | null }) {
   );
 }
 
-export function PageHeader({ title, intro, actions }: { title: string; intro?: string; actions?: React.ReactNode }) {
+// The page tells the frame its title, for the breadcrumbs and the browser tab.
+export type Crumb = { label: string; to?: string };
+export type PageInfo = { title: string; crumbs?: Crumb[] };
+export const PageInfoContext = createContext<(info: PageInfo | null) => void>(() => undefined);
+
+/** crumbs: the levels between Home and this page, when they are not simply the menu's. */
+export function PageHeader({ title, intro, actions, status, crumbs }:
+  { title: string; intro?: React.ReactNode; actions?: React.ReactNode; status?: React.ReactNode; crumbs?: Crumb[] }) {
+  const tell = useContext(PageInfoContext);
+  const key = JSON.stringify(crumbs ?? null);
+  useEffect(() => { tell({ title, crumbs }); return () => tell(null); }, [title, key]);
   return (
     <div className="page-head">
       <div>
         <h1>{title}</h1>
+        {status && <div className="page-status">{status}</div>}
         {intro && <p className="intro">{intro}</p>}
       </div>
       {actions && <div className="page-actions">{actions}</div>}
@@ -142,13 +186,16 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: s
 }
 
 export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
-  return <div className="empty"><h2>{title}</h2>{children}</div>;
+  return <div className="empty"><Icon name="documents" size={32} /><h2>{title}</h2>{children}</div>;
 }
 
-export function Chip({ tone = "neutral", children }: { tone?: "neutral" | "good" | "warn" | "bad" | "info"; children: React.ReactNode }) {
-  return <span className={`chip chip-${tone}`}>{children}</span>;
+const CHIP_ICON: Record<string, IconName | null> = { good: "check", warn: "clock", bad: "alert", info: "info", neutral: null };
+export function Chip({ tone = "neutral", icon, children }: { tone?: "neutral" | "good" | "warn" | "bad" | "info"; icon?: IconName; children: React.ReactNode }) {
+  const mark = icon ?? CHIP_ICON[tone];
+  return <span className={`chip chip-${tone}`}>{mark && <Icon name={mark} size={14} />}<span>{children}</span></span>;
 }
 
 export function Loading() {
-  return <p className="loading" role="status">Loading…</p>;
+  return <div className="loading" role="status"><span className="sr-only">Loading…</span>
+    <span className="bone wide" /><span className="bone" /><span className="bone" /><span className="bone short" /></div>;
 }

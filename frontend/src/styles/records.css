@@ -1,0 +1,62 @@
+/* Record lists, record pages and the command centre on Home. Uses the variables and parts of app.css. */
+
+/* where a record stands, and the next step */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; margin: 1rem 0; box-shadow: var(--shadow); }
+.next-step { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.next-step:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.next-step h2 { margin: 0 0 .35rem; font-size: 1.05rem; } .next-step p { margin: 0; } .next-step .action-row { margin-top: .75rem; }
+p.next-step { margin-bottom: 0; }
+.stopped .step-dot { background: var(--bad); border-color: var(--bad); color: var(--bad-ink); } .stopped .step-name { color: var(--bad); }
+
+/* the sections of a long record */
+.section-nav { display: flex; gap: .25rem; margin: 0 0 1rem; padding: .3rem 0; overflow-x: auto; border-bottom: 1px solid var(--border); background: var(--bg); position: sticky; top: var(--bar); z-index: 3; }
+.section-nav button { flex: none; min-height: 36px; border: 0; border-radius: var(--radius); background: none; color: var(--link); font: inherit; font-weight: 500; padding: .35rem .7rem; cursor: pointer; }
+.section-nav button:hover { background: var(--surface-2); }
+.card[id] { scroll-margin-top: calc(var(--bar) + 4.25rem); } .card[id]:focus { outline: none; } .card[id]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card .table-scroll { box-shadow: none; } .card-head + .data, .card > h2 + .data { margin-top: .75rem; }
+.facts dd.pre { white-space: pre-wrap; max-width: 75ch; }
+.history { margin-top: .75rem; } .history li { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: .25rem 1rem; padding: .55rem 0; border-bottom: 1px solid var(--border); }
+.history li:last-child { border-bottom: 0; } .history-when { color: var(--muted); }
+
+/* filters of a list */
+.list-tools { margin: 0 0 1rem; } .list-tools .filters { margin-bottom: .25rem; } .list-tools .field { margin-bottom: .5rem; }
+.list-tools .filter-fields { flex: 1 1 420px; display: flex; flex-wrap: wrap; gap: 0 1rem; max-width: 900px; } .list-tools .filter-fields .field { min-width: 150px; }
+.tallies { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.tally { display: inline-flex; align-items: center; gap: .4rem; min-height: 34px; padding: .25rem .75rem; border: 1px solid var(--edge); border-radius: 17px; background: var(--surface); color: var(--text); font: inherit; font-size: .875rem; cursor: pointer; }
+.tally:hover { background: var(--surface-2); } .tally strong { font-variant-numeric: tabular-nums; }
+.tally[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.tally-view { border-color: var(--bad); color: var(--bad); } .tally-view[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: var(--bad-ink); }
+.row-late > td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+
+/* forms */
+.still-needed { flex: 1 1 12rem; margin: 0; align-self: center; }
+.field input.narrow { margin-bottom: .1rem; }
+
+/* home and search */
+.home-side { display: grid; gap: 1rem; } .home-side .card { margin: 0; }
+.attention ul { display: grid; } .attention li { border-bottom: 1px solid var(--border); } .attention li:last-child { border-bottom: 0; }
+.attention li a { display: flex; align-items: center; gap: .55rem; min-height: 40px; padding: .35rem 0; color: var(--text); text-decoration: none; } .attention li a:hover { text-decoration: underline; }
+.attention li .icon { color: var(--bad); flex: none; } .attention li strong { min-width: 1.6rem; text-align: right; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.home-charts { margin-bottom: 1rem; } .home-charts .card { margin: 0; }
+section[aria-label="Figures"] { margin-top: 1.5rem; }
+.found-list li { display: flex; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .55rem 0; border-bottom: 1px solid var(--border); } .found-list li:last-child { border-bottom: 0; } .found-list li > div { min-width: 0; }
+
+@media (max-width: 900px) {
+  .list-tools .filter-fields { display: none; flex-basis: 100%; } .list-tools .filter-fields.open { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .list-tools .filter-toggle { margin-top: 1.8rem; }
+}
+@media (max-width: 700px) {
+  .panel { padding: 1rem; } .history li { grid-template-columns: 1fr; }
+  .tallies { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .35rem; } .tally { flex: none; min-height: 40px; }
+  .section-nav button { min-height: 44px; }
+  .row-late > td:first-child { box-shadow: none; } tr.row-late { border-left: 4px solid var(--bad); }
+  .still-needed { flex-basis: 100%; }
+}
+@media (forced-colors: active) { .tally, .tally[aria-pressed="true"] { border: 1px solid; } .tally[aria-pressed="true"] { outline: 2px solid; } }
+@media print { .section-nav, .next-step, .list-tools { display: none; } }
+.step-dot { flex: none; } .banner-success { z-index: 4; }
+@media (min-width: 1100px) { .page > .doc-news { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2rem; } .page > .doc-news > h2 { grid-column: 1 / -1; } }
+.page > .doc-news { margin-top: 1rem; }
+@media (max-width: 900px) { .list-tools .filters > .checkbox { margin-top: 0; flex-basis: 100%; } .list-tools .filters > .field { flex: 1 1 14rem; max-width: none; } }
+@media (min-width: 1100px) { .page > .doc-news h3 { margin-top: 0; } }
+.task-area { display: block; font-size: .8125rem; color: var(--muted); }

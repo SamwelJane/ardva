@@ -1,7 +1,8 @@
 """Browser test of the Document management screens (documents, signed workflow,
 controlled copies, logbook templates, logbooks, entries, verification,
 corrections) against an in-memory stand-in API that follows the backend's
-contract. Run after the build: python3 e2e/test_documents_ui.py"""
+contract. The four signatures are given by four people, as the server
+requires. Run after the build: python3 e2e/test_documents_ui.py"""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from test_foundation_ui import BASE, serve_static  # noqa: E402
 
 results: list[tuple[str, bool, str]] = []
 ME = "u1"
+PEOPLE = {"u1": "Jane Doe", "u5": "Rita Reviewer", "u6": "Adam Approver", "u7": "Quinn Release"}
 NEXT = {"draft": "in_review", "in_review": "in_approval", "in_approval": "approved", "approved": "effective"}
 ACTION = {"draft": ("submit", "Submitted for review", "authored", False),
           "in_review": ("review", "Reviewed", "reviewed", False),
@@ -33,6 +35,8 @@ def check(name, ok, detail=""):
 
 class DocsApi:
     def __init__(self):
+        self.user = ME
+        self.asked: list[str] = []
         self.docs: dict[str, dict] = {}
         self.versions: dict[str, dict] = {}
         self.copies: list[dict] = []
@@ -52,7 +56,7 @@ class DocsApi:
     def me(self):
         perms = ["docs.read", "docs.author", "docs.review", "docs.approve", "docs.release", "docs.copies",
                  "logbook.design", "logbook.approve", "logbook.manage", "logbook.enter", "logbook.verify", "users.read"]
-        return {"stage": "done", "user": {"id": ME, "username": "jane.doe", "full_name": "Jane Doe"},
+        return {"stage": "done", "user": {"id": self.user, "username": PEOPLE[self.user].lower().replace(" ", "."), "full_name": PEOPLE[self.user]},
                 "tenant": {"id": "t1", "code": "ALPHA", "name": "Demo Company Alpha", "hosting": "cloud",
                            "industry": "pharma", "time_zone": "Africa/Nairobi", "is_demo": True},
                 "permissions": perms, "modules": [{"code": "documents", "name": "Document management", "sort": 1}],
@@ -97,7 +101,12 @@ class DocsApi:
                                "entries_to_verify": [{"id": "ex", "seq_no": 4, "logbook_id": "lx", "logbook_number": "LB-00007",
                                                       "title": "Store 1", "entered_by_name": "Operator Three"}],
                                "training": [], "total": 2})
+        if path == "/api/v1/documents/summary":
+            at = [v["status"] for v in self.versions.values()]
+            return reply(200, {"total": len(self.docs), "effective": at.count("effective"), "review_overdue": 0, "review_soon": 0,
+                               **{s: at.count(s) for s in ("draft", "in_review", "in_approval", "approved", "released")}})
         if path == "/api/v1/documents" and method == "GET":
+            self.asked.append(urlparse(req.url).query)
             return reply(200, [{**d, "effective_version": next((v["version_no"] for v in self.versions.values()
                                                                 if v["document_id"] == d["id"] and v["status"] == "effective"), None),
                                 "open_version": None, "open_status": None, "review_due_soon": False}
@@ -136,8 +145,8 @@ class DocsApi:
                 if body["signature"]["password"] != "harbour-mango-violet-38":
                     return error(401, "signature_failed", "The password or code is not correct. Nothing was signed.")
                 meaning = ACTION[v["status"]][2]
-                v["signatures"].append({"meaning": meaning, "signer_user_id": ME, "signer_name": "Jane Doe",
-                                        "signer_username": "jane.doe", "signed_at": "2027-01-04T09:00:00Z",
+                v["signatures"].append({"meaning": meaning, "signer_user_id": self.user, "signer_name": PEOPLE[self.user],
+                                        "signer_username": PEOPLE[self.user].lower().replace(" ", "."), "signed_at": "2027-01-04T09:00:00Z",
                                         "record_version": v["row_version"], "reason": body.get("comment")})
                 self.signatures.append(meaning)
                 v["status"] = NEXT[v["status"]]
@@ -254,12 +263,21 @@ def run(viewport, label, shots: Path):
                   page.get_by_role("tab", name="Site documents").get_attribute("aria-selected") == "true")
             page.goto(f"{BASE}/modules/documents")
             page.get_by_role("heading", name="Documents", exact=True).wait_for()
-        check(f"{label}: four document groups as tabs", page.get_by_role("tab").count() == 4)
+        check(f"{label}: all documents and the four groups as tabs", page.get_by_role("tab").count() == 5)
 
         page.get_by_role("button", name="New document").click()
         d = page.get_by_role("dialog")
+        d.get_by_role("button", name="Next").click()
+        check(f"{label}: a missing title is said at the field", d.get_by_text("Give a title of at least 3 characters.").is_visible()
+              and d.get_by_label("Title").get_attribute("aria-invalid") == "true")
         d.get_by_label("Title").fill("Cleaning of the granulation suite")
+        d.get_by_role("button", name="Next").click()
         d.get_by_label("Content").fill("1. Remove residues.\n2. Rinse.")
+        d.get_by_role("button", name="Next").click()
+        check(f"{label}: nothing is stored before the last step", api.docs == {} and d.get_by_text("What happens next").is_visible())
+        page.keyboard.press("Escape")
+        check(f"{label}: closing asks before typed work is lost", d.get_by_text("Close and lose what you typed?").is_visible())
+        d.get_by_role("button", name="Keep editing").click()
         d.get_by_role("button", name="Create draft").click()
         page.get_by_role("heading", name="SOP-0001 Cleaning of the granulation suite").wait_for()
         check(f"{label}: new document opens as draft version 1", page.get_by_text("draft", exact=True).first.is_visible())
@@ -275,8 +293,14 @@ def run(viewport, label, shots: Path):
         check(f"{label}: a draft is changed with a reason", api.changed[-1]["change_summary"] == "First issue"
               and api.changed[-1]["reason"] == "Summary added before review", str(api.changed))
 
-        for button, expect in (("Submit for review", "in review"), ("Review", "in approval"),
-                               ("Approve", "approved"), ("Release", "effective")):
+        for button, expect, person in (("Submit for review", "in review", "u1"), ("Review", "in approval", "u5"),
+                                       ("Approve", "approved", "u6"), ("Release", "effective", "u7")):
+            if button != "Submit for review":
+                page.get_by_text("someone else must").wait_for()
+                check(f"{label}: whoever signed a step is not offered to {button.lower()}",
+                      page.get_by_role("button", name=button, exact=True).count() == 0)
+                api.user = person
+                page.reload()
             page.get_by_role("button", name=button, exact=True).click()
             dlg = page.get_by_role("dialog")
             dlg.get_by_text("Meaning of this signature").wait_for()
@@ -308,6 +332,7 @@ def run(viewport, label, shots: Path):
         page.screenshot(path=str(shots / f"{label}-document.png"), full_page=True)
 
         # ---- templates
+        api.user = ME
         page.goto(f"{BASE}/modules/documents/templates")
         page.get_by_role("heading", name="Logbook templates").wait_for()
         row = page.locator("tr", has_text="CLEAN")

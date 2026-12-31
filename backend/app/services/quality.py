@@ -286,6 +286,16 @@ class QualityService:
             raise NotFound("The CAPA was not found.")
         return c
 
+    def capa(self, db: Db, p: Principal, capa_id: uuid.UUID) -> dict:
+        """One CAPA with its signatures, for those who read quality records and for its owner."""
+        require_module(db, MODULE)
+        c = db.one("capa_detail", capa_id=capa_id)
+        if c is None:
+            raise NotFound("The CAPA was not found.")
+        if c["owner_id"] != p.user_id:
+            require(p, "quality.read")
+        return {"capa": c, "signatures": db.all("signatures_for_record", record_table="quality.capa", record_id=str(capa_id))}
+
     def implement(self, db: Db, p: Principal, capa_id: uuid.UUID, *, row_version: int, implementation: str,
                   evidence_file_id: uuid.UUID | None) -> dict:
         require_module(db, MODULE)

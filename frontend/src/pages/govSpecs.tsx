@@ -1,5 +1,6 @@
 // Computerised systems and the data integrity programme, the validation master plan, the AI register and
 // file imports, on the shared record page.
+import { formatDate } from "../lib/dates";
 import { formatDateTime } from "../lib/useApi";
 import type { FieldSpec, KindSpec, Rec } from "./qualitySpecs";
 
@@ -55,7 +56,7 @@ const systems: KindSpec = {
       ["Summary", (x) => x.summary], ["By", (x) => x.reviewed_by_name], ["Approved", (x) => x.approved_by_name ?? <span className="chip chip-warn">waiting</span>]],
       rowSteps: [{ action: "approve_review", label: "Approve", primary: true, noVersion: true, sign: "Approved", done: "Periodic review approved.", when: () => true,
                    summary: (r) => `You approve the periodic review of ${r.number}.`, rowWhen: (c, x) => x.status === "recorded" && c.can("gov.approve") && x.reviewed_by !== c.me }] },
-    { key: "at_reviews", title: "Audit trail reviews", columns: [["Entries", (x) => `${x.period_from} to ${x.period_to}`],
+    { key: "at_reviews", title: "Audit trail reviews", columns: [["Entries", (x) => `${formatDate(x.period_from)} to ${formatDate(x.period_to)}`],
       ["Due", (x) => <>{x.due_date}{x.overdue && <span className="chip chip-bad">overdue</span>}</>],
       ["Result", (x) => (x.status === "due" ? "—" : <>{w(x.outcome)}{x.deviation_ref && <div className="hint">{x.deviation_ref}</div>}<div className="hint">{x.findings}</div></>)],
       ["By", (x) => x.reviewed_by_name ?? ""]],
@@ -119,7 +120,7 @@ const models: KindSpec = {
   heading: (r) => r.name, subtitle: (r) => `${r.intended_use}`,
   sections: (r) => [["Model", [["Used in a GMP decision", r.gmp_use ? "Yes" : "No"], ["Learns in use", r.learning ? "Yes" : "No: fixed"], ["Human review", r.human_review ? "Every output" : "No"],
     ["Runs on", r.hosting], ["Measure", `${r.metric}, threshold ${Number(r.threshold)} (${r.higher_is_better ? "higher" : "lower"} is better)`],
-    ["Validation", r.validation_ref ? `${r.validation_ref}, ${r.validated_on}` : null], ["Owner", r.owner_name], ["Approved by", r.approved_by_name]]]],
+    ["Validation", r.validation_ref ? `${r.validation_ref}, ${formatDate(r.validated_on)}` : null], ["Owner", r.owner_name], ["Approved by", r.approved_by_name]]]],
   steps: [
     { action: "validation", label: "Record the validation", done: "Validation recorded.", when: (c) => c.rec.status === "draft" && c.can("ai.manage"),
       fields: [{ key: "validation_ref", label: "Validation report", type: "text" }, { key: "validated_on", label: "Validated on", type: "date", initial: today }] },
@@ -175,7 +176,7 @@ const reports: KindSpec = {
             ["Prepared by", (r) => r.created_by_name]],
   status: { draft: ["draft", "neutral"], prepared: ["waiting for review", "warn"], reviewed: ["waiting for approval", "warn"], approved: ["approved", "good"],
             withdrawn: ["withdrawn", "neutral"], superseded: ["superseded", "neutral"] },
-  heading: (r) => r.title, subtitle: (r) => `${r.period_start} to ${r.period_end}; revision ${r.revision}`,
+  heading: (r) => r.title, subtitle: (r) => `${formatDate(r.period_start)} to ${formatDate(r.period_end)}; revision ${r.revision}`,
   banner: (r) => (r.status === "superseded" ? "A later revision of this report was approved." : null),
   sections: (r, tz) => [["Report", [["Prepared", `${r.created_by_name}, ${formatDateTime(r.created_at, tz)}`], ["Content SHA-256", <code key="h">{r.content_sha256}</code>],
                                     ["Review note", r.review_note], ["Withdrawn because", r.withdrawn_reason]]]],

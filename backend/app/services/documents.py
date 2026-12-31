@@ -30,7 +30,9 @@ class DocumentService:
 
     # ---- reading ---------------------------------------------------------
     def list(self, db: Db, p: Principal, *, group_code: str | None = None, search: str | None = None,
-             due_only: bool = False, limit: int = 100, offset: int = 0) -> list[dict]:
+             due_only: bool = False, limit: int = 100, offset: int = 0, state: str | None = None,
+             doc_type: str | None = None, department_id: uuid.UUID | None = None, in_content: bool = False,
+             sort: str = "number", descending: bool = False) -> list[dict]:
         require_module(db, MODULE)
         scope = departments_for(p, "docs.read")
         if scope is not None and not scope:
@@ -38,7 +40,18 @@ class DocumentService:
         self.activate_due(db, p.user_id)
         return db.all("list_documents", group_code=group_code, search=(search or "").strip() or None,
                       departments=None if scope is None else sorted(scope), due_only=due_only,
+                      state=state, doc_type=doc_type, department_id=department_id, in_content=in_content,
+                      sort=sort, descending=descending,
                       limit=max(1, min(int(limit), 200)), offset=max(0, int(offset)))
+
+    def summary(self, db: Db, p: Principal) -> dict:
+        """Counts of documents by where they stand, for the same documents as the list."""
+        require_module(db, MODULE)
+        scope = departments_for(p, "docs.read")
+        if scope is not None and not scope:
+            raise Forbidden("You do not have permission to read documents.", details={"permission": "docs.read"})
+        self.activate_due(db, p.user_id)
+        return db.must("documents_summary", departments=None if scope is None else sorted(scope))
 
     def get(self, db: Db, p: Principal, document_id: uuid.UUID) -> dict:
         require_module(db, MODULE)
@@ -54,6 +67,9 @@ class DocumentService:
                              "needs_reason": t.requires_reason}
                             for t in VERSION_WORKFLOW.available(v["status"], p, doc["department_id"])]
             v["editable"] = v["status"] == "draft" and can(p, "docs.author", doc["department_id"])
+            # Why a draft came back: for the people who take part in its steps.
+            v["returned"] = db.one("last_return", record_id=str(v["id"])) if v["status"] == "draft" and any(
+                can(p, x, doc["department_id"]) for x in ("docs.author", "docs.review", "docs.approve", "docs.release")) else None
         return {"document": doc, "versions": versions, "copies": db.all("list_copies", document_id=document_id)}
 
     def version(self, db: Db, p: Principal, version_id: uuid.UUID) -> dict:

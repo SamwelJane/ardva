@@ -215,13 +215,26 @@ Stream C is complete.
 
 | Part | What is in it |
 | --- | --- |
-| Requirements and risk | `validation/requirements.csv`: 117 numbered user requirements, each with its clause, specification and tests, rated for patient safety, product quality and data integrity; the highest rating sets the test depth (proposed by the build team, for the validation lead and GMP expert to review) |
+| Requirements and risk | `validation/requirements.csv`: 121 numbered user requirements, each with its clause, specification and tests, rated for patient safety, product quality and data integrity; the highest rating sets the test depth (proposed by the build team, for the validation lead and GMP expert to review) |
 | Operational qualification | `validation/oq/run_oq.py` runs the database, backend and browser suites (and the DR rehearsal with `--with-dr`), keeps every log and screenshot with its SHA-256 and records one outcome per check; a check that could not run is "not executed", never passed. Also a CI job on the nightly schedule |
 | Validation package | `validation/build_docs.py` builds from the register and a run: requirements and risk, traceability matrix, Part 11 and Annex 11 matrix, OQ report (PDF/A) and validation summary (PDF/A, with test deviations, open items and the release decision for Ardva QA to sign). The last build is in `docs/validation/generated` |
 | Open items | `validation/open-items.csv`: everything not done yet, marked "Not done": the penetration test, agreed performance targets, a migration rehearsal with real data, the first cloud installation and the checks CI still has to confirm. The validation summary lists them; it says "not ready for release" while any is open |
 | Client PQ in the system | Data analytics → Validation protocols: seven PQ templates of the client pack (access and signatures, documents and training, deviations/CAPA/change, batch record and release, warehouse, engineering, dashboards and reports); QA approves a protocol before execution; testers record each step's actual result in order, raise a test deviation for each failed step and sign the run as executed; QA closes test deviations (with the retest decision) and the protocol with its result; the report prints as PDF/A. Roles: Validation tester (new); Validation lead prepares protocols; QA governance approves |
 | Training company | A demo company provisioned in the platform console; `python -m app.cli training-accounts` makes one trainee per standard role in the administrator's name; `demo-history` loads the year. Guides and the training plan in `docs/training` |
 | Pilot runbook | `docs/pilot/runbook.md`: before the visit, installation and IQ, migration, training, the client's PQ, and the exit criteria of P4; `docs/validation/client-pack.md` lists what each client receives |
+
+## Finding your way on screen
+
+| Part | What it does |
+| --- | --- |
+| Top bar | Finds a document by number, title or department and any screen by name (press `/`); reminders of what is overdue, due within 7 days or returned; my tasks; help |
+| Menu | One group for each module; can show icons only; opens over the page on a phone |
+| Home and My tasks | Everything waiting for the person, overdue first, worked out from the records; figures of the controlled documents that open the records behind them |
+| Document register | Status, type, department and review filters, search inside effective documents, sorting and pages, kept in the address so that a view can be shared |
+| Document page | The content beside the facts, the steps with who signed, why a version was returned, comparison of two versions, history and controlled copies. Attached PDFs are drawn in the page. Reading is not a print: only PDF and Word are recorded as prints and exports |
+| Shared parts | `frontend/src/components`: `DataTable`, `DocumentView`, `Stepper`, `ui.tsx`, `icons.tsx`; colours in `styles/app.css`; the words and colours of document states in `lib/docStatus.ts` |
+
+The assessment before the change and the test report after it are in `docs/ux/`.
 
 ## Modules and sub-modules
 

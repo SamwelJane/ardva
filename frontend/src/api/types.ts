@@ -72,7 +72,12 @@ export type DocumentRow = {
   department_name: string | null; status: "new" | "effective" | "retired"; review_due: string | null;
   review_period_months: number; row_version: number; effective_version: number | null; effective_at: string | null;
   open_version_id: string | null; open_version: number | null; open_status: string | null; review_due_soon: boolean;
+  // on each row of the list: the same count for all, and when the document or its versions last changed
+  review_overdue?: boolean; changed_at?: string; total_count?: number;
 };
+
+export type DocumentSummary = { total: number; effective: number; retired: number; draft: number; in_review: number; in_approval: number;
+  approved: number; released: number; review_overdue: number; review_soon: number };
 
 export type SignatureRow = {
   id?: string; meaning: string; signer_user_id: string; signer_name: string; signer_username: string; signed_at: string;
@@ -85,10 +90,10 @@ export type VersionRow = {
   id: string; version_no: number; status: string; title: string; change_summary: string; author_id: string;
   author_name: string; effective_from: string | null; effective_at: string | null; ended_at: string | null;
   created_at: string; row_version: number; file_id: string | null; signatures: SignatureRow[];
-  actions: VersionAction[]; editable: boolean;
+  actions: VersionAction[]; editable: boolean; returned?: { occurred_at: string; actor: string; reason: string | null } | null;
 };
 
-export type VersionFull = VersionRow & { body: string; number: string; document_title: string };
+export type VersionFull = VersionRow & { body: string; number: string; document_title: string; file_name?: string | null; file_sha256?: string | null };
 
 export type CopyRow = {
   id: string; version_id: string; version_no: number; version_status: string; copy_no: number; holder: string;
@@ -206,7 +211,7 @@ export type Deviation = DeviationRow & { description: string; location: string |
   immediate_action: string; classification_reason: string | null; triaged_by_name: string | null;
   root_cause_method: string | null; root_cause_category: string | null; root_cause: string | null;
   product_impact: string | null; other_batches: string | null; conclusion: string | null; no_capa_reason: string | null;
-  returned_reason: string | null; closed_by_name: string | null; closed_at: string | null; cancel_reason: string | null;
+  returned_reason: string | null; triaged_at?: string | null; submitted_at?: string | null; closed_by_name: string | null; closed_at: string | null; cancel_reason: string | null;
   row_version: number };
 export type Capa = { id: string; number: string; source: string; deviation_id: string | null; deviation_number: string | null;
   kind: "corrective" | "preventive"; action: string; owner_id: string; owner_name: string; due_date: string;
@@ -214,6 +219,16 @@ export type Capa = { id: string; number: string; source: string; deviation_id: s
   row_version: number; implemented_at: string | null; verified_at: string | null; verified_by_name: string | null;
   effectiveness_criteria: string; implementation: string | null; effectiveness_result: string | null;
   cancel_reason: string | null; overdue: boolean; check_due: boolean };
+type Counts = Record<string, number>;
+/** Home's figures (GET /api/v1/overview): a section only for modules that are on and records the person may read. */
+export type Overview = {
+  quality?: { counts: Counts; deviation_months: { month: string; reported: number; minor: number; major: number; critical: number; unclassified: number }[];
+    capa_months: { month: string; implemented: number; effective: number; not_effective: number }[]; open_by_department: { label: string; n: number }[];
+    recurring: { category: string; root_cause_category: string; n: number }[] };
+  production?: { counts: Counts }; engineering?: { counts: Counts }; warehouse?: { counts: Counts }; training?: { counts: Counts } };
+/** One CAPA on its own page (GET /api/v1/capas/{id}). */
+export type CapaDetail = { capa: Capa & { source_ref: string | null; source_id: string | null; created_by_name: string; created_at: string; deviation_title: string | null;
+  deviation_root_cause: string | null; evidence_file_id: string | null; evidence_name: string | null }; signatures: SignatureRow[] };
 export type DeviationDetail = { deviation: Deviation; capas: Capa[]; signatures: SignatureRow[] };
 export type DeviationForm = { categories: string[]; investigation_days: Record<string, number>;
   root_cause_methods: string[]; root_cause_categories: string[] };

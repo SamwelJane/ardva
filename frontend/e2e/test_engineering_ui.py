@@ -204,6 +204,8 @@ def run(viewport, label, shots: Path):
         def fill(scope, pairs):
             for lab, val in pairs:
                 el = scope.get_by_label(lab, exact=True)
+                while el.count() == 0 and scope.get_by_role("button", name="Continue").count():
+                    scope.get_by_role("button", name="Continue").click()  # a long form asks in steps
                 if el.evaluate("e => e.tagName") == "SELECT":
                     el.select_option(val)
                 else:
@@ -212,6 +214,8 @@ def run(viewport, label, shots: Path):
         def dialog_fill(pairs, button="Save"):
             dlg = page.get_by_role("dialog")
             fill(dlg, pairs)
+            while button == "Save" and dlg.get_by_role("button", name="Continue").count():
+                dlg.get_by_role("button", name="Continue").click()
             dlg.get_by_role("button", name=button).click()
 
         def sign():
@@ -310,6 +314,8 @@ def run(viewport, label, shots: Path):
                    ("Grade", "B"), ("Measurement", "viable"), ("Unit", "CFU/4 h"), ("Limits", "upper")])
         check(f"{label}: only upper limits are asked for an upper-limit point", dlg.get_by_label("Lower action limit", exact=True).count() == 0)
         fill(dlg, [("Upper alert limit (optional)", "3"), ("Upper action limit", "5")])
+        dlg.get_by_role("button", name="Continue").click()
+        check(f"{label}: the entries are shown before they are saved", "Settle plate at the filling needles" in dlg.inner_text() and "Grade B" in dlg.inner_text())
         dlg.get_by_role("button", name="Save").click()
         page.get_by_role("heading", name="B1-SP-01 Settle plate at the filling needles").wait_for()
         for v in ["1", "0", "7"]:

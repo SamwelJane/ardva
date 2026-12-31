@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 
@@ -27,11 +28,24 @@ def groups(request: Request, svc: Services = Depends(services)):
 
 @router.get("/documents")
 def list_documents(request: Request, group: str | None = None, search: str | None = None, due_only: bool = False,
+                   state: Literal["effective", "in_progress", "overdue", "new", "retired", "draft", "in_review",
+                                  "in_approval", "approved", "released"] | None = None,
+                   doc_type: str | None = Query(None, max_length=40), department_id: uuid.UUID | None = None,
+                   in_content: bool = False,
+                   sort: Literal["number", "title", "department", "effective", "review", "changed"] = "number",
+                   descending: bool = False,
                    limit: int = Query(100, ge=1, le=200), offset: int = Query(0, ge=0),
                    svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):
-        return svc.documents.list(db, st.principal, group_code=group, search=search, due_only=due_only,
-                                  limit=limit, offset=offset)
+        return svc.documents.list(db, st.principal, group_code=group, search=search, due_only=due_only, state=state,
+                                  doc_type=doc_type, department_id=department_id, in_content=in_content, sort=sort,
+                                  descending=descending, limit=limit, offset=offset)
+
+
+@router.get("/documents/summary")
+def documents_summary(request: Request, svc: Services = Depends(services)):
+    with svc.auth.request(token(request)) as (db, st):
+        return svc.documents.summary(db, st.principal)
 
 
 @router.post("/documents", status_code=201)

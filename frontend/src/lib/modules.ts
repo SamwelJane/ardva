@@ -63,7 +63,7 @@ export const MODULES: ModuleClass[] = [
     groups: [
       { label: "Events and change", screens: [
         { to: "/modules/quality", label: "Deviations", subs: ["2.1"], permission: ["deviation.report", "quality.read"], match: ["/deviations/"] },
-        { to: "/modules/quality/capas", label: "CAPAs", subs: ["2.3"] },
+        { to: "/modules/quality/capas", label: "CAPAs", subs: ["2.3"], match: ["/capas/"] },
         { to: "/modules/quality/changes", label: "Change control", subs: ["2.4"], permission: ["quality.read", "change.propose"], match: ["/quality/changes/"] },
         { to: "/modules/quality/audits", label: "Audits and inspections", subs: ["2.6"], permission: "quality.read", match: ["/quality/audits/"] }] },
       { label: "Market and product", screens: [
@@ -233,16 +233,18 @@ export function menuFor(on: Set<string>, allowed: (s: Screen) => boolean, names:
   })).filter((m) => m.groups.length > 0);
 }
 
-// The module a page belongs to in the menu: the screen whose link or record
-// pages match it best.
-export function moduleOfPath(menu: NavModule[], path: string): string | null {
-  let best: [number, string] | null = null;
+// Where a page is in the menu: the screen whose link or record pages match it best. A link with a query string (one
+// group of documents) counts only when the whole address is the same.
+export type Place = { module: NavModule; group: MenuGroup; screen: Screen; isScreen: boolean };
+export function placeOf(menu: NavModule[], full: string): Place | null {
+  const path = full.split("?")[0];
+  let best: [number, Place] | null = null;
   for (const m of menu) for (const g of m.groups) for (const s of g.screens) {
-    const base = s.to.split("?")[0];
-    for (const p of [base, ...(s.match ?? [])]) {
-      const hit = p.endsWith("/") ? path.startsWith(p) : path === p;
-      if (hit && (!best || p.length > best[0])) best = [p.length, m.code];
+    for (const p of [s.to, ...(s.match ?? [])]) {
+      const hit = p.includes("?") ? full === p : p.endsWith("/") ? path.startsWith(p) : path === p;
+      if (hit && (!best || p.length > best[0])) best = [p.length, { module: m, group: g, screen: s, isScreen: !p.endsWith("/") }];
     }
   }
   return best ? best[1] : null;
 }
+export const moduleOfPath = (menu: NavModule[], full: string): string | null => placeOf(menu, full)?.module.code ?? null;

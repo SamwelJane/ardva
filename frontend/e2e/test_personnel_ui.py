@@ -171,7 +171,7 @@ def run(viewport, label, shots: Path):
         page.goto(f"{BASE}/")
         page.get_by_text("Waiting for you (2)").wait_for()
         check(f"{label}: home lists an expiring qualification and a due effectiveness check",
-              page.get_by_text("Your Grade B gowning qualification expires 2027-02-01").count() == 1
+              page.get_by_text("Your Grade B gowning qualification expires soon").count() == 1
               and page.get_by_text("Check training of Operator Two on SOP-0001 v1").count() == 1)
 
         # ---- qualifications
