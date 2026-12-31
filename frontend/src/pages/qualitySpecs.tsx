@@ -1,13 +1,15 @@
 // What each quality record type looks like and which steps it has. The
 // server decides; these specs only say what to show and ask for.
 import type React from "react";
+import { formatDate } from "../lib/dates";
 import { formatDateTime } from "../lib/useApi";
 
 export type Rec = Record<string, any>;  // eslint-disable-line @typescript-eslint/no-explicit-any
 export type Tone = "neutral" | "good" | "warn" | "bad" | "info";
 export type Ctx = { rec: Rec; me: string; can: (p: string) => boolean; children: Record<string, Rec[]>; on: (module: string) => boolean };
 export type FieldSpec = {
-  key: string; label: string; optional?: boolean; hint?: string; options?: [string, string][];
+  key: string; label: string; optional?: boolean; step?: string;  // step: a long form is asked in steps, and this field starts one
+  hint?: string; options?: [string, string][];
   type: "text" | "textarea" | "date" | "datetime" | "number" | "select" | "bool" | "check" | "person" | "department" | "supplier" | "list" | "rows";
   columns?: FieldSpec[]; addLabel?: string; itemLabel?: string;
   initial?: (rec?: Rec) => string; showIf?: (values: Record<string, string>) => boolean;
@@ -22,7 +24,7 @@ export type StepSpec = {
 export type ChildSpec = { key: string; title: string; columns: [string, (r: Rec) => React.ReactNode][]; add?: StepSpec; rowSteps?: StepSpec[] };
 export type KindSpec = {
   base?: { api: string; page: string; list: string };
-  plural: string; intro: string; createLabel: string; createPermission: string; searchHint?: string; openLabel?: string;
+  plural: string; intro: string; createLabel: string; createPermission: string; searchHint?: string; openLabel?: string; lateLabel?: string;
   create: FieldSpec[]; createBody?: (body: Record<string, unknown>) => Record<string, unknown>; columns: [string, (r: Rec) => React.ReactNode][]; status: Record<string, [string, Tone]>;
   flags?: (r: Rec) => string[]; heading: (r: Rec) => string; subtitle?: (r: Rec, tz: string) => string;
   banner?: (r: Rec) => string | null; stepHint?: (r: Rec) => string | null;
@@ -135,13 +137,13 @@ const complaints: KindSpec = {
   plural: "Complaints", intro: "Product complaints: recorded as received, investigated with the batch record and retained samples, and answered.",
   createLabel: "Record a complaint", createPermission: "complaint.record", searchHint: "Number, product or batch",
   create: [
-    { key: "received_at", label: "Received", type: "datetime", initial: nowLocal },
+    { key: "received_at", step: "Who and when", label: "Received", type: "datetime", initial: nowLocal },
     { key: "channel", label: "How it came in", type: "select", options: opts("phone", "email", "letter", "visit", "distributor", "regulator", "other") },
     { key: "complainant", label: "From (organisation or person)", type: "text" },
     { key: "contact", label: "Contact details", type: "text", optional: true },
-    { key: "product", label: "Product", type: "text" },
+    { key: "product", step: "Product", label: "Product", type: "text" },
     { key: "batch", label: "Batch", type: "text", optional: true },
-    { key: "category", label: "Kind", type: "select", options: opts("quality", "packaging", "labelling", "efficacy", "adverse_event", "suspected_falsified", "other") },
+    { key: "category", step: "What was reported", label: "Kind", type: "select", options: opts("quality", "packaging", "labelling", "efficacy", "adverse_event", "suspected_falsified", "other") },
     { key: "adverse_event", label: "A patient was or may have been harmed (adverse event)", type: "check", optional: true },
     { key: "description", label: "What the complainant reported", type: "textarea" },
   ],
@@ -156,7 +158,7 @@ const complaints: KindSpec = {
   sections: (r) => [
     ["Complaint", [["Kind", w(r.category)], ["Adverse event", r.adverse_event ? "Yes: pass it to pharmacovigilance" : "No"],
                    ["What was reported", r.description], ["Contact", r.contact], ["Recorded by", r.recorded_by_name]]],
-    ["Investigation", [["Class", w(r.classification)], ["Investigator", r.investigator_name ? `${r.investigator_name}, due ${r.due_date}` : null],
+    ["Investigation", [["Class", w(r.classification)], ["Investigator", r.investigator_name ? `${r.investigator_name}, due ${formatDate(r.due_date)}` : null],
                        ["Batch record reviewed", yn(r.batch_record_reviewed)], ["Retained sample tested", yn(r.retained_sample_tested)],
                        ["Finding", w(r.finding)], ["Cause", r.root_cause], ["Conclusion", r.conclusion],
                        ["Pharmacovigilance reference", r.pv_reference], ["Deviation", r.deviation_number]]],
@@ -183,7 +185,7 @@ const complaints: KindSpec = {
     { action: "return", label: "Return to the investigator", done: "Returned to the investigator.", fields: [reason],
       when: (c) => c.rec.status === "approval" && c.can("complaint.approve") && c.rec.investigator_id !== c.me },
     { action: "close", label: "Approve and close", primary: true, sign: "Approved", done: "Complaint closed.",
-      summary: (r, v) => `You approve the investigation of ${r.number} (${w(r.finding)}) and the reply sent on ${v.responded_on}.`,
+      summary: (r, v) => `You approve the investigation of ${r.number} (${w(r.finding)}) and the reply sent on ${formatDate(v.responded_on)}.`,
       when: (c) => c.rec.status === "approval" && c.can("complaint.approve") && c.rec.investigator_id !== c.me,
       fields: [{ key: "response", label: "Reply sent to the complainant", type: "textarea" },
                { key: "responded_on", label: "Sent on", type: "date", initial: today }] },
@@ -196,10 +198,10 @@ const returns: KindSpec = {
   plural: "Returned product", intro: "Product sent back by customers stays in quarantine until QA decides what happens to it.",
   createLabel: "Record a return", createPermission: "complaint.record", searchHint: "Number, product or batch", openLabel: "Not completed",
   create: [
-    { key: "customer", label: "Returned by", type: "text" }, { key: "product", label: "Product", type: "text" },
+    { key: "customer", step: "What came back", label: "Returned by", type: "text" }, { key: "product", label: "Product", type: "text" },
     { key: "batch", label: "Batch", type: "text" }, { key: "quantity", label: "Quantity", type: "number" },
     { key: "unit", label: "Unit", type: "text", initial: () => "packs" },
-    { key: "received_at", label: "Received", type: "datetime", initial: nowLocal },
+    { key: "received_at", step: "Condition and reason", label: "Received", type: "datetime", initial: nowLocal },
     { key: "packaging_intact", label: "Packaging intact and unopened", type: "bool" },
     { key: "storage_assured", label: "Storage conditions known and kept", type: "bool", hint: "Documented by the customer for the whole time." },
     { key: "reason", label: "Why it was returned", type: "textarea" },
@@ -305,7 +307,7 @@ const suppliers: KindSpec = {
   columns: [["Supplier", (r) => <>{r.name}<div className="hint">{w(r.kind)}</div></>], ["Materials", (r) => r.materials],
             ["Risk", (r) => w(r.risk)], ["Next review", (r) => r.next_review ?? "—"]],
   status: { proposed: ["proposed", "warn"], approved: ["approved", "good"], conditional: ["approved with conditions", "info"], disqualified: ["disqualified", "bad"] },
-  flags: (r) => (r.review_due ? ["review due"] : []),
+  flags: (r) => (r.review_due ? ["review due"] : []), lateLabel: "review due",
   heading: (r) => r.name,
   stepHint: (r) => (r.risk === "high" && !r.last_audit ? "High risk: a closed audit of this supplier is needed before approval." : null),
   sections: (r) => [
@@ -316,7 +318,7 @@ const suppliers: KindSpec = {
   ],
   steps: [
     { action: "approve", label: "Approve", primary: true, sign: "Approved", done: "Supplier approved.",
-      summary: (r, v) => `You approve ${r.name} for ${r.materials}${v.conditional === "yes" ? " with conditions" : ""} until review on ${v.next_review}.`,
+      summary: (r, v) => `You approve ${r.name} for ${r.materials}${v.conditional === "yes" ? " with conditions" : ""} until review on ${formatDate(v.next_review)}.`,
       when: (c) => c.rec.status !== "disqualified" && c.can("supplier.approve") && c.rec.proposed_by !== c.me,
       fields: [{ key: "qualification_basis", label: "Basis of the approval", type: "textarea", hint: "Audit, questionnaire, certificates, history." },
                { key: "quality_agreement_on", label: "Quality agreement signed on", type: "date", optional: true, initial: (r) => str(r?.quality_agreement_on) },
@@ -345,10 +347,10 @@ const audits: KindSpec = {
   columns: [["Audit", (r) => <>{r.title}<div className="hint">{({ internal: "self-inspection", supplier: "supplier audit", client: "client audit", inspection: "inspection" } as Record<string, string>)[r.kind]}</div></>],
             ["Of", (r) => r.supplier_name ?? r.department_name ?? "—"], ["Planned", (r) => r.planned_on], ["Open findings", (r) => str(r.open_findings)]],
   status: { planned: ["planned", "warn"], reported: ["findings open", "info"], closed: ["closed", "good"], cancelled: ["cancelled", "neutral"] },
-  heading: (r) => r.title, subtitle: (r) => `${r.auditor}, planned for ${r.planned_on}`,
+  heading: (r) => r.title, subtitle: (r) => `${r.auditor}, planned for ${formatDate(r.planned_on)}`,
   sections: (r) => [
     ["Audit", [["Scope", r.scope], ["Supplier", r.supplier_name], ["Department", r.department_name], ["Lead auditor", r.lead_auditor_name]]],
-    ["Report", [["Held", r.conducted_from ? `${r.conducted_from} to ${r.conducted_to}` : null], ["Summary", r.summary],
+    ["Report", [["Held", r.conducted_from ? `${formatDate(r.conducted_from)} to ${formatDate(r.conducted_to)}` : null], ["Summary", r.summary],
                 ["Closed by", r.closed_by_name], ["Cancelled because", r.cancel_reason]]],
   ],
   steps: [
@@ -409,9 +411,9 @@ const reviews: KindSpec = {
   plural: "Management reviews", intro: "Senior management reviews the quality system on figures taken from the records, and records its decisions.",
   createLabel: "Prepare a review", createPermission: "review.manage", openLabel: "Not approved",
   create: [{ key: "period_from", label: "Period from", type: "date", initial: () => inDays(-182) }, { key: "period_to", label: "Period to", type: "date", initial: today }],
-  columns: [["Period", (r) => `${r.period_from} to ${r.period_to}`], ["Prepared by", (r) => r.prepared_by_name], ["Held", (r) => r.held_on ?? "—"]],
+  columns: [["Period", (r) => `${formatDate(r.period_from)} to ${formatDate(r.period_to)}`], ["Prepared by", (r) => r.prepared_by_name], ["Held", (r) => r.held_on ?? "—"]],
   status: { draft: ["draft", "warn"], held: ["awaiting approval", "info"], approved: ["approved", "good"] },
-  heading: (r) => `${r.period_from} to ${r.period_to}`, subtitle: (r) => `Prepared by ${r.prepared_by_name}`,
+  heading: (r) => `${formatDate(r.period_from)} to ${formatDate(r.period_to)}`, subtitle: (r) => `Prepared by ${r.prepared_by_name}`,
   sections: (r) => [["Figures from the quality records", inputsFacts(r.inputs)],
                     ["Meeting", [["Held on", r.held_on], ["Attendees", r.attendees], ["Conclusions", r.conclusions], ["Decisions", r.decisions],
                                  ["Approved by", r.approved_by_name]]]],
@@ -423,7 +425,7 @@ const reviews: KindSpec = {
                { key: "conclusions", label: "Conclusions on the quality system", type: "textarea" }, { key: "decisions", label: "Decisions and resources", type: "textarea" }] },
     capaStep("management_review", "Plan a CAPA", (r) => r.number, (c) => c.rec.status !== "approved" && c.can("capa.manage")),
     { action: "approve", label: "Approve", primary: true, sign: "Approved", done: "Management review approved.",
-      summary: (r) => `You approve the management review ${r.number} for ${r.period_from} to ${r.period_to}.`,
+      summary: (r) => `You approve the management review ${r.number} for ${formatDate(r.period_from)} to ${formatDate(r.period_to)}.`,
       when: (c) => c.rec.status === "held" && c.can("review.approve") && c.rec.prepared_by !== c.me },
   ],
   showCapas: true, signatureLabel: signed,

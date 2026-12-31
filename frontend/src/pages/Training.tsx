@@ -4,9 +4,12 @@
 import { useState } from "react";
 import { ApiError, api } from "../api/client";
 import type { Curriculum, DocumentRow, MatrixRow, MyAssignment, OpenAssignment, Question, Role } from "../api/types";
+import { DataTable } from "../components/DataTable";
+import { DocumentBody } from "../components/DocumentView";
 import { ReasonDialog } from "../components/ReasonDialog";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
 import { Banner, Button, Checkbox, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextField } from "../components/ui";
+import { formatDate } from "../lib/dates";
 import { Link } from "../lib/router";
 import { useCan, useSession } from "../lib/session";
 import { formatDateTime, useApi } from "../lib/useApi";
@@ -19,21 +22,14 @@ export function MyTraining() {
       <PageHeader title="My training" intro="Documents you must read and confirm. New versions of documents for your roles appear here." />
       <Checkbox label="Show completed training" checked={showDone} onChange={setShowDone} />
       <ErrorBanner error={list.error} />
-      {!list.data ? <Loading /> : list.data.length === 0 ? <Empty title="Nothing to do">You have no open training.</Empty> : (
-        <table className="table">
-          <thead><tr><th>Document</th><th>Version</th><th>Due</th><th>Assessment</th><th>Status</th></tr></thead>
-          <tbody>{list.data.map((a) => (
-            <tr key={a.id}>
-              <td><Link to={`/training/${a.id}`}>{a.number} {a.title}</Link></td>
-              <td>{a.version_no}</td>
-              <td>{a.due_date}{a.overdue && <Chip tone="bad">overdue</Chip>}</td>
-              <td>{a.questions ? `${a.questions} questions` : "—"}</td>
-              <td><Chip tone={a.status === "completed" ? "good" : a.overdue ? "bad" : "warn"}>{a.status === "assigned" ? "to do" : a.status}</Chip>
-                {a.score !== null && <span className="hint"> {a.score}%</span>}</td>
-            </tr>))}
-          </tbody>
-        </table>
-      )}
+      {list.error ? null : !list.data ? <Loading /> : list.data.length === 0 ? <Empty title="Nothing to do">You have no open training.</Empty>
+        : <DataTable label="My training" rows={list.data} rowKey={(a) => a.id} columns={[
+            { key: "doc", label: "Document", className: "col-title", sort: (a) => a.number, cell: (a) => <Link to={`/training/${a.id}`}>{a.number} {a.title}</Link> },
+            { key: "version", label: "Version", cell: (a) => a.version_no },
+            { key: "due", label: "Due", className: "col-date", sort: (a) => a.due_date, cell: (a) => formatDate(a.due_date) },
+            { key: "questions", label: "Assessment", cell: (a) => (a.questions ? `${a.questions} questions` : "—") },
+            { key: "status", label: "Status", sort: (a) => (a.overdue ? "0" : a.status), cell: (a) => <><Chip tone={a.status === "completed" ? "good" : a.status === "cancelled" ? "neutral" : a.overdue ? "bad" : "warn"}>
+              {a.status === "assigned" ? (a.overdue ? "overdue" : "to do") : a.status}</Chip>{a.score !== null && <span className="hint"> {a.score}%</span>}</> }]} />}
     </>
   );
 }
@@ -67,7 +63,7 @@ export function TrainingAssignment({ id }: { id: string }) {
 
   return (
     <>
-      <PageHeader title={`${a.number} ${a.title}`} intro={`Version ${a.version_no} · due ${a.due_date}`}
+      <PageHeader title={`${a.number} ${a.title}`} intro={`Version ${a.version_no} · due ${formatDate(a.due_date)}`}
                   actions={<Link to="/modules/training" className="btn btn-secondary">My training</Link>} />
       {done && <Banner tone="success">{done}</Banner>}
       {a.status === "completed" && !done && <Banner tone="success">Completed {formatDateTime(a.completed_at, me.tenant.time_zone)}{a.score !== null && ` with ${a.score}%`}.</Banner>}
@@ -77,7 +73,8 @@ export function TrainingAssignment({ id }: { id: string }) {
       <section className="reading">
         <h2>Read the document</h2>
         <p className="hint">What changed in this version: {a.change_summary}</p>
-        <pre className="doc-body">{a.body || "(content in the attached file)"}</pre>
+        <div className="mini-paper"><DocumentBody body={a.body ?? ""} /></div>
+        {open && <p className="hint">Opening or reading the document does not complete the training. It is completed when you {questions.length > 0 ? "pass the assessment and " : ""}sign below.</p>}
       </section>
       {open && questions.length > 0 && (
         <section>
@@ -93,6 +90,7 @@ export function TrainingAssignment({ id }: { id: string }) {
               ))}
             </fieldset>
           ))}
+          <p className="hint" role="status">{Object.keys(answers).length} of {questions.length} answered.</p>
         </section>
       )}
       {open && <div className="action-row">
@@ -183,29 +181,38 @@ export function Curricula() {
 
 export function TrainingMatrix() {
   const rows = useApi<MatrixRow[]>("/api/v1/training/matrix");
-  if (rows.error) return <ErrorBanner error={rows.error} />;
-  if (!rows.data) return <Loading />;
-  const people = [...new Map(rows.data.map((r) => [r.user_id, r.full_name])).entries()];
-  const docs = [...new Map(rows.data.map((r) => [r.document_id, `${r.number} v${r.version_no}`])).entries()];
-  const cell = (u: string, d: string) => rows.data!.find((r) => r.user_id === u && r.document_id === d);
-  const done = rows.data.filter((r) => r.status === "completed").length;
+  const [words, setWords] = useState("");
+  const [state, setState] = useState("");
+  if (rows.error || !rows.data) return <><PageHeader title="Training matrix" />{rows.error ? <ErrorBanner error={rows.error} /> : <Loading />}</>;
+  const all = rows.data;
+  const kind = (r: MatrixRow) => (r.status === "completed" ? "done" : r.overdue ? "overdue" : "open");
+  const wanted = all.filter((r) => (!state || kind(r) === state) && `${r.full_name} ${r.number}`.toLowerCase().includes(words.trim().toLowerCase()));
+  // The people and documents are those that match; their other training stays in view, so a row is never half told.
+  const people = [...new Map(wanted.map((r) => [r.user_id, r.full_name])).entries()];
+  const docs = [...new Map(wanted.map((r) => [r.document_id, `${r.number} v${r.version_no}`])).entries()];
+  const cells = new Map(all.map((r) => [`${r.user_id} ${r.document_id}`, r]));
+  const count = (k: string) => all.filter((r) => kind(r) === k).length;
   return (
     <>
-      <PageHeader title="Training matrix" intro={`Training on effective versions: ${done} of ${rows.data.length} completed.`} />
-      {rows.data.length === 0 ? <Empty title="No training assigned yet" /> : (
-        <div className="matrix-wrap">
+      <PageHeader title="Training matrix" intro={`Training on effective versions: ${count("done")} of ${all.length} completed.`} />
+      {all.length === 0 ? <Empty title="No training assigned yet" /> : <>
+        <div className="tabs" role="tablist" aria-label="State of the training">{[["", "All", all.length], ["overdue", "Overdue", count("overdue")], ["open", "Open", count("open")], ["done", "Completed", count("done")]].map(([code, label, n]) => (
+          <button key={code} role="tab" aria-selected={state === code} onClick={() => setState(String(code))}>{label}<span className="tab-count">{n}</span></button>))}</div>
+        <div className="filters"><TextField label="Search" value={words} onChange={setWords} placeholder="Person or document number" type="search" /></div>
+        {people.length === 0 ? <Empty title="Nothing matches"><Button onClick={() => { setWords(""); setState(""); }}>Show all</Button></Empty> :
+        <div className="matrix-wrap" tabIndex={0} role="region" aria-label="Training matrix, can be scrolled sideways">
           <table className="table matrix">
-            <thead><tr><th>Person</th>{docs.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead>
+            <thead><tr><th scope="col">Person</th><th scope="col">Completed</th>{docs.map(([id, label]) => <th key={id} scope="col">{label}</th>)}</tr></thead>
             <tbody>{people.map(([uid, name]) => (
-              <tr key={uid}><th scope="row">{name}</th>{docs.map(([did]) => {
-                const c = cell(uid, did);
-                return <td key={did}>{!c ? "—" : c.status === "completed" ? <Chip tone="good">done</Chip>
-                  : c.overdue ? <Chip tone="bad">overdue</Chip> : <Chip tone="warn">due {c.due_date}</Chip>}</td>;
+              <tr key={uid}><th scope="row">{name}</th><td>{all.filter((r) => r.user_id === uid && r.status === "completed").length} of {all.filter((r) => r.user_id === uid).length}</td>{docs.map(([did]) => {
+                const c = cells.get(`${uid} ${did}`);
+                return <td key={did}>{!c ? <span className="hint">—</span> : c.status === "completed" ? <Chip tone="good">done</Chip>
+                  : c.overdue ? <Chip tone="bad">overdue</Chip> : <Chip tone="warn">due {formatDate(c.due_date)}</Chip>}</td>;
               })}</tr>))}
             </tbody>
           </table>
-        </div>
-      )}
+        </div>}
+      </>}
     </>
   );
 }

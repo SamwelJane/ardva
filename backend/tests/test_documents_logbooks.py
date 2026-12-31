@@ -228,6 +228,13 @@ def test_06_return_needs_a_reason(w):
         detail = w.docs.get(db, st.principal, w.doc)
     v3 = next(v for v in detail["versions"] if v["id"] == w.v3)
     assert v3["editable"] and [a["name"] for a in v3["actions"]] == ["submit"]
+    assert v3["returned"]["reason"] == "Returned by the reviewer: Section 3 needs the equipment number"
+    assert v3["returned"]["actor"].startswith("reviewer.one")
+    assert all("returned" in v and v["returned"] is None for v in detail["versions"] if v["id"] != w.v3)
+    reader = person(w, "reader.one", "Reader One", ["doc_reader"])
+    with w.auth.request(reader) as (db, st):
+        seen = w.docs.get(db, st.principal, w.doc)["versions"]
+    assert all(v["returned"] is None for v in seen), "a reader takes no part in the steps"
 
 
 def test_07_retire(w):
@@ -247,6 +254,52 @@ def test_07_retire(w):
     with pytest.raises(Conflict):
         with w.auth.request(w.author) as (db, st):
             w.docs.new_version(db, st.principal, second["id"], change_summary="Bring back")
+
+
+def test_07b_register_filters_sorting_pages_and_summary(w):
+    """After the tests above: SOP-0001 is effective with version 3 as a draft, SOP-0002 is retired."""
+    with w.auth.request(w.author) as (db, st):
+        def numbers(**q):
+            return [d["number"] for d in w.docs.list(db, st.principal, **q)]
+        assert numbers() == ["SOP-0001", "SOP-0002"]
+        assert numbers(descending=True) == ["SOP-0002", "SOP-0001"]
+        assert numbers(sort="title") == ["SOP-0002", "SOP-0001"], "Balance comes before Cleaning"
+        assert numbers(sort="review") == ["SOP-0001", "SOP-0002"], "no date comes last, in both directions"
+        assert numbers(sort="review", descending=True) == ["SOP-0001", "SOP-0002"]
+        assert numbers(state="effective") == ["SOP-0001"] and numbers(state="retired") == ["SOP-0002"]
+        assert numbers(state="in_progress") == ["SOP-0001"] and numbers(state="draft") == ["SOP-0001"]
+        assert numbers(state="in_review") == [] and numbers(state="overdue") == []
+        assert numbers(doc_type="policy") == [] and numbers(doc_type="sop", state="retired") == ["SOP-0002"]
+        assert numbers(search="Dry for 30") == [], "the content is searched only when asked"
+        assert numbers(search="Dry for 30", in_content=True) == ["SOP-0001"]
+        page = w.docs.list(db, st.principal, limit=1, offset=1)
+        assert [d["number"] for d in page] == ["SOP-0002"] and page[0]["total_count"] == 2
+        s = w.docs.summary(db, st.principal)
+        assert (s["total"], s["effective"], s["retired"], s["draft"]) == (2, 1, 1, 1)
+        assert s["in_review"] == s["in_approval"] == s["approved"] == s["review_overdue"] == 0
+
+
+def test_07c_register_and_summary_keep_to_the_persons_departments(w):
+    with w.raw(Context(tenant_id=w.tenant, actor="Test harness", reason="Departments")) as db:
+        dep = [db.sql("INSERT INTO core.department (code, name) VALUES ($1, $2) RETURNING id", c, n)[0]["id"]
+               for c, n in (("DX", "Department X"), ("DY", "Department Y"))]
+    with w.auth.request(w.author) as (db, st):
+        for d, title in zip(dep, ("Procedure of X", "Procedure of Y")):
+            w.docs.create(db, st.principal, title=title, doc_type="work_instruction", department_id=d,
+                          review_period_months=24, body="Text", change_summary="First issue", file_id=None)
+    scoped = person(w, "scoped.one", "Scoped One", [])
+    with w.auth.request(w.admin) as (db, st):
+        role = next(r for r in w.roles.list(db, st.principal) if r["code"] == "doc_reader")
+        uid = next(u for u in w.users.list(db, st.principal, search="scoped.one"))["id"]
+        w.users.assign_role(db, st.principal, uid, role_id=role["id"], department_id=dep[0], valid_from=None, valid_to=None)
+    with w.auth.request(scoped) as (db, st):
+        seen = {d["title"] for d in w.docs.list(db, st.principal)}
+        assert "Procedure of X" in seen and "Procedure of Y" not in seen
+        assert w.docs.list(db, st.principal, department_id=dep[1]) == [], "a filter never widens what a person may read"
+        assert w.docs.list(db, st.principal, search="Department Y") == []
+        assert w.docs.summary(db, st.principal)["total"] == len(seen)
+    with w.auth.request(w.author) as (db, st):
+        assert [d["title"] for d in w.docs.list(db, st.principal, department_id=dep[1])] == ["Procedure of Y"]
 
 
 # ---- e-logbooks -----------------------------------------------------------

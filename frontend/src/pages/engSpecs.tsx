@@ -1,6 +1,7 @@
 // Facility and engineering records for the shared record page.
 import { TrendChart } from "../components/TrendChart";
 import { Link } from "../lib/router";
+import { formatDate } from "../lib/dates";
 import { formatDateTime } from "../lib/useApi";
 import type { FieldSpec, KindSpec, Rec } from "./qualitySpecs";
 
@@ -23,12 +24,12 @@ const assets: KindSpec = {
   base: E, plural: "Assets", intro: "The equipment, instrument, utility, room and computer system register. Whether an asset is fit for use follows from its records: in service, calibration current, qualification valid, no open breakdown.",
   createLabel: "Register an asset", createPermission: "asset.manage", searchHint: "Number, name or location", openLabel: "Hide retired",
   create: [
-    { key: "number", label: "Asset number", type: "text", hint: "As on its label, e.g. TP-01" }, { key: "name", label: "Name", type: "text" },
+    { key: "number", step: "What it is", label: "Asset number", type: "text", hint: "As on its label, e.g. TP-01" }, { key: "name", label: "Name", type: "text" },
     { key: "kind", label: "Kind", type: "select", options: [["equipment", "Equipment"], ["instrument", "Instrument"], ["utility", "Utility"], ["room", "Room or area"], ["computer_system", "Computer system"]] },
     { key: "location", label: "Location", type: "text" }, { key: "department_id", label: "Department", type: "department", optional: true },
-    { key: "gmp_critical", label: "GMP-critical (affects product quality; needs qualification)", type: "bool" },
+    { key: "gmp_critical", step: "GMP use", label: "GMP-critical (affects product quality; needs qualification)", type: "bool" },
     { key: "calibration_days", label: "Calibration interval (days)", type: "number", optional: true, hint: "Leave empty when it is not calibrated." },
-    { key: "manufacturer", label: "Manufacturer", type: "text", optional: true }, { key: "model", label: "Model", type: "text", optional: true },
+    { key: "manufacturer", step: "Maker", label: "Manufacturer", type: "text", optional: true }, { key: "model", label: "Model", type: "text", optional: true },
     { key: "serial_no", label: "Serial number", type: "text", optional: true },
   ],
   columns: [["Asset", (r) => <>{r.name}<div className="hint">{w(r.kind)} · {r.location}</div></>], ["Use", (r) => fit(r)],
@@ -106,7 +107,7 @@ const calibrations: KindSpec = {
             ["As found", (r) => (r.result === "pass" ? "within tolerance" : <span className="chip chip-bad">out of tolerance</span>)],
             ["As left", (r) => (r.as_left_ok ? "within tolerance" : <span className="chip chip-bad">out of tolerance</span>)]],
   status: { recorded: ["to review", "warn"], approved: ["approved", "good"], rejected: ["rejected", "bad"] },
-  heading: (r) => `${r.asset_number} ${r.asset_name}`, subtitle: (r) => `Done ${r.performed_on} by ${r.performed_by_name}`,
+  heading: (r) => `${r.asset_number} ${r.asset_name}`, subtitle: (r) => `Done ${formatDate(r.performed_on)} by ${r.performed_by_name}`,
   banner: (r) => (r.result === "out_of_tolerance" ? `Out of tolerance as found: impact assessed under ${r.deviation_ref}.` : null),
   sections: (r) => [["Calibration", [["Reference standard", r.standard_ref], ["Result as found", w(r.result)],
     ["As left", r.as_left_ok ? "within tolerance" : "out of tolerance"], ["Deviation", r.deviation_ref], ["Reviewed by", r.reviewed_by_name], ["Note", r.review_note]]]],
@@ -141,7 +142,7 @@ const qualifications: KindSpec = {
   columns: [["Asset", (r) => <>{r.asset_name}<div className="hint">{r.asset_number}</div></>], ["Stage", (r) => STAGE[r.stage]],
             ["Outcome", (r) => w(r.outcome)], ["Valid until", (r) => r.valid_until ?? "—"]],
   status: { draft: ["to approve", "warn"], approved: ["approved", "good"], rejected: ["rejected", "bad"] },
-  heading: (r) => `${STAGE[r.stage]} of ${r.asset_number} ${r.asset_name}`, subtitle: (r) => `Executed ${r.executed_on}; written by ${r.author_name}`,
+  heading: (r) => `${STAGE[r.stage]} of ${r.asset_number} ${r.asset_name}`, subtitle: (r) => `Executed ${formatDate(r.executed_on)}; written by ${r.author_name}`,
   sections: (r) => [["Qualification", [["Protocol", r.protocol_ref], ["Report", r.report_ref], ["Outcome", w(r.outcome)],
     ["Deviations", (r.deviations ?? []).join(", ")], ["Valid until", r.valid_until], ["Summary", r.summary], ["Approved by", r.approved_by_name], ["Note", r.approval_note]]]],
   steps: [
@@ -212,14 +213,14 @@ const points: KindSpec = {
   base: E, plural: "Monitoring points", intro: "Environmental and utility monitoring points with their alert and action limits. Each reading is classed by the system; alert and action readings are excursions that QC assesses and QA closes.",
   createLabel: "Set up a point", createPermission: "em.manage", searchHint: "Code or area", openLabel: "In use only",
   create: [
-    { key: "code", label: "Code", type: "text", hint: "e.g. B1-SP-01" }, { key: "name", label: "What is measured where", type: "text" },
+    { key: "code", step: "Where", label: "Code", type: "text", hint: "e.g. B1-SP-01" }, { key: "name", label: "What is measured where", type: "text" },
     { key: "area", label: "Area or room", type: "text" },
     { key: "grade", label: "Grade", type: "select", options: [["A", "Grade A"], ["B", "Grade B"], ["C", "Grade C"], ["D", "Grade D"], ["CNC", "Controlled, not classified"], ["utility", "Utility"]] },
-    { key: "kind", label: "Measurement", type: "select", options: [["viable", "Viable particles (micro)"], ["non_viable", "Non-viable particles"], ["temperature", "Temperature"],
+    { key: "kind", step: "What is measured", label: "Measurement", type: "select", options: [["viable", "Viable particles (micro)"], ["non_viable", "Non-viable particles"], ["temperature", "Temperature"],
       ["humidity", "Humidity"], ["pressure", "Pressure differential"], ["conductivity", "Conductivity"], ["toc", "TOC"], ["water_micro", "Water microbiology"],
       ["endotoxin", "Endotoxin"], ["air_quality", "Compressed air quality"], ["other", "Other"]] },
     { key: "unit", label: "Unit", type: "text" },
-    { key: "direction", label: "Limits", type: "select", options: [["upper", "Upper limits"], ["lower", "Lower limits"], ["both", "Upper and lower"]] },
+    { key: "direction", step: "Limits and sampling", label: "Limits", type: "select", options: [["upper", "Upper limits"], ["lower", "Lower limits"], ["both", "Upper and lower"]] },
     { key: "alert_high", label: "Upper alert limit", type: "number", optional: true, showIf: (v) => ["upper", "both"].includes(v.direction) },
     { key: "action_high", label: "Upper action limit", type: "number", showIf: (v) => ["upper", "both"].includes(v.direction) },
     { key: "alert_low", label: "Lower alert limit", type: "number", optional: true, showIf: (v) => ["lower", "both"].includes(v.direction) },

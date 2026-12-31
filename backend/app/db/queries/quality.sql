@@ -111,6 +111,20 @@ SELECT c.*, d.number AS deviation_number, uo.full_name AS owner_name
   LEFT JOIN quality.deviation d ON d.id = c.deviation_id
  WHERE c.id = :capa_id
 
+-- name: capa_detail
+SELECT c.*, d.number AS deviation_number, d.title AS deviation_title, d.root_cause AS deviation_root_cause,
+       uo.full_name AS owner_name, uc.full_name AS created_by_name, uv.full_name AS verified_by_name,
+       ef.original_name AS evidence_name,
+       c.status = 'open' AND c.due_date < current_date AS overdue,
+       c.status = 'implemented' AND c.effectiveness_due <= current_date AS check_due
+  FROM quality.capa c
+  JOIN core.app_user uo ON uo.id = c.owner_id
+  LEFT JOIN core.file_object ef ON ef.id = c.evidence_file_id
+  JOIN core.app_user uc ON uc.id = c.created_by
+  LEFT JOIN core.app_user uv ON uv.id = c.verified_by
+  LEFT JOIN quality.deviation d ON d.id = c.deviation_id
+ WHERE c.id = :capa_id
+
 -- name: implement_capa
 UPDATE quality.capa SET status = 'implemented', implementation = :implementation, evidence_file_id = :evidence_file_id
  WHERE id = :capa_id AND status = 'open' AND row_version = :row_version

@@ -102,6 +102,12 @@ def capas(request: Request, mine: bool = False, open_only: bool = True, svc: Ser
         return svc.quality.capas(db, st.principal, mine=mine, open_only=open_only)
 
 
+@router.get("/capas/{capa_id}")
+def capa(capa_id: uuid.UUID, request: Request, svc: Services = Depends(services)):
+    with svc.auth.request(token(request)) as (db, st):
+        return svc.quality.capa(db, st.principal, capa_id)
+
+
 @router.post("/capas", status_code=201)
 def create_capa(body: s.CapaIn, request: Request, svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):

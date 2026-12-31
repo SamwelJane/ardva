@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import ext
 from app.api.deps import Services
-from app.api.v1 import (admin, sso, analytics, auth, documents, engineering, governance, output, paper, personnel, platform, production, quality, reports, migration, integrations, validation,
+from app.api.v1 import (admin, sso, analytics, auth, documents, engineering, governance, output, overview, paper, personnel, platform, production, quality, reports, migration, integrations, validation,
                         quality_records, training, warehouse)
 from app.core.config import CLIENT_HEADER, Settings
 from app.db.base import TxFactory
@@ -23,6 +23,7 @@ from app.services.auth import AuthService
 from app.services.documents import DocumentService
 from app.services.logbooks import LogbookService
 from app.services.output import OutputService
+from app.services.overview import OverviewService
 from app.services.tasks import TaskService
 from app.services.paper import PaperPageService
 from app.services.personnel import PersonnelService
@@ -85,7 +86,7 @@ def build_services(settings: Settings, app_tx: TxFactory, platform_tx: TxFactory
         audit=AuditService(), files=files, paper=PaperPageService(auth_service, signatures, files),
         documents=docs, logbooks=LogbookService(auth_service, signatures), training=training_service,
         personnel=personnel_service,
-        output=OutputService(), tasks=TaskService(quality_service, records_service, [warehouse_service, production_service, engineering_service, governance_service, validation_service]),
+        output=OutputService(), overview=OverviewService(), tasks=TaskService(quality_service, records_service, [warehouse_service, production_service, engineering_service, governance_service, validation_service]),
         quality=quality_service,
         quality_records=records_service, warehouse=warehouse_service, production=production_service,
         engineering=engineering_service, analytics=analytics_service,
@@ -160,5 +161,6 @@ def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None
     app.include_router(validation.router)
     app.include_router(ext.router)
     app.include_router(output.router)
+    app.include_router(overview.router)
     app.include_router(platform.router)
     return app
