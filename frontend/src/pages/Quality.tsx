@@ -3,9 +3,12 @@
 import { useState } from "react";
 import { ApiError, api } from "../api/client";
 import type { Capa, Department, DeviationDetail, DeviationForm, DeviationRow } from "../api/types";
+import { DataTable, type Column } from "../components/DataTable";
+import { useDebounced } from "../components/QuickFind";
 import { ReasonDialog } from "../components/ReasonDialog";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
 import { Banner, Button, Checkbox, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
+import { formatDate } from "../lib/dates";
 import { Link, useRouter } from "../lib/router";
 import { useCan, useSession } from "../lib/session";
 import { formatDateTime, useApi } from "../lib/useApi";
@@ -36,7 +39,8 @@ export function Deviations() {
   const { navigate } = useRouter();
   const [openOnly, setOpenOnly] = useState(true);
   const [search, setSearch] = useState("");
-  const list = useApi<DeviationRow[]>(`/api/v1/deviations?open_only=${openOnly}${search ? `&search=${encodeURIComponent(search)}` : ""}`);
+  const typed = useDebounced(search);
+  const list = useApi<DeviationRow[]>(`/api/v1/deviations?open_only=${openOnly}${typed ? `&search=${encodeURIComponent(typed)}` : ""}`);
   const form = useApi<DeviationForm>("/api/v1/deviations/form");
   const departments = useApi<Department[]>("/api/v1/departments");
   const blank = { title: "", description: "", category: "", department_id: "", location: "", batches: "",
@@ -45,44 +49,42 @@ export function Deviations() {
   const [f, setF] = useState(blank);
   const [error, setError] = useState<ApiError | null>(null);
   const fields = (error?.details.fields as Record<string, string> | undefined) ?? {};
+  const [saving, setSaving] = useState(false);
   const report = async () => {
-    setError(null);
+    setError(null); setSaving(true);
     try {
       const out = await api.post<{ id: string; number: string }>("/api/v1/deviations", {
         ...f, department_id: f.department_id || null, location: f.location || null,
         batches: f.batches.split(/[,\s]+/).filter(Boolean),
         occurred_at: new Date(f.occurred_at).toISOString(), discovered_at: new Date(f.discovered_at).toISOString() });
       navigate(`/deviations/${out.id}`);
-    } catch (e) { setError(e as ApiError); }
+    } catch (e) { setError(e as ApiError); } finally { setSaving(false); }
   };
   return (
     <>
       <PageHeader title="Deviations" intro="Anything that departs from an approved procedure, specification or standard. Report it as soon as you see it."
-                  actions={can("deviation.report") && <Button variant="primary" onClick={() => setReporting(true)}>Report a deviation</Button>} />
+                  actions={can("deviation.report") && <Button variant="primary" icon="plus" onClick={() => setReporting(true)}>Report a deviation</Button>} />
       <div className="filters">
         <TextField label="Search" value={search} onChange={setSearch} hint="Number, title or batch" />
         <Checkbox label="Open only" checked={openOnly} onChange={setOpenOnly} />
       </div>
       <ErrorBanner error={list.error} />
-      {!list.data ? <Loading /> : list.data.length === 0 ? <Empty title={openOnly ? "No open deviations" : "No deviations"} /> : (
-        <table className="table">
-          <thead><tr><th>Number</th><th>Title</th><th>Class</th><th>Status</th><th>Investigator</th><th>Due</th><th>Batches</th></tr></thead>
-          <tbody>{list.data.map((d) => (
-            <tr key={d.id}>
-              <td><Link to={`/deviations/${d.id}`}>{d.number}</Link></td>
-              <td>{d.title}<div className="hint">{words(d.category)} · reported by {d.reported_by_name}</div></td>
-              <td>{d.classification ? <Chip tone={CLASS_TONE[d.classification]}>{d.classification}</Chip> : "—"}</td>
-              <td><Chip tone={STATUS[d.status].tone}>{STATUS[d.status].label}</Chip>{d.overdue && <Chip tone="bad">overdue</Chip>}</td>
-              <td>{d.investigator_name ?? "—"}</td>
-              <td>{d.due_date ?? "—"}</td>
-              <td>{d.batches.join(", ") || "—"}</td>
-            </tr>))}
-          </tbody>
-        </table>
-      )}
+      {list.error ? null : !list.data ? <Loading /> : list.data.length === 0
+        ? <Empty title={typed ? `No deviations match "${typed}"` : openOnly ? "No open deviations" : "No deviations"}>
+            {typed ? <Button onClick={() => setSearch("")}>Clear the search</Button> : openOnly && <Button onClick={() => setOpenOnly(false)}>Show closed ones too</Button>}</Empty>
+        : <DataTable label="Deviations" rows={list.data} rowKey={(d) => d.id} busy={list.loading} columns={[
+            { key: "number", label: "Number", className: "col-id", sort: (d) => d.number, cell: (d) => <Link to={`/deviations/${d.id}`}>{d.number}</Link> },
+            { key: "title", label: "Title", className: "col-title", sort: (d) => d.title, cell: (d) => <>{d.title}<div className="hint">{words(d.category)} · reported by {d.reported_by_name}</div></> },
+            { key: "class", label: "Class", sort: (d) => (d.classification ? ["minor", "major", "critical"].indexOf(d.classification) : null),
+              cell: (d) => (d.classification ? <Chip tone={CLASS_TONE[d.classification]}>{d.classification}</Chip> : "—") },
+            { key: "status", label: "Status", sort: (d) => STATUS[d.status].label,
+              cell: (d) => <span className="chips"><Chip tone={STATUS[d.status].tone}>{STATUS[d.status].label}</Chip>{d.overdue && <Chip tone="bad">overdue</Chip>}</span> },
+            { key: "investigator", label: "Investigator", sort: (d) => d.investigator_name, cell: (d) => d.investigator_name ?? "—" },
+            { key: "due", label: "Due", className: "col-date", sort: (d) => d.due_date, cell: (d) => formatDate(d.due_date) },
+            { key: "batches", label: "Batches", cell: (d) => d.batches.join(", ") || "—" }]} />}
       <Dialog open={reporting} wide title="Report a deviation" onClose={() => setReporting(false)} footer={
         <><Button onClick={() => setReporting(false)}>Cancel</Button>
-          <Button variant="primary" disabled={f.title.length < 5 || f.description.length < 10 || !f.category || f.immediate_action.length < 3}
+          <Button variant="primary" busy={saving} disabled={f.title.length < 5 || f.description.length < 10 || !f.category || f.immediate_action.length < 3}
                   onClick={() => void report()}>Report</Button></>}>
         <ErrorBanner error={error} />
         <TextField label="What happened, in a few words" value={f.title} onChange={(v) => setF({ ...f, title: v })} />
@@ -300,28 +302,21 @@ function CapaTable({ capas, showDeviation, onAction }: { capas: Capa[]; showDevi
   onAction?: (c: Capa, what: "implement" | "verify") => void }) {
   const { me } = useSession();
   const can = useCan();
-  return (
-    <table className="table">
-      <thead><tr><th>Number</th>{showDeviation && <th>From</th>}<th>Action</th><th>Owner</th><th>Due</th><th>Status</th>{onAction && <th></th>}</tr></thead>
-      <tbody>{capas.map((c) => (
-        <tr key={c.id}>
-          <td>{c.number}<div className="hint">{c.kind}</div></td>
-          {showDeviation && <td>{c.deviation_id ? <Link to={`/deviations/${c.deviation_id}`}>{c.deviation_number}</Link> : words(c.source)}</td>}
-          <td>{c.action}<div className="hint">Effective when: {c.effectiveness_criteria}</div>
-            {c.implementation && <div className="hint">Done: {c.implementation}</div>}
-            {c.effectiveness_result && <div className="hint">Check: {c.effectiveness_result} ({c.verified_by_name})</div>}</td>
-          <td>{c.owner_name}</td>
-          <td>{c.due_date}{c.overdue && <Chip tone="bad">overdue</Chip>}<div className="hint">check {c.effectiveness_due}</div></td>
-          <td><Chip tone={CAPA_STATUS[c.status].tone}>{CAPA_STATUS[c.status].label}</Chip></td>
-          {onAction && <td className="actions-cell">
-            {c.status === "open" && c.owner_id === me.user.id && <Button variant="primary" onClick={() => onAction(c, "implement")}>Record as done</Button>}
-            {c.status === "implemented" && can("capa.verify") && c.owner_id !== me.user.id &&
-              <Button variant={c.check_due ? "primary" : "secondary"} onClick={() => onAction(c, "verify")}>Check effectiveness</Button>}
-          </td>}
-        </tr>))}
-      </tbody>
-    </table>
-  );
+  const columns: Column<Capa>[] = [
+    { key: "number", label: "Number", className: "col-id", sort: (c) => c.number, cell: (c) => <>{c.number}<div className="hint">{c.kind}</div></> },
+    ...(showDeviation ? [{ key: "from", label: "From", cell: (c: Capa) => (c.deviation_id ? <Link to={`/deviations/${c.deviation_id}`}>{c.deviation_number}</Link> : words(c.source)) }] : []),
+    { key: "action", label: "Action", className: "col-title", cell: (c) => <>{c.action}<div className="hint">Effective when: {c.effectiveness_criteria}</div>
+      {c.implementation && <div className="hint">Done: {c.implementation}</div>}
+      {c.effectiveness_result && <div className="hint">Check: {c.effectiveness_result} ({c.verified_by_name})</div>}</> },
+    { key: "owner", label: "Owner", sort: (c) => c.owner_name, cell: (c) => c.owner_name },
+    { key: "due", label: "Due", className: "col-date", sort: (c) => c.due_date, cell: (c) => <>{formatDate(c.due_date)}{c.overdue && <div><Chip tone="bad">overdue</Chip></div>}<div className="hint">check {formatDate(c.effectiveness_due)}</div></> },
+    { key: "status", label: "Status", sort: (c) => CAPA_STATUS[c.status].label, cell: (c) => <Chip tone={CAPA_STATUS[c.status].tone}>{CAPA_STATUS[c.status].label}</Chip> },
+    ...(onAction ? [{ key: "do", label: "Actions", className: "actions-cell", cell: (c: Capa) => <>
+      {c.status === "open" && c.owner_id === me.user.id && <Button variant="primary" onClick={() => onAction(c, "implement")}>Record as done</Button>}
+      {c.status === "implemented" && can("capa.verify") && c.owner_id !== me.user.id &&
+        <Button variant={c.check_due ? "primary" : "secondary"} onClick={() => onAction(c, "verify")}>Check effectiveness</Button>}</> }] : []),
+  ];
+  return <DataTable label="CAPAs" rows={capas} columns={columns} rowKey={(c) => c.id} />;
 }
 
 export function Capas() {

@@ -285,7 +285,7 @@ def run(viewport, label, shots: Path):
         dialog_fill([("How it came in", "phone"), ("From (organisation or person)", "Pharmacy One"), ("Product", "Product A 500 mg"),
                      ("Kind", "adverse_event"), ("What the complainant reported", "Patient reports a rash after the first dose")])
         page.get_by_role("heading", name="CMP-2026-0001 Product A 500 mg").wait_for()
-        check(f"{label}: an adverse event is flagged", page.locator(".paper-status").get_by_text("adverse event").count() == 1)
+        check(f"{label}: an adverse event is flagged", page.locator(".page-status").get_by_text("adverse event").count() == 1)
         check(f"{label}: the received time is sent in UTC", api.calls[-1][1]["received_at"].endswith("Z"))
 
         # ---- management review figures

@@ -5,6 +5,9 @@
 import { useState } from "react";
 import { ApiError, api } from "../api/client";
 import type { Department, SignatureRow } from "../api/types";
+import { DataTable, textSort } from "../components/DataTable";
+import { useDebounced } from "../components/QuickFind";
+import { Icon } from "../components/icons";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
 import { Banner, Button, Checkbox, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
 import { Link, useRouter } from "../lib/router";
@@ -114,43 +117,40 @@ export function QualityList({ kind, specs = SPECS }: { kind: string; specs?: Rec
   const [openOnly, setOpenOnly] = useState(true);
   const [search, setSearch] = useState("");
   const b = base(spec);
-  const list = useApi<Rec[]>(`${b.api}/${kind}?open_only=${openOnly}${search ? `&search=${encodeURIComponent(search)}` : ""}`);
+  const typed = useDebounced(search);
+  const list = useApi<Rec[]>(`${b.api}/${kind}?open_only=${openOnly}${typed ? `&search=${encodeURIComponent(typed)}` : ""}`);
   const [creating, setCreating] = useState(false);
   const [values, setValues] = useState<Record<string, string>>(() => initial(spec.create));
   const [error, setError] = useState<ApiError | null>(null);
   const lookups = useLookups(spec.create);
+  const [saving, setSaving] = useState(false);
   const create = async () => {
-    setError(null);
+    setError(null); setSaving(true);
     try {
       const body = payload(spec.create, values);
       const out = await api.post<{ id: string }>(`${b.api}/${kind}`, spec.createBody ? spec.createBody(body) : body);
       navigate(`${b.page}/${kind}/${out.id}`);
-    } catch (e) { setError(e as ApiError); }
+    } catch (e) { setError(e as ApiError); } finally { setSaving(false); }
   };
   return (
     <>
       <PageHeader title={spec.plural} intro={spec.intro}
-                  actions={can(spec.createPermission) && <Button variant="primary" onClick={() => setCreating(true)}>{spec.createLabel}</Button>} />
+                  actions={can(spec.createPermission) && <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>{spec.createLabel}</Button>} />
       <div className="filters">
         <TextField label="Search" value={search} onChange={setSearch} hint={spec.searchHint} />
         {spec.openLabel !== "" && <Checkbox label={spec.openLabel ?? "Open only"} checked={openOnly} onChange={setOpenOnly} />}
       </div>
       <ErrorBanner error={list.error} />
-      {!list.data ? <Loading /> : list.data.length === 0 ? <Empty title={`No ${spec.plural.toLowerCase()}`} /> : (
-        <table className="table">
-          <thead><tr><th>Number</th>{spec.columns.map(([label]) => <th key={label}>{label}</th>)}<th>Status</th></tr></thead>
-          <tbody>{list.data.map((r) => (
-            <tr key={String(r.id)}>
-              <td><Link to={`${b.page}/${kind}/${r.id}`}>{String(r.number)}</Link></td>
-              {spec.columns.map(([label, cell]) => <td key={label}>{cell(r)}</td>)}
-              <td><StatusChip spec={spec} rec={r} /></td>
-            </tr>))}
-          </tbody>
-        </table>
-      )}
+      {list.error ? null : !list.data ? <Loading /> : list.data.length === 0
+        ? <Empty title={typed ? `No ${spec.plural.toLowerCase()} match "${typed}"` : `No ${spec.plural.toLowerCase()}`}>
+            {typed ? <Button onClick={() => setSearch("")}>Clear the search</Button> : openOnly && spec.openLabel !== "" && <Button onClick={() => setOpenOnly(false)}>Show closed ones too</Button>}</Empty>
+        : <DataTable label={spec.plural} rows={list.data} rowKey={(r) => String(r.id)} busy={list.loading} columns={[
+            { key: "number", label: "Number", className: "col-id", sort: (r) => String(r.number), cell: (r) => <Link to={`${b.page}/${kind}/${r.id}`}>{String(r.number)}</Link> },
+            ...spec.columns.map(([label, cell]) => ({ key: label, label, cell, sort: textSort(list.data!, cell) })),
+            { key: "status", label: "Status", sort: (r) => (spec.status[String(r.status)] ?? [String(r.status)])[0], cell: (r) => <StatusChip spec={spec} rec={r} /> }]} />}
       <Dialog open={creating} wide title={spec.createLabel} onClose={() => setCreating(false)} footer={
         <><Button onClick={() => setCreating(false)}>Cancel</Button>
-          <Button variant="primary" disabled={missing(spec.create, values)} onClick={() => void create()}>Save</Button></>}>
+          <Button variant="primary" busy={saving} disabled={missing(spec.create, values)} onClick={() => void create()}>Save</Button></>}>
         <ErrorBanner error={error} />
         <Fields fields={spec.create} values={values} onChange={setValues} lookups={lookups}
                 errors={(error?.details.fields as Record<string, string> | undefined) ?? {}} />
@@ -161,7 +161,7 @@ export function QualityList({ kind, specs = SPECS }: { kind: string; specs?: Rec
 
 function StatusChip({ spec, rec }: { spec: KindSpec; rec: Rec }) {
   const [label, tone] = spec.status[String(rec.status)] ?? [String(rec.status), "neutral"];
-  return <><Chip tone={tone}>{label}</Chip>{spec.flags?.(rec).map((f) => <Chip key={f} tone="bad">{f}</Chip>)}</>;
+  return <span className="chips"><Chip tone={tone}>{label}</Chip>{spec.flags?.(rec).map((f) => <Chip key={f} tone="bad">{f}</Chip>)}</span>;
 }
 
 type Open = { step: StepSpec; row?: Rec };
@@ -180,7 +180,8 @@ export function QualityRecord({ kind, id, specs = SPECS }: { kind: string; id: s
   const [signing, setSigning] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  if (data.error) return <ErrorBanner error={data.error} />;
+  const [busy, setBusy] = useState(false);
+  if (data.error && !data.data) return <ErrorBanner error={data.error} />;
   if (!data.data) return <Loading />;
   const { record: rec, children, capas, signatures } = data.data;
   const ctx: Ctx = { rec, me: me.user.id, can, children, on: (m) => me.modules.some((x) => x.code === m) };
@@ -190,7 +191,7 @@ export function QualityRecord({ kind, id, specs = SPECS }: { kind: string; id: s
     const fields = step.fieldsFor ? step.fieldsFor(row ?? rec) : step.fields ?? [];
     setValues(initial(fields, row ?? rec));
     if (!fields.length && step.sign) { setOpen({ step, row }); setSigning(true); return; }
-    if (!fields.length) { void send({ step, row }, {}).catch((e) => setError(e as ApiError)); return; }
+    if (!fields.length) { setBusy(true); void send({ step, row }, {}).catch((e) => setError(e as ApiError)).finally(() => setBusy(false)); return; }
     setOpen({ step, row });
   };
   const send = async (o: Open, extra: Record<string, unknown>) => {
@@ -210,7 +211,8 @@ export function QualityRecord({ kind, id, specs = SPECS }: { kind: string; id: s
   const submit = async () => {
     if (!open) return;
     if (open.step.sign) { setSigning(true); return; }
-    try { await send(open, {}); } catch (e) { setError(e as ApiError); }
+    setBusy(true);
+    try { await send(open, {}); } catch (e) { setError(e as ApiError); } finally { setBusy(false); }
   };
   const fieldErrors = (error?.details.fields as Record<string, string> | undefined) ?? {};
   const steps = spec.steps.filter((s) => s.when(ctx));
@@ -220,8 +222,8 @@ export function QualityRecord({ kind, id, specs = SPECS }: { kind: string; id: s
   return (
     <>
       <PageHeader title={`${rec.number} ${spec.heading(rec)}`} intro={spec.subtitle?.(rec, me.tenant.time_zone)}
+                  status={<StatusChip spec={spec} rec={rec} />}
                   actions={<Link to={`${b.list}/${kind}`} className="btn btn-secondary">All {spec.plural.toLowerCase()}</Link>} />
-      <div className="paper-status"><StatusChip spec={spec} rec={rec} /></div>
       {notice && <Banner tone="success">{notice}</Banner>}
       {spec.banner?.(rec) && <Banner tone="warning">{spec.banner(rec)}</Banner>}
       <ErrorBanner error={open ? null : error} />
@@ -244,7 +246,7 @@ export function QualityRecord({ kind, id, specs = SPECS }: { kind: string; id: s
                 <tbody>{rows.map((row) => (
                   <tr key={String(row.id)}>{c.columns.map(([label, cell]) => <td key={label}>{cell(row)}</td>)}
                     <td className="actions-cell">{(c.rowSteps ?? []).filter((s) => s.rowWhen?.(ctx, row)).map((s) =>
-                      <Button key={`${s.action}-${s.label}`} variant={s.primary ? "primary" : "secondary"} onClick={() => start(s, row)}>{s.label}</Button>)}</td>
+                      <Button key={`${s.action}-${s.label}`} disabled={busy} variant={s.primary ? "primary" : "secondary"} onClick={() => start(s, row)}>{s.label}</Button>)}</td>
                   </tr>))}
                 </tbody>
               </table>
@@ -262,16 +264,16 @@ export function QualityRecord({ kind, id, specs = SPECS }: { kind: string; id: s
         <section className="card step-card">
           <h2>Next step</h2>
           {spec.stepHint?.(rec) && <p className="hint">{spec.stepHint(rec)}</p>}
-          <div className="action-row">{steps.map((s) => <Button key={`${s.action}-${s.label}`} variant={s.primary ? "primary" : "secondary"} onClick={() => start(s)}>{s.label}</Button>)}</div>
+          <div className="action-row">{steps.map((s) => <Button key={`${s.action}-${s.label}`} disabled={busy} variant={s.primary ? "primary" : "secondary"} onClick={() => start(s)}>{s.label}</Button>)}</div>
         </section>)}
       {signatures.length > 0 && (
         <section className="card"><h2>Signatures</h2>
-          <ul className="plain">{signatures.map((s) => <li key={s.id}>{spec.signatureLabel?.(s.meaning) ?? s.meaning} by {s.signer_name}
-            <span className="hint"> {formatDateTime(s.signed_at, me.tenant.time_zone)}{s.reason ? ` · ${s.reason}` : ""}</span></li>)}</ul>
+          <ul className="plain sig-list">{signatures.map((s) => <li key={s.id}><Icon name={s.meaning === "rejected" ? "ban" : "check"} size={16} /><div>{spec.signatureLabel?.(s.meaning) ?? s.meaning} by {s.signer_name}
+            <span className="hint"> {formatDateTime(s.signed_at, me.tenant.time_zone)}{s.reason ? ` · ${s.reason}` : ""}</span></div></li>)}</ul>
         </section>)}
       <Dialog open={open !== null && !signing} wide title={title} onClose={() => { if (!signing) setOpen(null); }} footer={
         <><Button onClick={() => setOpen(null)}>Cancel</Button>
-          <Button variant="primary" disabled={missing(openFields, values)} onClick={() => void submit()}>{open?.step.sign ? "Sign" : "Save"}</Button></>}>
+          <Button variant="primary" busy={busy} disabled={missing(openFields, values)} onClick={() => void submit()}>{open?.step.sign ? "Sign" : "Save"}</Button></>}>
         {open?.step.explain && <p>{open.step.explain(rec, open.row)}</p>}
         <ErrorBanner error={error} />
         {open && <Fields fields={openFields} values={values} onChange={setValues} errors={fieldErrors} lookups={lookups} />}

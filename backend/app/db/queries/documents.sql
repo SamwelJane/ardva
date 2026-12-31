@@ -5,19 +5,67 @@ SELECT d.id, d.number, d.title, d.group_code, d.doc_type, d.department_id, dep.n
        d.status, d.review_due, d.review_period_months, d.row_version,
        ev.version_no AS effective_version, ev.effective_at,
        ov.id AS open_version_id, ov.version_no AS open_version, ov.status AS open_status,
-       d.review_due IS NOT NULL AND d.review_due <= current_date + 30 AS review_due_soon
+       d.review_due IS NOT NULL AND d.review_due <= current_date + 30 AS review_due_soon,
+       coalesce(d.review_due < current_date, false) AS review_overdue,
+       greatest(d.updated_at, ev.updated_at, ov.updated_at) AS changed_at,
+       count(*) OVER () AS total_count
   FROM docs.document d
   LEFT JOIN core.department dep ON dep.id = d.department_id
   LEFT JOIN docs.document_version ev ON ev.document_id = d.id AND ev.status = 'effective'
   LEFT JOIN docs.document_version ov ON ov.document_id = d.id
        AND ov.status IN ('draft', 'in_review', 'in_approval', 'approved', 'released')
  WHERE (CAST(:group_code AS text) IS NULL OR d.group_code = :group_code)
-   AND (CAST(:search AS text) IS NULL OR d.number ILIKE '%' || :search || '%' OR d.title ILIKE '%' || :search || '%')
+   AND (CAST(:search AS text) IS NULL OR d.number ILIKE '%' || :search || '%' OR d.title ILIKE '%' || :search || '%'
+        OR dep.name ILIKE '%' || :search || '%'
+        OR (CAST(:in_content AS boolean) AND ev.body ILIKE '%' || :search || '%'))
+   AND (CAST(:doc_type AS text) IS NULL OR d.doc_type = :doc_type)
+   AND (CAST(:department_id AS uuid) IS NULL OR d.department_id = CAST(:department_id AS uuid))
+   AND (CAST(:state AS text) IS NULL
+        OR (:state = 'effective' AND ev.id IS NOT NULL)
+        OR (:state = 'in_progress' AND ov.id IS NOT NULL)
+        OR (:state = 'overdue' AND d.review_due < current_date)
+        OR (:state IN ('new', 'retired') AND d.status = :state)
+        OR (:state IN ('draft', 'in_review', 'in_approval', 'approved', 'released') AND ov.status = :state))
    AND (CAST(:departments AS uuid[]) IS NULL OR d.department_id IS NULL
         OR d.department_id = ANY (CAST(:departments AS uuid[])))
    AND (NOT CAST(:due_only AS boolean) OR (d.review_due IS NOT NULL AND d.review_due <= current_date + 30))
- ORDER BY d.number
+ ORDER BY CASE WHEN NOT CAST(:descending AS boolean) THEN
+            CASE CAST(:sort AS text) WHEN 'title' THEN lower(d.title) WHEN 'department' THEN lower(dep.name)
+              WHEN 'effective' THEN to_char(ev.effective_at, 'YYYYMMDDHH24MISS') WHEN 'review' THEN to_char(d.review_due, 'YYYYMMDD')
+              WHEN 'changed' THEN to_char(greatest(d.updated_at, ev.updated_at, ov.updated_at), 'YYYYMMDDHH24MISS') ELSE d.number END
+          END ASC NULLS LAST,
+          CASE WHEN CAST(:descending AS boolean) THEN
+            CASE CAST(:sort AS text) WHEN 'title' THEN lower(d.title) WHEN 'department' THEN lower(dep.name)
+              WHEN 'effective' THEN to_char(ev.effective_at, 'YYYYMMDDHH24MISS') WHEN 'review' THEN to_char(d.review_due, 'YYYYMMDD')
+              WHEN 'changed' THEN to_char(greatest(d.updated_at, ev.updated_at, ov.updated_at), 'YYYYMMDDHH24MISS') ELSE d.number END
+          END DESC NULLS LAST,
+          d.number
  LIMIT :limit OFFSET :offset
+
+-- name: documents_summary
+-- How many documents stand where, for the departments the person may read.
+SELECT count(*) AS total,
+       count(*) FILTER (WHERE d.status = 'effective') AS effective,
+       count(*) FILTER (WHERE d.status = 'retired') AS retired,
+       count(*) FILTER (WHERE ov.status = 'draft') AS draft,
+       count(*) FILTER (WHERE ov.status = 'in_review') AS in_review,
+       count(*) FILTER (WHERE ov.status = 'in_approval') AS in_approval,
+       count(*) FILTER (WHERE ov.status = 'approved') AS approved,
+       count(*) FILTER (WHERE ov.status = 'released') AS released,
+       count(*) FILTER (WHERE d.review_due < current_date) AS review_overdue,
+       count(*) FILTER (WHERE d.review_due BETWEEN current_date AND current_date + 30) AS review_soon
+  FROM docs.document d
+  LEFT JOIN docs.document_version ov ON ov.document_id = d.id
+       AND ov.status IN ('draft', 'in_review', 'in_approval', 'approved', 'released')
+ WHERE (CAST(:departments AS uuid[]) IS NULL OR d.department_id IS NULL
+        OR d.department_id = ANY (CAST(:departments AS uuid[])))
+
+-- name: last_return
+-- Why a draft came back from review, approval or release: the reason kept in the audit trail.
+SELECT occurred_at, actor, reason FROM audit.audit_event
+ WHERE table_name = 'docs.document_version' AND record_id = :record_id AND action = 'UPDATE'
+   AND changes -> 'status' ->> 'new' = 'draft'
+ ORDER BY id DESC LIMIT 1
 
 -- name: get_document
 SELECT d.*, dep.name AS department_name FROM docs.document d

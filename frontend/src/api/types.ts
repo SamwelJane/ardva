@@ -72,7 +72,12 @@ export type DocumentRow = {
   department_name: string | null; status: "new" | "effective" | "retired"; review_due: string | null;
   review_period_months: number; row_version: number; effective_version: number | null; effective_at: string | null;
   open_version_id: string | null; open_version: number | null; open_status: string | null; review_due_soon: boolean;
+  // on each row of the list: the same count for all, and when the document or its versions last changed
+  review_overdue?: boolean; changed_at?: string; total_count?: number;
 };
+
+export type DocumentSummary = { total: number; effective: number; retired: number; draft: number; in_review: number; in_approval: number;
+  approved: number; released: number; review_overdue: number; review_soon: number };
 
 export type SignatureRow = {
   id?: string; meaning: string; signer_user_id: string; signer_name: string; signer_username: string; signed_at: string;
@@ -85,10 +90,10 @@ export type VersionRow = {
   id: string; version_no: number; status: string; title: string; change_summary: string; author_id: string;
   author_name: string; effective_from: string | null; effective_at: string | null; ended_at: string | null;
   created_at: string; row_version: number; file_id: string | null; signatures: SignatureRow[];
-  actions: VersionAction[]; editable: boolean;
+  actions: VersionAction[]; editable: boolean; returned?: { occurred_at: string; actor: string; reason: string | null } | null;
 };
 
-export type VersionFull = VersionRow & { body: string; number: string; document_title: string };
+export type VersionFull = VersionRow & { body: string; number: string; document_title: string; file_name?: string | null; file_sha256?: string | null };
 
 export type CopyRow = {
   id: string; version_id: string; version_no: number; version_status: string; copy_no: number; holder: string;
