@@ -11,7 +11,7 @@ import uuid
 
 from app.db.base import Db
 from app.domain.errors import Conflict, Forbidden, Invalid, NotFound, StaleVersion
-from app.domain.policy import Principal, can, require
+from app.domain.policy import Principal, can, departments_for, require
 
 from .admin import SignatureService
 from .auth import AuthService
@@ -19,6 +19,21 @@ from .common import AuthState, Pending, need_reason, require_module
 
 MODULE = "training"
 PASS_MARK = 80.0
+
+
+def training_scope(p: Principal) -> list[uuid.UUID] | None:
+    """The departments whose training records this person may read: None means all, an empty list none
+    (they still see themselves and, as a supervisor, their own reports)."""
+    scope = departments_for(p, "training.read")
+    return None if scope is None else sorted(scope)
+
+
+def require_training_read(p: Principal) -> list[uuid.UUID] | None:
+    """Like require(p, "training.read"), also for a permission limited to departments. Returns the scope."""
+    scope = training_scope(p)
+    if scope is not None and not scope:
+        raise Forbidden("You do not have permission to see the training of others.", details={"permission": "training.read"})
+    return scope
 
 
 class TrainingService:
@@ -35,8 +50,8 @@ class TrainingService:
     # ---- curricula ----------------------------------------------------------
     def curricula(self, db: Db, p: Principal) -> list[dict]:
         require_module(db, MODULE)
-        if not (can(p, "training.read") or can(p, "training.manage")):
-            raise Forbidden("You do not have permission to see curricula.", details={"permission": "training.read"})
+        if not can(p, "training.manage"):
+            require_training_read(p)
         return db.all("list_curricula")
 
     def create_curriculum(self, db: Db, p: Principal, *, code: str, name: str, description: str, due_days: int,
@@ -84,15 +99,28 @@ class TrainingService:
     # ---- assignments ----------------------------------------------------------
     def assign_version(self, db: Db, version_id: uuid.UUID) -> int:
         """Called when a version becomes effective (and when curricula change):
-        every holder of a curriculum role is assigned the version; open training
-        on older versions of the document is cancelled."""
+        everybody who follows a curriculum with the document is assigned the version,
+        except people whose training on an older version still counts because the training
+        impact of the change was decided as "no retraining"; open training on older versions
+        is cancelled, and training that was given by hand moves to this version."""
         v = db.must("get_version", version_id=version_id)
         db.set_reason(f"Superseded by version {v['version_no']}")
-        db.all("cancel_older_assignments", document_id=v["document_id"], version_id=version_id,
-               reason=f"Superseded by version {v['version_no']}")
+        moved = db.all("cancel_older_assignments", document_id=v["document_id"], version_id=version_id,
+                       reason=f"Superseded by version {v['version_no']}")
         db.set_reason(None)
         created = 0
-        for h in db.all("holders_for_document", document_id=v["document_id"]):
+        for m in moved:
+            due = max(m["due_date"], dt.date.today() + dt.timedelta(days=7))
+            if m["source"] == "manual":
+                made = db.scalar("create_assignment", user_id=m["user_id"], document_id=v["document_id"], version_id=version_id,
+                                 curriculum_id=None, source="manual", due_date=due)
+            elif m["source"] in ("retraining", "need"):
+                made = db.scalar("create_sourced_assignment", user_id=m["user_id"], document_id=v["document_id"], version_id=version_id,
+                                 curriculum_id=None, source=m["source"], source_ref=m["source_ref"], due_date=due)
+            else:
+                made = None
+            created += made is not None
+        for h in db.all("holders_for_document", document_id=v["document_id"], version_id=version_id):
             if db.scalar("create_assignment", user_id=h["user_id"], document_id=v["document_id"], version_id=version_id,
                          curriculum_id=h["curriculum_id"], source="curriculum",
                          due_date=dt.date.today() + dt.timedelta(days=int(h["due_days"]))):
@@ -104,7 +132,7 @@ class TrainingService:
             self.assign_version(db, version_id)
 
     def sync_user(self, db: Db, user_id: uuid.UUID) -> int:
-        """Called after a role is added to a person."""
+        """Called after a role is added to a person. Courses, refreshers, and roles that start later: the worker (sync)."""
         if not self.enabled(db):
             return 0
         created = 0
@@ -146,7 +174,7 @@ class TrainingService:
     def open(self, db: Db, p: Principal, assignment_id: uuid.UUID) -> dict:
         require_module(db, MODULE)
         a = db.one("get_training_assignment", assignment_id=assignment_id)
-        if a is None or (a["user_id"] != p.user_id and not can(p, "training.read")):
+        if a is None or (a["user_id"] != p.user_id and not can(p, "training.read") and not self.may_see(db, p, a["user_id"])):
             raise NotFound("The training was not found.")
         questions = [{"id": q["id"], "text": q["text"], "options": q["options"]}
                      for q in db.all("questions_for_version", version_id=a["version_id"])]
@@ -221,5 +249,12 @@ class TrainingService:
 
     def matrix(self, db: Db, p: Principal) -> list[dict]:
         require_module(db, MODULE)
-        require(p, "training.read")
-        return db.all("training_matrix")
+        return db.all("training_matrix", departments=require_training_read(p), viewer_id=p.user_id)
+
+    @staticmethod
+    def may_see(db: Db, p: Principal, user_id: uuid.UUID) -> bool:
+        """Oneself, one's own reports, and the people of the departments the permission covers."""
+        if user_id == p.user_id:
+            return True
+        who = db.one("training_person", user_id=user_id)
+        return who is not None and (who["supervisor_id"] == p.user_id or can(p, "training.read", who["department_id"]))

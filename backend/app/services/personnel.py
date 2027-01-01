@@ -15,6 +15,7 @@ from app.domain.policy import Principal, can, require
 from .admin import SignatureService
 from .auth import AuthService
 from .common import AuthState, Pending, need_reason, require_module
+from .training import TrainingService, require_training_read, training_scope
 
 MODULE = "training"
 
@@ -109,14 +110,16 @@ class PersonnelService:
     def qualifications(self, db: Db, p: Principal, *, user_id: uuid.UUID | None = None,
                        current_only: bool = True) -> list[dict]:
         require_module(db, MODULE)
-        if user_id != p.user_id:
+        if user_id is None:
+            require_training_read(p)
+        elif not TrainingService.may_see(db, p, user_id):
             require(p, "training.read")
-        return db.all("list_qualifications", user_id=user_id, current_only=current_only)
+        return db.all("list_qualifications", user_id=user_id, current_only=current_only, departments=training_scope(p), viewer_id=p.user_id)
 
     def is_qualified(self, db: Db, user_id: uuid.UUID, type_code: str) -> bool:
         """For other modules: may this person do work that needs the qualification today?"""
         return any(q["code"] == type_code and not q["expired"]
-                   for q in db.all("list_qualifications", user_id=user_id, current_only=True))
+                   for q in db.all("list_qualifications", user_id=user_id, current_only=True, departments=None, viewer_id=user_id))
 
     # ---- visitors ----------------------------------------------------------------------
     def sign_in_visitor(self, db: Db, p: Principal, *, visitor_name: str, organisation: str, purpose: str,
@@ -162,7 +165,15 @@ class PersonnelService:
     # ---- effectiveness of training ---------------------------------------------------------
     def schedule_check(self, db: Db, assignment: dict) -> None:
         """Called when training is completed: a curriculum with effectiveness days
-        gets a check that many days later."""
+        gets a check that many days later. A course carries its own days and criteria."""
+        if assignment.get("course_id"):
+            days = assignment.get("effectiveness_days")
+            if not days and assignment.get("curriculum_id"):
+                days = db.scalar("curriculum_effectiveness", curriculum_id=assignment["curriculum_id"])
+            if days:
+                db.scalar("create_course_effectiveness", enrolment_id=assignment["id"], user_id=assignment["user_id"],
+                          due_date=dt.date.today() + dt.timedelta(days=int(days)), criteria=assignment.get("effectiveness_criteria"))
+            return
         if not assignment.get("curriculum_id"):
             return
         days = db.scalar("curriculum_effectiveness", curriculum_id=assignment["curriculum_id"])
@@ -172,8 +183,7 @@ class PersonnelService:
 
     def checks(self, db: Db, p: Principal, *, pending_only: bool = True) -> list[dict]:
         require_module(db, MODULE)
-        require(p, "training.read")
-        return db.all("list_effectiveness_checks", pending_only=pending_only)
+        return db.all("list_effectiveness_checks", pending_only=pending_only, departments=require_training_read(p), viewer_id=p.user_id)
 
     def record_check(self, db: Db, state: AuthState, check_id: uuid.UUID, *, effective: bool, observation: str,
                      row_version: int, password: str, code: str | None, pending: Pending) -> dict | None:
@@ -181,10 +191,11 @@ class PersonnelService:
         retrained on the same version, due in 14 days."""
         require_module(db, MODULE)
         p = state.principal
-        require(p, "training.effect")
         c = db.one("get_effectiveness_check", check_id=check_id)
         if c is None:
+            require(p, "training.effect")
             raise NotFound("The check was not found.")
+        require(p, "training.effect", c["department_id"])
         if c["user_id"] == p.user_id:
             raise SegregationOfDuties("Nobody checks the effectiveness of their own training.")
         if c["status"] != "pending" or c["row_version"] != row_version:
@@ -193,18 +204,23 @@ class PersonnelService:
         method = self.auth.check_signature(db, state, password, code, pending)
         if method is None:
             return None
-        content = {"record": "training.effectiveness_check", "assignment": str(c["assignment_id"]),
+        content = {"record": "training.effectiveness_check", "assignment": str(c["assignment_id"] or c["enrolment_id"]),
                    "document": c["number"], "version": c["version_no"], "effective": effective, "observation": observation}
         signature = self.signatures.sign(db, state, record_table="training.effectiveness_check", record_id=str(check_id),
                                          record_version=row_version, meaning="verified", content=content,
                                          reason=observation, auth_method=method)
-        retraining = None
-        if not effective:
+        retraining = again = None
+        if not effective and c["course_code"]:
+            course = db.one("course_by_code", code=c["course_code"])
+            if course is not None:  # retired meanwhile: the finding stands, and a training need can be raised
+                again = db.scalar("create_enrolment", user_id=c["user_id"], course_id=course["id"], curriculum_id=None, source="retraining",
+                                  source_ref=None, due_date=dt.date.today() + dt.timedelta(days=14))
+        elif not effective:
             retraining = db.scalar("create_retraining", user_id=c["user_id"], document_id=c["document_id"],
                                    version_id=c["version_id"], due_date=dt.date.today() + dt.timedelta(days=14))
         db.set_reason(f"Training effectiveness checked: {'effective' if effective else 'not effective'}")
         db.scalar("record_effectiveness", check_id=check_id, status="effective" if effective else "not_effective",
                   checked_by=p.user_id, observation=observation, signature_id=signature["id"],
-                  retraining_id=retraining, row_version=row_version)
+                  retraining_id=retraining, retraining_enrolment_id=again, row_version=row_version)
         db.set_reason(None)
-        return {"status": "effective" if effective else "not_effective", "retraining_id": retraining}
+        return {"status": "effective" if effective else "not_effective", "retraining_id": retraining, "retraining_enrolment_id": again}

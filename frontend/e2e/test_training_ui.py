@@ -1,5 +1,5 @@
 """Browser test of the training screens (my training, assessment, read-and-
-understood signature, curricula, matrix) and the standard logbook library,
+understood signature, programmes) and the standard logbook library,
 against an in-memory stand-in API. Run after the build."""
 
 from __future__ import annotations
@@ -58,10 +58,12 @@ class Api:
                                "modules": [{"code": "documents", "name": "Document management", "sort": 1},
                                            {"code": "training", "name": "Training and personnel", "sort": 7}],
                                "session_idle_minutes": 15, "signature_needs_code": False})
-        if path == "/api/v1/training/mine":
-            show = parse_qs(url.query).get("include_done") == ["true"]
-            a = self.assignment
-            return reply(200, [a] if a["status"] == "assigned" or show else [])
+        if path == "/api/v1/training-records/workspace":
+            a = {**self.assignment, "kind": "document", "programme": "Production operators", "source_ref": None}
+            return reply(200, {"person": {"full_name": "Operator One"}, "open": [a] if a["status"] == "assigned" else [], "total": {"required": 1, "held": 0, "late": 0, "open": 1, "pct": 0},
+                               "sessions": [], "practicals": [], "competence": [], "qualifications": [], "leads": False})
+        if path == "/api/v1/tasks":
+            return reply(200, {"total": 0})
         if path == "/api/v1/training/assignments/a1":
             return reply(200, {"assignment": self.assignment, "pass_mark": 80,
                                "questions": [{"id": "q1", "text": "What do you do first?", "options": ["Put on the coverall", "Wash hands"]},
@@ -81,8 +83,13 @@ class Api:
             return reply(200, self.curricula)
         if path == "/api/v1/training/curricula" and method == "POST":
             self.curricula.append({"id": "c1", "code": body["code"], "name": body["name"], "description": body["description"],
-                                   "due_days": body["due_days"], "active": True, "row_version": 1, "roles": [], "documents": []})
+                                   "due_days": body["due_days"], "active": True, "row_version": 1, "roles": [], "documents": [], "kind": "role", "objectives": None,
+                                   "refresher_months": None, "effectiveness_days": body["effectiveness_days"], "audience": [], "courses": [], "activities": [], "people": 0, "progress": []})
             return reply(201, {"id": "c1", "row_version": 1})
+        if path == "/api/v1/training-records/programmes/c1":
+            return reply(200, self.curricula[0])
+        if path == "/api/v1/training-records/lookups/documents":
+            return reply(200, [{"id": "d1", "value": "SOP-0001", "label": "SOP-0001 Gowning for grade C areas"}])
         if path == "/api/v1/training/curricula/c1/links":
             c = self.curricula[0]
             if body.get("role_id"):
@@ -91,6 +98,8 @@ class Api:
             c["documents"].append({"link_id": "l2", "document_id": body["document_id"], "number": "SOP-0001",
                                    "title": "Gowning for grade C areas"})
             return reply(201, {"assigned": 3})
+        if path == "/api/v1/training-records/lookups/roles":
+            return reply(200, [{"id": "r9", "value": "operator", "label": "Production operator"}])
         if path == "/api/v1/roles":
             return reply(200, [{"id": "r9", "code": "operator", "name": "Production operator", "description": "",
                                 "permissions": [], "is_system": False, "active": True, "row_version": 1, "holders": 3}])
@@ -100,13 +109,6 @@ class Api:
                                 "review_due": "2029-01-04", "review_period_months": 24, "row_version": 1,
                                 "effective_version": 2, "effective_at": None, "open_version_id": None, "open_version": None,
                                 "open_status": None, "review_due_soon": False}])
-        if path == "/api/v1/training/matrix":
-            return reply(200, [{"user_id": "u1", "full_name": "Operator One", "document_id": "d1", "number": "SOP-0001",
-                                "title": "Gowning", "version_no": 2, "status": self.assignment["status"], "due_date": "2027-01-10",
-                                "completed_at": None, "overdue": False},
-                               {"user_id": "u2", "full_name": "Operator Two", "document_id": "d1", "number": "SOP-0001",
-                                "title": "Gowning", "version_no": 2, "status": "assigned", "due_date": "2027-01-02",
-                                "completed_at": None, "overdue": True}])
         if path == "/api/v1/logbook-templates":
             return reply(200, [])
         if path == "/api/v1/logbook-library":
@@ -164,7 +166,7 @@ def run(viewport, label, shots: Path):
         page.screenshot(path=str(shots / f"{label}-training.png"), full_page=True)
 
         page.goto(f"{BASE}/modules/training/curricula")
-        page.get_by_role("button", name="New curriculum").click()
+        page.get_by_role("button", name="New programme").click()
         dlg = page.get_by_role("dialog")
         dlg.get_by_label("Code").fill("prd-ops")
         dlg.get_by_label("Name", exact=True).fill("Production operators")
@@ -172,19 +174,13 @@ def run(viewport, label, shots: Path):
         page.get_by_role("heading", name="PRD-OPS Production operators").wait_for()
         page.get_by_role("button", name="Add a role").click()
         page.get_by_role("dialog").get_by_label("Role").select_option("r9")
-        page.get_by_role("dialog").get_by_role("button", name="Add").click()
-        page.get_by_text("Linked. 0 new training").wait_for()
+        page.get_by_role("dialog").get_by_role("button", name="Add", exact=True).click()
+        page.get_by_text("Added. 0 new trainings were assigned.").wait_for()
         page.get_by_role("button", name="Add a document").click()
         page.get_by_role("dialog").get_by_label("Document").select_option("d1")
         page.get_by_role("dialog").get_by_role("button", name="Add").click()
-        page.get_by_text("Linked. 3 new training assignments were made.").wait_for()
-        check(f"{label}: curriculum links a role and a document and reports new assignments", True)
-
-        page.goto(f"{BASE}/modules/training/matrix")
-        page.get_by_role("heading", name="Training matrix").wait_for()
-        text = page.locator("table").inner_text()
-        check(f"{label}: matrix shows done and overdue", "done" in text and "overdue" in text)
-        check(f"{label}: matrix summary counts completed training", page.get_by_text("1 of 2 completed").count() == 1)
+        page.get_by_text("Added. 3 new trainings were assigned.").wait_for()
+        check(f"{label}: a programme takes a role and a document and reports new assignments", True)
 
         page.goto(f"{BASE}/modules/documents/templates")
         page.get_by_role("button", name="Standard library").click()

@@ -57,6 +57,8 @@ class OverviewService:
             rows += db.all("find_warehouse_records", words=like)
         if "engineering" in on and can(p, "eng.read"):
             rows += db.all("find_engineering_records", words=like)
+        if "training" in on and can(p, "training.read"):
+            rows += db.all("find_training_records", words=like)
         typed = words.lower()
         # The number typed in full first, then numbers that contain it, then names.
         rows.sort(key=lambda r: (r["number"].lower() != typed, typed not in r["number"].lower()))

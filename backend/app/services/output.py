@@ -13,6 +13,7 @@ from app.output.pdfa import LABEL as PDFA_LABEL
 from app.output.render import Layout, certificate_pdf, copy_status, version_docx, version_pdf
 
 from .common import log, need_reason, require_module
+from .training import TrainingService
 
 
 class OutputService:
@@ -90,7 +91,7 @@ class OutputService:
     def certificate(self, db: Db, p: Principal, assignment_id: uuid.UUID) -> tuple[str, bytes]:
         require_module(db, "training")
         a = db.one("get_training_assignment", assignment_id=assignment_id)
-        if a is None or (a["user_id"] != p.user_id and not can(p, "training.read")):
+        if a is None or not TrainingService.may_see(db, p, a["user_id"]):
             raise NotFound("The training record was not found.")
         if a["status"] != "completed":
             raise Conflict("The training is not completed.", code="not_completed")
@@ -102,3 +103,21 @@ class OutputService:
         log(db, "TRAINING_RECORD_PRINTED", table="training.assignment", record=assignment_id,
             details={"format": PDFA_LABEL, "sha256": hashlib.sha256(pdf).hexdigest()})
         return f"training-{a['number']}-v{a['version_no']}-{trainee['username']}.pdf", pdf
+
+    def course_certificate(self, db: Db, p: Principal, enrolment_id: uuid.UUID) -> tuple[str, bytes]:
+        """The certificate of a completed course. It says what was completed, and that it is not an authorisation."""
+        require_module(db, "training")
+        e = db.one("get_enrolment", enrolment_id=enrolment_id)
+        if e is None or not TrainingService.may_see(db, p, e["user_id"]):
+            raise NotFound("The training record was not found.")
+        if e["status"] != "completed":
+            raise Conflict("The training is not completed.", code="not_completed")
+        trainee = db.must("user_names", user_id=e["user_id"])
+        now = dt.datetime.now(dt.timezone.utc)
+        pdf = certificate_pdf(layout=self.layout(db), trainee=f"{trainee['full_name']} ({trainee['username']})",
+                              assignment={"number": e["code"], "document_title": e["title"], "version_no": e["version_no"], "score": e["score"],
+                                          "certificate_no": e["certificate_no"], "course": True},
+                              signature=db.must("signature_by_id", signature_id=e["signature_id"]), printed_by=self._printer(db, p), printed_at=now)
+        log(db, "TRAINING_RECORD_PRINTED", table="training.enrolment", record=enrolment_id,
+            details={"format": PDFA_LABEL, "sha256": hashlib.sha256(pdf).hexdigest()})
+        return f"certificate-{e['certificate_no']}-{trainee['username']}.pdf", pdf

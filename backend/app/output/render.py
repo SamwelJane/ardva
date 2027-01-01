@@ -269,7 +269,9 @@ def certificate_pdf(*, layout: Layout, trainee: str, assignment: dict[str, Any],
     sig_line = manifestation(meaning="trained", signer_name=signature["signer_name"],
                              signer_username=signature["signer_username"], signed_at=signature["signed_at"],
                              time_zone=layout.time_zone)
-    rows = [["Trainee", trainee], ["Document", f"{assignment['number']} {assignment['document_title']}"],
+    course = bool(assignment.get("course"))
+    rows = [*([["Certificate", str(assignment["certificate_no"])]] if course else []), ["Trainee", trainee],
+            ["Course" if course else "Document", f"{assignment['number']} {assignment['document_title']}"],
             ["Version", str(assignment["version_no"])],
             ["Assessment", f"{assignment['score']:g}%" if assignment.get("score") is not None else "No assessment"],
             ["Completed", sig_line]]
@@ -278,7 +280,9 @@ def certificate_pdf(*, layout: Layout, trainee: str, assignment: dict[str, Any],
     table.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), FONT), ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#999999")),
                                ("VALIGN", (0, 0), (-1, -1), "TOP")]))
     story = [Paragraph(escape(layout.display_name), styles["centre"]), Spacer(1, 10),
-             Paragraph("Training record", styles["title"]), Spacer(1, 10), table, Spacer(1, 16),
+             Paragraph("Certificate of training" if course else "Training record", styles["title"]), Spacer(1, 10), table, Spacer(1, 16),
+             *([Paragraph("This certificate shows that the course was completed. It does not authorise a person to perform an activity. "
+                          "Its number can be checked in the training module.", styles["small"]), Spacer(1, 6)] if course else []),
              Paragraph(escape(f"Printed by {printed_by} on {local:%Y-%m-%d %H:%M} {local.tzname()} from the "
                               "electronic record, which is the original."), styles["small"])]
     doc.build(story)

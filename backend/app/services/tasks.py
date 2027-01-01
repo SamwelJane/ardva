@@ -5,9 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 from app.db.base import Db
-from app.domain.policy import Principal, can
+from app.domain.policy import Principal, can, departments_for
 from app.services.quality import QualityService
 from app.services.quality_records import QualityRecordsService
+
+
+def departments_for_effect(p: Principal) -> list | None:
+    scope = departments_for(p, "training.effect")
+    return None if scope is None else sorted(scope)
 
 
 class TaskService:
@@ -42,10 +47,10 @@ class TaskService:
         out["visitors_on_site"] = []
         if "training" in enabled:
             out["training"] = db.all("my_assignments", user_id=p.user_id, include_done=False)
-            out["qualifications_expiring"] = [q for q in db.all("list_qualifications", user_id=p.user_id, current_only=True)
+            out["qualifications_expiring"] = [q for q in db.all("list_qualifications", user_id=p.user_id, current_only=True, departments=None, viewer_id=p.user_id)
                                               if q["expired"] or q["expiring"]]
-            if can(p, "training.effect"):
-                out["effectiveness_checks"] = [c for c in db.all("list_effectiveness_checks", pending_only=True)
+            if departments_for_effect(p) != []:
+                out["effectiveness_checks"] = [c for c in db.all("list_effectiveness_checks", pending_only=True, departments=departments_for_effect(p), viewer_id=p.user_id)
                                                if c["due"] and c["user_id"] != p.user_id]
             if can(p, "visitors.manage"):
                 out["visitors_on_site"] = db.all("list_visits", on_site=True, date_from=None, date_to=None)

@@ -51,6 +51,13 @@ def version_docx(version_id: uuid.UUID, request: Request, svc: Services = Depend
     return _file(name, data, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 
 
+@router.get("/training/enrolments/{enrolment_id}/certificate")
+def course_certificate(enrolment_id: uuid.UUID, request: Request, svc: Services = Depends(services)):
+    with svc.auth.request(token(request)) as (db, st):
+        name, data = svc.output.course_certificate(db, st.principal, enrolment_id)
+    return _file(name, data, "application/pdf")
+
+
 @router.get("/training/assignments/{assignment_id}/certificate")
 def certificate(assignment_id: uuid.UUID, request: Request, svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):

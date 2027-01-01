@@ -39,6 +39,8 @@ SELECT q.id, q.user_id, u.full_name, t.code, t.name AS type_name, q.status, q.gr
   JOIN training.qualification_type t ON t.id = q.type_id
  WHERE (CAST(:user_id AS uuid) IS NULL OR q.user_id = CAST(:user_id AS uuid))
    AND (NOT CAST(:current_only AS boolean) OR q.status = 'active')
+   AND (CAST(:departments AS uuid[]) IS NULL OR u.department_id = ANY (CAST(:departments AS uuid[])) OR u.id = :viewer_id
+        OR EXISTS (SELECT 1 FROM training.profile pr WHERE pr.user_id = u.id AND pr.supervisor_id = :viewer_id))
  ORDER BY u.full_name, t.code, q.granted_at DESC
 
 -- name: start_visit
@@ -75,25 +77,34 @@ VALUES (:assignment_id, :user_id, :due_date)
 ON CONFLICT (assignment_id) DO NOTHING
 RETURNING id
 
+-- After training on a document (assignment_id) or on a course (enrolment_id): the same record, one of the two filled.
 -- name: list_effectiveness_checks
-SELECT e.id, e.assignment_id, e.user_id, u.full_name, d.number, d.title, v.version_no, e.due_date, e.status,
-       e.observation, e.checked_at, c.full_name AS checked_by_name, e.retraining_id, e.row_version,
+SELECT e.id, e.assignment_id, e.enrolment_id, e.user_id, u.full_name, coalesce(d.number, co.code) AS number, coalesce(d.title, co.title) AS title,
+       coalesce(v.version_no, co.version_no) AS version_no, e.criteria, e.due_date, e.status,
+       e.observation, e.checked_at, c.full_name AS checked_by_name, e.retraining_id, e.retraining_enrolment_id, e.row_version,
        e.status = 'pending' AND e.due_date <= current_date AS due
   FROM training.effectiveness_check e
-  JOIN training.assignment a ON a.id = e.assignment_id
   JOIN core.app_user u ON u.id = e.user_id
-  JOIN docs.document d ON d.id = a.document_id
-  JOIN docs.document_version v ON v.id = a.version_id
+  LEFT JOIN training.assignment a ON a.id = e.assignment_id
+  LEFT JOIN docs.document d ON d.id = a.document_id
+  LEFT JOIN docs.document_version v ON v.id = a.version_id
+  LEFT JOIN training.enrolment en ON en.id = e.enrolment_id
+  LEFT JOIN training.course co ON co.id = en.course_id
   LEFT JOIN core.app_user c ON c.id = e.checked_by
  WHERE (CAST(:pending_only AS boolean) = false OR e.status = 'pending')
+   AND (CAST(:departments AS uuid[]) IS NULL OR u.department_id = ANY (CAST(:departments AS uuid[]))
+        OR EXISTS (SELECT 1 FROM training.profile pr WHERE pr.user_id = u.id AND pr.supervisor_id = :viewer_id))
  ORDER BY e.due_date
 
 -- name: get_effectiveness_check
-SELECT e.*, a.version_id, a.document_id, d.number, v.version_no
+SELECT e.*, a.version_id, a.document_id, co.code AS course_code, coalesce(d.number, co.code) AS number, coalesce(v.version_no, co.version_no) AS version_no, u.department_id
   FROM training.effectiveness_check e
-  JOIN training.assignment a ON a.id = e.assignment_id
-  JOIN docs.document d ON d.id = a.document_id
-  JOIN docs.document_version v ON v.id = a.version_id
+  JOIN core.app_user u ON u.id = e.user_id
+  LEFT JOIN training.assignment a ON a.id = e.assignment_id
+  LEFT JOIN docs.document d ON d.id = a.document_id
+  LEFT JOIN docs.document_version v ON v.id = a.version_id
+  LEFT JOIN training.enrolment en ON en.id = e.enrolment_id
+  LEFT JOIN training.course co ON co.id = en.course_id
  WHERE e.id = :check_id
 
 -- name: create_retraining
@@ -104,7 +115,7 @@ RETURNING id
 -- name: record_effectiveness
 UPDATE training.effectiveness_check
    SET status = :status, checked_by = :checked_by, observation = :observation, signature_id = :signature_id,
-       retraining_id = :retraining_id
+       retraining_id = :retraining_id, retraining_enrolment_id = :retraining_enrolment_id
  WHERE id = :check_id AND status = 'pending' AND row_version = :row_version
 RETURNING id
 

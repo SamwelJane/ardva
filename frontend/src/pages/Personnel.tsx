@@ -7,6 +7,7 @@ import type { EffectivenessCheck, Qualification, QualificationType, Visit, Visit
 import { ReasonDialog } from "../components/ReasonDialog";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
 import { Banner, Button, Checkbox, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
+import { Link } from "../lib/router";
 import { useCan, useSession } from "../lib/session";
 import { formatDateTime, useApi } from "../lib/useApi";
 
@@ -231,29 +232,29 @@ export function EffectivenessChecks() {
   const checker = can("training.effect");
   const sign = async (input: SignatureInput) => {
     if (!checking) return;
-    const out = await api.post<{ status: string; retraining_id: string | null }>(`/api/v1/effectiveness-checks/${checking.id}`,
+    const out = await api.post<{ status: string; retraining_id: string | null; retraining_enrolment_id?: string | null }>(`/api/v1/effectiveness-checks/${checking.id}`,
       { row_version: checking.row_version, effective: effective === "yes", observation, signature: input.signature });
-    setNotice(out.retraining_id ? `Recorded as not effective. ${checking.full_name} has been assigned retraining on ${checking.number}.`
+    setNotice(out.retraining_id || out.retraining_enrolment_id ? `Recorded as not effective. ${checking.full_name} has been assigned retraining on ${checking.number}.`
       : `Recorded as effective for ${checking.full_name}.`);
     setSigning(false); setChecking(null); setEffective(""); setObservation(""); void list.reload();
   };
   return (
     <>
-      <PageHeader title="Training effectiveness" intro="Some curricula ask a supervisor to watch the person at work some days after training. Not effective means retraining." />
+      <PageHeader title="Training effectiveness" intro="Some programmes and courses ask somebody to watch the person at work some days after training. Not effective means retraining." />
       {notice && <Banner tone="success">{notice}</Banner>}
       <ErrorBanner error={list.error} />
       <Checkbox label="Show completed checks" checked={all} onChange={setAll} />
-      {!list.data ? <Loading /> : list.data.length === 0 ? <Empty title="No checks waiting">Checks appear when training on a curriculum with an effectiveness check is completed.</Empty> : (
+      {!list.data ? <Loading /> : list.data.length === 0 ? <Empty title="No checks waiting">Checks appear when training is completed whose programme or course asks for one.</Empty> : (
         <table className="table">
           <thead><tr><th>Person</th><th>Training</th><th>Check due</th><th>Result</th><th></th></tr></thead>
           <tbody>{list.data.map((c) => (
             <tr key={c.id}>
-              <td>{c.full_name}</td>
+              <td><Link to={`/training/people/${c.user_id}`}>{c.full_name}</Link></td>
               <td>{c.number} {c.title} v{c.version_no}</td>
               <td>{c.due_date}{c.status === "pending" && (c.due ? <Chip tone="warn">due</Chip> : <span className="hint"> not yet due</span>)}</td>
               <td>{c.status === "pending" ? "—" : <><Chip tone={c.status === "effective" ? "good" : "bad"}>{c.status === "effective" ? "effective" : "not effective"}</Chip>
                 <div className="hint">{c.observation} ({c.checked_by_name}, {formatDateTime(c.checked_at, me.tenant.time_zone)})</div>
-                {c.retraining_id && <div className="hint">Retraining assigned</div>}</>}</td>
+                {(c.retraining_id || c.retraining_enrolment_id) && <div className="hint">Retraining assigned</div>}</>}</td>
               <td className="actions-cell">{checker && c.status === "pending" && c.user_id !== me.user.id &&
                 <Button variant={c.due ? "primary" : "secondary"} onClick={() => setChecking(c)}>Record the check</Button>}</td>
             </tr>))}
@@ -265,6 +266,7 @@ export function EffectivenessChecks() {
         <><Button onClick={() => setChecking(null)}>Cancel</Button>
           <Button variant="primary" disabled={!effective || observation.trim().length < 3} onClick={() => setSigning(true)}>Sign</Button></>}>
         {checking && <p>{checking.number} {checking.title}, version {checking.version_no}</p>}
+        {checking?.criteria && <p><strong>What to look for:</strong> {checking.criteria}</p>}
         <SelectField label="Was the training effective?" value={effective} onChange={(x) => setEffective(x as "" | "yes" | "no")}
                      options={[{ value: "", label: "Choose" }, { value: "yes", label: "Yes, works to the document" }, { value: "no", label: "No, retrain" }]} />
         <TextArea label="What you observed" value={observation} onChange={setObservation} />
