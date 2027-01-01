@@ -1,17 +1,16 @@
 // Warehouse, production and QC laboratory records for the shared record page.
 import { Link } from "../lib/router";
 import { formatDateTime } from "../lib/useApi";
+import { P, batches, documentsChild, mbrs, orders as productionOrders, reagents, samples, specs } from "./productionSpecs";
 import type { FieldSpec, KindSpec, Rec, StepSpec } from "./qualitySpecs";
+import { LotLinks, STORAGE, SUPPLY, cash, dispatchSteps, lotChildren, materialChildren, materialSteps, soon } from "./supplySpecs";
 
 const W = { api: "/api/v1/warehouse", page: "/warehouse", list: "/modules/warehouse" };
-const P = { api: "/api/v1/production", page: "/production", list: "/modules/production" };
 const w = (s: unknown) => (s === null || s === undefined ? "" : String(s).replace(/_/g, " "));
 const n = (v: unknown) => (v === null || v === undefined ? "" : String(Number(v)));
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const opts = (...xs: string[]): [string, string][] => xs.map((x) => [x, w(x)]);
 const reason: FieldSpec = { key: "reason", label: "Reason", type: "textarea" };
-const limits = (r: Rec) => (r.min_value !== null && r.max_value !== null ? `${n(r.min_value)} to ${n(r.max_value)}`
-  : r.min_value !== null ? `at least ${n(r.min_value)}` : r.max_value !== null ? `at most ${n(r.max_value)}` : "");
 
 // ---- warehouse ----------------------------------------------------------------------------------------
 const materials: KindSpec = {
@@ -28,19 +27,26 @@ const materials: KindSpec = {
       showIf: (v) => v.kind === "finished" },
   ],
   columns: [["Material", (r) => <>{r.name}<div className="hint">{w(r.kind)}{r.controlled ? " · controlled" : ""}</div></>],
-            ["Released stock", (r) => `${n(r.available)} ${r.unit}`]],
+            ["In stock", (r) => `${n(r.on_hand)} ${r.unit}`], ["Available", (r) => `${n(r.available)} ${r.unit}`], ["Reorder level", (r) => n(r.reorder_level) || "—"]],
+  flags: (r) => (r.low_stock ? ["low stock"] : []),
   status: { active: ["in use", "good"], inactive: ["not in use", "neutral"] },
   heading: (r) => r.name,
   sections: (r) => [["Material", [["Kind", w(r.kind)], ["Unit", r.unit], ["Shelf life", `${r.shelf_life_months} months`], ["Storage", r.storage],
                                   ["Controlled substance", r.controlled ? "Yes: movements are witnessed" : "No"],
-                                  ["GTIN", r.gtin ? `${r.gtin} (serial number per pack)` : null]]]],
-  steps: [{ action: "update", label: "Change", done: "Material changed.", when: (c) => c.can("material.manage"),
+                                  ["GTIN", r.gtin ? `${r.gtin} (serial number per pack)` : null], ["Category", r.category], ["Storage class", STORAGE.find(([k]) => k === r.storage_class)?.[1]],
+                                  ["Description", r.description]]],
+    ["Stock", [["In stock", `${n(r.on_hand)} ${r.unit}`], ["Available to issue", `${n(r.available)} ${r.unit}`], ["Reserved", `${n(r.reserved)} ${r.unit}`], ["In quarantine", `${n(r.quarantine)} ${r.unit}`],
+               ["Rejected or blocked", `${n(r.rejected)} ${r.unit}`], ["Minimum stock", n(r.min_stock)], ["Reorder level", n(r.reorder_level)], ["Maximum stock", n(r.max_stock)],
+               ["Days from order to delivery", str(r.lead_time_days)]]]],
+  steps: [...materialSteps, { action: "update", label: "Change", done: "Material changed.", when: (c) => c.can("material.manage"),
             fields: [{ key: "name", label: "Name", type: "text", initial: (r) => str(r?.name) },
                      { key: "storage", label: "Storage", type: "text", optional: true, initial: (r) => str(r?.storage) },
                      { key: "shelf_life_months", label: "Shelf life (months)", type: "number", initial: (r) => str(r?.shelf_life_months) },
                      { key: "active", label: "In use", type: "check", optional: true, initial: (r) => (r?.active ? "yes" : "") }, reason] }],
-  children: [{ key: "lots", title: "Lots", columns: [["Lot", (l) => l.number], ["Status", (l) => w(l.status)], ["Expiry", (l) => l.expiry_date],
-                                                       ["Location", (l) => l.location], ["Balance", (l) => n(l.balance)]] }],
+  children: [{ key: "lots", title: "Lots", columns: [["Lot", (l) => <Link to={`/warehouse/lots/${l.id}`}>{l.number}</Link>], ["Status", (l) => w(l.status)], ["Expiry", (l) => l.expiry_date],
+                                                       ["Location", (l) => l.location], ["In stock", (l) => n(l.balance)], ["Reserved", (l) => n(l.reserved)], ["Available", (l) => n(l.available)]] },
+             ...materialChildren],
+  signatureLabel: () => "Supplier approved",
 };
 
 const qty: FieldSpec = { key: "quantity", label: "Quantity", type: "number" };
@@ -48,25 +54,39 @@ const lots: KindSpec = {
   base: W, plural: "Lots", intro: "Every delivery and every lot of our own product: in quarantine until QA releases it; the stock is the sum of its movements.",
   createLabel: "Receive a delivery", createPermission: "stock.receive", searchHint: "Lot, material or supplier lot", openLabel: "With stock only",
   create: [
-    { key: "material_code", label: "Material code", type: "text" },
+    { key: "material_code", label: "Material", type: "lookup", lookup: "materials" },
     { key: "supplier_name", label: "Supplier", type: "text", optional: true },
     { key: "supplier_lot", label: "Supplier lot (or our batch number)", type: "text", optional: true },
     { key: "received_qty", label: "Quantity received", type: "number" },
-    { key: "expiry_date", label: "Expiry or retest date", type: "date", optional: true, hint: "Leave empty to use the material's shelf life." },
-    { key: "location", label: "Quarantine location", type: "text" },
+    { key: "containers", label: "Containers", type: "number", optional: true },
+    { key: "manufactured_on", label: "Made on", type: "date", optional: true },
+    { key: "expiry_date", label: "Expiry date", type: "date", optional: true, hint: "Leave empty to use the material's shelf life." },
+    { key: "retest_date", label: "Retest date", type: "date", optional: true, hint: "The lot is not issued after it until it is tested again." },
+    { key: "location", label: "Quarantine location", type: "lookup", lookup: "locations", free: true },
     { key: "delivery_note", label: "Delivery note", type: "text", optional: true },
+    { key: "return_number", label: "Return from a customer", type: "text", optional: true, hint: "Only for product back from a customer that QA decided to put back in stock, e.g. RET-2026-0001." },
   ],
   columns: [["Material", (r) => <>{r.material_name}<div className="hint">{r.material_code}{r.supplier_name ? ` · ${r.supplier_name}` : ""}</div></>],
-            ["Balance", (r) => `${n(r.balance)} ${r.unit}`], ["Expiry", (r) => r.expiry_date], ["Location", (r) => r.location]],
+            ["Balance", (r) => <>{n(r.balance)} {r.unit}{Number(r.reserved) > 0 && <div className="hint">{n(r.reserved)} reserved</div>}</>], ["Expiry", (r) => r.expiry_date], ["Location", (r) => r.location]],
+  lateLabel: "released but expired",
+  views: [{ key: "expired", label: "expired", test: (r) => r.expired }, { key: "expiring", label: "expiring in 90 days", test: (r) => !r.expired && soon(r.expiry_date, 90) },
+          { key: "retest", label: "retest due", test: (r) => ["released", "quarantine"].includes(r.status) && soon(r.retest_date, 29) }, { key: "held", label: "rejected or blocked", test: (r) => ["rejected", "blocked"].includes(r.status) },
+          { key: "count_open", label: "count difference", test: (r) => r.count_open }, { key: "unwitnessed", label: "to witness", test: (r) => r.unwitnessed }],
   status: { quarantine: ["quarantine", "warn"], released: ["released", "good"], rejected: ["rejected", "bad"], blocked: ["blocked", "bad"] },
-  flags: (r) => [...(r.expired ? ["expired"] : []), ...(r.controlled ? ["controlled"] : [])],
+  flags: (r) => [...(r.expired ? ["expired"] : []), ...(r.retest_due ? ["retest due"] : []), ...(r.wrong_zone ? ["wrong location"] : []), ...(r.controlled ? ["controlled"] : [])],
   heading: (r) => `${r.material_name}`, subtitle: (r, tz) => `Received ${formatDateTime(r.received_at, tz)} by ${r.received_by_name}`,
   sections: (r) => [
     ["Lot", [["Material", `${r.material_code} ${r.material_name}`], ["Supplier", r.supplier_name], ["Supplier lot", r.supplier_lot],
-             ["Received", `${n(r.received_qty)} ${r.unit}`], ["In stock", `${n(r.balance)} ${r.unit}`], ["Expiry or retest", r.expiry_date],
-             ["Location", r.location]]],
+             ["Received", `${n(r.received_qty)} ${r.unit}${r.containers ? ` in ${r.containers} containers` : ""}`], ["In stock", `${n(r.balance)} ${r.unit}`], ["Reserved", Number(r.reserved) > 0 ? `${n(r.reserved)} ${r.unit}` : null],
+             ["Available to issue", `${n(r.available)} ${r.unit}`], ["Made on", r.manufactured_on], ["Expiry date", r.expiry_date], ["Retest date", r.retest_date],
+             ["Location", r.location], ["Storage", r.storage], ["Cost per unit", cash(r.unit_cost)],
+             ["Delivery", r.receipt_id ? <Link to={`/warehouse/receipts/${r.receipt_id}`}>{r.receipt_number}</Link> : null], ["Purchase order", r.order_id ? <Link to={`/warehouse/purchase_orders/${r.order_id}`}>{r.order_number}</Link> : null],
+             ["Taken back from lot", r.parent_lot_id ? <Link to={`/warehouse/lots/${r.parent_lot_id}`}>{r.parent_number}</Link> : null], ["Customer return", r.return_number]]],
     ["QA decision", [["Decided by", r.decided_by_name], ["Basis", r.release_basis], ["Reason", r.status_reason]]],
   ],
+  banner: (r) => (r.wrong_zone ? `This lot is ${w(r.status)}, but ${r.location} is not a location for ${w(r.status)} stock. Move it.`
+    : r.status === "quarantine" && r.receipt_status === "received" ? "The delivery of this lot has not been inspected yet; it can be released after that." : null),
+  extra: (r) => <LotLinks rec={r} />,
   steps: [
     { action: "release", label: "Release", primary: true, sign: "Released", done: "Lot released.",
       summary: (r) => `You release ${r.number} (${r.material_name}) for use. With the laboratory on, its approved QC sample is the basis.`,
@@ -76,11 +96,16 @@ const lots: KindSpec = {
       when: (c) => c.rec.status === "quarantine" && c.can("lot.release") },
     { action: "block", label: "Block", sign: "Rejected", done: "Lot blocked.", fields: [reason],
       when: (c) => c.rec.status === "released" && c.can("lot.release") },
-    { action: "issue", label: "Issue", primary: true, done: "Issued.", when: (c) => c.rec.status === "released" && !c.rec.expired && c.can("stock.move"),
-      fields: [qty, { key: "reference", label: "For (batch or order)", type: "text" }] },
-    { action: "return", label: "Return to stock", done: "Returned.", when: (c) => c.can("stock.move"),
+    { action: "issue", label: "Issue", primary: true, done: "Issued.", when: (c) => c.rec.status === "released" && !c.rec.expired && !c.rec.retest_due && Number(c.rec.available) > 0 && c.can("stock.move"),
+      explain: (r) => `${n(r.available)} ${r.unit} available.`,
+      fields: [qty, { key: "reference", label: "For (batch or order)", type: "text" },
+               { key: "reason", label: "Reason, if another lot expires sooner", type: "text", optional: true, hint: "Stock is issued first expiry first. Another order needs a reason, which is kept." }] },
+    { action: "retest", label: "Record a retest", sign: "Approved", done: "New retest date recorded.", when: (c) => !!c.rec.retest_date && ["released", "quarantine"].includes(c.rec.status) && c.can("lot.release"),
+      summary: (r, v) => `You extend the retest date of ${r.number} to ${v.retest_date}.`,
+      fields: [{ key: "retest_date", label: "New retest date", type: "date", hint: "Not after the expiry date." }, { key: "note", label: "Basis (e.g. QC sample and result)", type: "textarea" }] },
+    { action: "return", label: "Return to stock", done: "Returned.", when: (c) => c.can("stock.move") && Number(c.rec.still_out) > 0,
       fields: [qty, { key: "reason", label: "Why", type: "text" }, { key: "reference", label: "Reference", type: "text", optional: true }] },
-    { action: "transfer", label: "Move", done: "Moved.", when: (c) => c.can("stock.move"), fields: [{ key: "location", label: "New location", type: "text" }] },
+    { action: "transfer", label: "Move", done: "Moved.", when: (c) => c.can("stock.move"), fields: [{ key: "location", label: "New location", type: "lookup", lookup: "locations", free: true }] },
     { action: "destroy", label: "Destroy", done: "Destruction recorded.", when: (c) => c.can("stock.move") && c.rec.balance > 0,
       fields: [qty, { key: "reason", label: "Why", type: "text" }, { key: "reference", label: "Certificate", type: "text", optional: true }] },
     { action: "count", label: "Count", done: "Count recorded.", noVersion: true, when: (c) => c.can("stock.count"),
@@ -90,6 +115,7 @@ const lots: KindSpec = {
       fields: [{ key: "count", label: "Number of packs", type: "number", hint: "One random serial number per pack; at most one per pack received." }] },
   ],
   children: [
+    ...lotChildren,
     { key: "movements", title: "Movements",
       columns: [["When", (m) => formatDateTime(m.at, "UTC")], ["What", (m) => <>{w(m.kind)}{m.reference && <div className="hint">{m.reference}</div>}{m.reason && <div className="hint">{m.reason}</div>}</>],
                 ["Quantity", (m) => n(m.quantity)], ["Balance", (m) => n(m.balance_after)], ["By", (m) => m.by_name],
@@ -118,183 +144,39 @@ const lots: KindSpec = {
     { key: "dispatched", title: "Shipped to", columns: [["Order", (d) => d.number], ["Customer", (d) => d.customer], ["Quantity", (d) => n(d.quantity)],
                                                          ["Shipped", (d) => formatDateTime(d.shipped_at, "UTC")]] },
   ],
-  signatureLabel: (m) => ({ released: "Released", rejected: "Rejected or blocked", witnessed: "Witnessed" } as Record<string, string>)[m] ?? m,
+  signatureLabel: (m) => ({ released: "Released", rejected: "Rejected or blocked", witnessed: "Witnessed", approved: "Retest approved" } as Record<string, string>)[m] ?? m,
 };
 
 const dispatches: KindSpec = {
   base: W, plural: "Dispatches", intro: "Customer orders, picked first-expiry-first from released lots and shipped. Shipments tell a recall who received each lot.",
   createLabel: "Enter an order", createPermission: "dispatch.manage", searchHint: "Number or customer",
   create: [{ key: "customer", label: "Customer", type: "text" }, { key: "order_ref", label: "Customer order", type: "text", optional: true },
-           { key: "material_code", label: "Product code", type: "text" }, { key: "quantity", label: "Quantity", type: "number" }],
-  columns: [["Customer", (r) => <>{r.customer}<div className="hint">{r.order_ref}</div></>], ["Product", (r) => r.material_name],
+           { key: "material_code", label: "Product", type: "lookup", lookup: "products" }, { key: "quantity", label: "Quantity", type: "number" }],
+  columns: [["Customer", (r) => <>{r.customer}<div className="hint">{r.sales_order ?? r.order_ref}</div></>], ["Product", (r) => r.material_name],
             ["Quantity", (r) => `${n(r.picked)} of ${n(r.quantity)} ${r.unit} picked`]],
   status: { open: ["open", "warn"], shipped: ["shipped", "good"], cancelled: ["cancelled", "neutral"] },
+  views: [{ key: "in_transit", label: "not confirmed as delivered", test: (r) => r.awaiting_delivery }],
+  flags: (r) => (r.delivery_ok === false ? ["delivery not in order"] : []),
   heading: (r) => r.customer,
   sections: (r, tz) => [["Order", [["Product", `${r.material_code} ${r.material_name}`], ["Quantity", `${n(r.quantity)} ${r.unit}`], ["Customer order", r.order_ref],
-                                   ["Shipped", r.shipped_at ? `${formatDateTime(r.shipped_at, tz)} by ${r.shipped_by_name}` : null], ["Cancelled", r.cancel_reason]]]],
+                                   ["Shipped", r.shipped_at ? `${formatDateTime(r.shipped_at, tz)} by ${r.shipped_by_name}` : null], ["Cancelled", r.cancel_reason],
+                                   ["Sales order", r.sales_order_id ? <Link to={`/warehouse/orders/${r.sales_order_id}`}>{r.sales_order}</Link> : null], ["Customer record", r.customer_id ? <Link to={`/warehouse/customers/${r.customer_id}`}>{r.customer_number}</Link> : null],
+                                   ["Deliver to", r.deliver_to]]],
+    ["Packing and transport", [["Packages", str(r.packages)], ["Packing note", r.pack_note], ["Packed by", r.packed_by_name], ["Carrier", r.carrier], ["Vehicle", r.vehicle], ["Transport conditions", r.transport_note]]],
+    ["Delivery and invoice", [["Delivered on", r.delivered_on], ["Received by", r.delivered_to], ["Complete and in good condition", r.delivery_ok === null || r.delivery_ok === undefined ? null : r.delivery_ok ? "Yes" : "No"], ["Findings", r.delivery_note],
+                              ["Invoice", r.invoice_id ? <Link to={`/warehouse/invoices/${r.invoice_id}`}>{r.invoice_number}</Link> : null]]]],
   stepHint: (r) => (r.gtin && r.status === "open" ? "A serialised product: shipping takes one commissioned serial number per pack." : null),
   steps: [
     { action: "pick", label: "Pick", primary: true, done: "Picked first expiry, first out.", noVersion: true,
       when: (c) => c.rec.status === "open" && Number(c.rec.picked) < Number(c.rec.quantity) && c.can("dispatch.manage") },
-    { action: "ship", label: "Ship", primary: true, done: "Shipped.", when: (c) => c.rec.status === "open" && Number(c.rec.picked) === Number(c.rec.quantity) && c.can("dispatch.manage") },
+    ...dispatchSteps,
     { action: "cancel", label: "Cancel the order", done: "Order cancelled.", fields: [reason], when: (c) => c.rec.status === "open" && c.can("dispatch.manage") },
   ],
-  children: [{ key: "lines", title: "Picked lots", columns: [["Lot", (l) => l.lot_number], ["Expiry", (l) => l.expiry_date], ["Quantity", (l) => n(l.quantity)]] },
+  children: [{ key: "lines", title: "Picked lots", columns: [["Lot", (l) => (l.lot_id ? <Link to={`/warehouse/lots/${l.lot_id}`}>{l.lot_number}</Link> : l.lot_number)], ["Location", (l) => l.location], ["Expiry", (l) => l.expiry_date], ["Quantity", (l) => n(l.quantity)]] },
              { key: "serials", title: "Packs shipped", columns: [["Serial number", (x) => <code>{x.serial}</code>], ["Lot", (x) => x.lot_number]] }],
 };
 
-// ---- production --------------------------------------------------------------------------------------
-const stepColumns: FieldSpec[] = [
-  { key: "instruction", label: "Instruction", type: "text" },
-  { key: "kind", label: "Kind", type: "select", options: [["check", "Check"], ["value", "Value with limits"], ["material", "Dispense a material"]], initial: () => "check" },
-  { key: "unit", label: "Unit", type: "text", optional: true, showIf: (v) => v.kind !== "check" },
-  { key: "min", label: "Lower limit", type: "number", optional: true, showIf: (v) => v.kind === "value" },
-  { key: "max", label: "Upper limit", type: "number", optional: true, showIf: (v) => v.kind === "value" },
-  { key: "material_code", label: "Material code", type: "text", showIf: (v) => v.kind === "material" },
-  { key: "qty", label: "Quantity", type: "number", optional: true, showIf: (v) => v.kind === "material" },
-  { key: "critical", label: "Critical: verified by a second person", type: "check", optional: true, showIf: (v) => v.kind !== "material" },
-];
-
-const mbrs: KindSpec = {
-  base: P, plural: "Master batch records", intro: "How each product is made: approved versions; each batch record is copied from the approved one.",
-  createLabel: "Write a master record", createPermission: "mbr.author", searchHint: "Code or product", openLabel: "Hide retired",
-  create: [{ key: "code", label: "Code", type: "text", hint: "A new version is made when the code exists." }, { key: "product", label: "Product", type: "text" },
-           { key: "batch_size", label: "Batch size", type: "number" }, { key: "unit", label: "Unit", type: "text", initial: () => "packs" },
-           { key: "steps", label: "Steps", type: "rows", columns: stepColumns, addLabel: "Add a step", itemLabel: "Step", hint: "Dispensing steps are always verified by a second person." }],
-  columns: [["Product", (r) => r.product], ["Batch size", (r) => `${n(r.batch_size)} ${r.unit}`], ["Steps", (r) => r.steps_count]],
-  status: { draft: ["draft", "warn"], approved: ["approved", "good"], retired: ["retired", "neutral"] },
-  heading: (r) => r.product, subtitle: (r) => `Written by ${r.author_name}`,
-  sections: (r) => [["Master record", [["Batch size", `${n(r.batch_size)} ${r.unit}`], ["Approved by", r.approved_by_name]]]],
-  steps: [{ action: "approve", label: "Approve", primary: true, sign: "Approved", done: "Approved; the previous version is retired.",
-            summary: (r) => `You approve ${r.number}: batches of ${r.product} are made to it from now on.`,
-            when: (c) => c.rec.status === "draft" && c.can("mbr.approve") && c.rec.author_id !== c.me }],
-  children: [{ key: "steps", title: "Steps", columns: [["No.", (s) => s.seq], ["Instruction", (s) => s.instruction], ["Kind", (s) => w(s.kind)],
-    ["Target or limits", (s) => (s.kind === "material" ? `${s.material_code} ${s.qty ?? ""} ${s.unit ?? ""}` : s.min !== undefined || s.max !== undefined ? `${s.min ?? ""} to ${s.max ?? ""} ${s.unit ?? ""}` : "—")],
-    ["Critical", (s) => (s.critical ? "yes" : "")]] }],
-  signatureLabel: () => "Approved",
-};
-
-const recordFields = (r: Rec): FieldSpec[] => [
-  ...(r.kind === "check" ? [{ key: "confirmed", label: "Done as written", type: "check" as const }] : []),
-  ...(r.kind !== "check" ? [{ key: "value", label: `${r.kind === "material" ? "Quantity dispensed" : "Value"}${r.unit ? ` (${r.unit})` : ""}`, type: "number" as const,
-                              hint: r.kind === "value" && limits(r) ? `Limits ${limits(r)}` : r.target_qty ? `Target ${n(r.target_qty)}` : undefined }] : []),
-  ...(r.kind === "material" ? [{ key: "lot_number", label: `Lot of ${r.material_code}`, type: "text" as const }] : []),
-  { key: "deviation_ref", label: "Deviation number", type: "text", optional: true, hint: "Needed when the value is outside the limits." },
-  { key: "comment", label: "Comment", type: "text", optional: true },
-];
-
-const batches: KindSpec = {
-  base: P, plural: "Batches", intro: "Executed batch records: line clearance by two people, each step by the person who did it, QA release with a signature.",
-  createLabel: "Start a batch", createPermission: "batch.execute", searchHint: "Batch or product",
-  create: [{ key: "mbr_code", label: "Master record code", type: "text" }, { key: "planned_qty", label: "Planned quantity", type: "number", optional: true }],
-  columns: [["Product", (r) => <>{r.product}<div className="hint">{r.mbr_number}</div></>], ["Steps", (r) => `${r.steps_done} of ${r.steps_total}`]],
-  status: { planned: ["line clearance", "warn"], in_progress: ["in progress", "info"], completed: ["awaiting QA", "info"], released: ["released", "good"], rejected: ["rejected", "bad"] },
-  heading: (r) => r.product, subtitle: (r) => `${r.mbr_number}, ${n(r.planned_qty)} ${r.unit}`,
-  sections: (r, tz) => [
-    ["Line clearance", [["Checked by", r.clearance_by_name], ["What was checked", r.clearance_note], ["Verified by", r.clearance_verified_by_name],
-                        ["Started", r.started_at ? formatDateTime(r.started_at, tz) : null]]],
-    ["Completion and release", [["Yield", r.yield_qty !== null ? `${n(r.yield_qty)} ${r.unit}` : null], ["Completed by", r.completed_by_name],
-                                ["Deviations", (r.deviations ?? []).join(", ")], ["Decision", r.release_note], ["By", r.released_by_name]]],
-  ],
-  steps: [
-    { action: "clearance", label: "Record line clearance", primary: true, done: "Line clearance recorded; a second person verifies it.",
-      when: (c) => c.rec.status === "planned" && !c.rec.clearance_by && c.can("batch.execute"),
-      fields: [{ key: "clearance_note", label: "What was checked (previous product, documents, labels, cleanliness)", type: "textarea" }] },
-    { action: "verify_clearance", label: "Verify line clearance and start", primary: true, sign: "Verified", done: "Line clearance verified; the batch has started.",
-      when: (c) => c.rec.status === "planned" && !!c.rec.clearance_by && c.rec.clearance_by !== c.me && c.can("batch.verify") },
-    { action: "complete", label: "Complete the batch", primary: true, done: "Batch completed; waiting for QA.",
-      when: (c) => c.rec.status === "in_progress" && c.can("batch.execute") && (c.children.steps ?? []).every((s) => s.status !== "pending" && (!s.critical || s.status === "verified")),
-      fields: [{ key: "yield_qty", label: "Yield", type: "number" }, { key: "deviations", label: "Other deviations", type: "list", optional: true }] },
-    { action: "release", label: "Release", primary: true, fixed: { release: true }, sign: "Released", done: "Batch released.",
-      summary: (r) => `You certify ${r.number} (${r.product}): the record is complete, its deviations closed and QC approved.`,
-      when: (c) => c.rec.status === "completed" && c.can("batch.release"), fields: [{ key: "release_note", label: "Basis", type: "textarea" }] },
-    { action: "release", label: "Reject", fixed: { release: false }, sign: "Rejected", done: "Batch rejected.",
-      when: (c) => c.rec.status === "completed" && c.can("batch.release"), fields: [{ key: "release_note", label: "Why", type: "textarea" }] },
-  ],
-  children: [
-    { key: "steps", title: "Steps",
-      columns: [["No.", (s) => s.seq], ["Instruction", (s) => <>{s.instruction}{s.critical && <span className="chip chip-warn">critical</span>}</>],
-                ["Recorded", (s) => (s.status === "pending" ? "—" : <>{s.kind === "check" ? "done" : `${n(s.value)} ${s.unit ?? ""}`}{s.lot_number && <div className="hint">lot {s.lot_number}</div>}
-                  {s.within_limits === false && <div className="chip chip-bad">outside {limits(s)}</div>}{s.deviation_ref && <div className="hint">{s.deviation_ref}</div>}</>)],
-                ["By", (s) => s.performed_by_name ?? ""], ["Verified", (s) => s.verified_by_name ?? (s.critical && s.status === "done" ? <span className="chip chip-warn">waiting</span> : "")]],
-      rowSteps: [
-        { action: "record_step", label: "Record", primary: true, done: "Step recorded.", fieldsFor: recordFields, when: () => true,
-          rowWhen: (c, s) => c.rec.status === "in_progress" && s.status === "pending" && c.can("batch.execute")
-            && !(c.children.steps ?? []).some((p) => p.seq < s.seq && p.status === "pending") },
-        { action: "verify_step", label: "Verify", primary: true, noVersion: true, sign: "Verified", done: "Step verified.", when: () => true,
-          summary: (r) => `You checked this step of ${r.number} as it was done.`,
-          rowWhen: (c, s) => c.rec.status === "in_progress" && s.status === "done" && s.critical && s.performed_by !== c.me && c.can("batch.verify") },
-      ] },
-    { key: "samples", title: "QC samples", columns: [["Sample", (s) => s.number], ["Status", (s) => w(s.status)]] },
-  ],
-  signatureLabel: (m) => ({ verified: "Verified", released: "Released", rejected: "Rejected" } as Record<string, string>)[m] ?? m,
-};
-
-const testColumns: FieldSpec[] = [
-  { key: "name", label: "Test", type: "text" }, { key: "method", label: "Method", type: "text", optional: true },
-  { key: "unit", label: "Unit", type: "text", optional: true }, { key: "min", label: "Lower limit", type: "number", optional: true },
-  { key: "max", label: "Upper limit", type: "number", optional: true },
-  { key: "expected", label: "Expected (for a described result)", type: "text", optional: true },
-];
-
-const specs: KindSpec = {
-  base: P, plural: "Specifications", intro: "What each material and product is tested for, with limits; approved versions.",
-  createLabel: "Write a specification", createPermission: "spec.author", searchHint: "Code or subject", openLabel: "Hide retired",
-  create: [{ key: "code", label: "Code", type: "text" }, { key: "subject", label: "For (material or product)", type: "text" },
-           { key: "tests", label: "Tests", type: "rows", columns: testColumns, addLabel: "Add a test", itemLabel: "Test", hint: "Give limits, or the expected description." }],
-  columns: [["For", (r) => r.subject], ["Tests", (r) => r.tests_count]],
-  status: { draft: ["draft", "warn"], approved: ["approved", "good"], retired: ["retired", "neutral"] },
-  heading: (r) => r.subject, subtitle: (r) => `Written by ${r.author_name}`,
-  sections: (r) => [["Specification", [["Approved by", r.approved_by_name]]]],
-  steps: [{ action: "approve", label: "Approve", primary: true, sign: "Approved", done: "Approved; the previous version is retired.",
-            when: (c) => c.rec.status === "draft" && c.can("mbr.approve") && c.rec.author_id !== c.me }],
-  children: [{ key: "tests", title: "Tests", columns: [["Test", (t) => t.name], ["Method", (t) => t.method],
-    ["Limits", (t) => t.expected ?? `${t.min ?? ""} to ${t.max ?? ""} ${t.unit ?? ""}`]] }],
-  signatureLabel: () => "Approved",
-};
-
-const enterFields = (t: Rec): FieldSpec[] => (t.expected
-  ? [{ key: "text_value", label: `${t.name}: what was seen`, type: "text", hint: `Expected: ${t.expected}` }]
-  : [{ key: "value", label: `${t.name}${t.unit ? ` (${t.unit})` : ""}`, type: "number", hint: `Limits ${t.limits}` }]);
-
-const samples: KindSpec = {
-  base: P, plural: "Samples", intro: "QC samples of lots and batches, tested against the approved specification. A result out of specification opens an OOS investigation.",
-  createLabel: "Register a sample", createPermission: "sample.manage", searchHint: "Sample, lot or batch",
-  create: [{ key: "spec_code", label: "Specification code", type: "text" },
-           { key: "source_kind", label: "Sample of", type: "select", options: [["lot", "A lot (delivery)"], ["batch", "A batch"], ["stability", "Stability"], ["other", "Other"]] },
-           { key: "source_ref", label: "Lot or batch number", type: "text" }],
-  columns: [["Of", (r) => `${w(r.source_kind)} ${r.source_ref}`], ["Specification", (r) => r.spec_number],
-            ["Out of specification", (r) => (r.out_of_spec ? <span className="chip chip-bad">{r.out_of_spec}</span> : "—")]],
-  status: { testing: ["testing", "warn"], review: ["awaiting review", "info"], approved: ["approved", "good"], rejected: ["rejected", "bad"] },
-  flags: (r) => (r.open_oos ? ["OOS open"] : []),
-  heading: (r) => `${w(r.source_kind)} ${r.source_ref}`, subtitle: (r, tz) => `${r.spec_number} · sampled ${formatDateTime(r.sampled_at, tz)} by ${r.sampled_by_name}`,
-  banner: (r) => (r.status === "testing" && r.review_note ? `Returned by the reviewer: ${r.review_note}` : null),
-  sections: (r) => [["Review", [["Reviewed by", r.reviewed_by_name], ["Note", r.review_note]]]],
-  steps: [
-    { action: "submit", label: "Submit for review", primary: true, done: "Submitted for review.", when: (c) => c.rec.status === "testing" && c.can("sample.manage") },
-    { action: "return", label: "Return to the analyst", done: "Returned.", fields: [reason], when: (c) => c.rec.status === "review" && c.can("result.review") },
-    { action: "review", label: "Approve", primary: true, fixed: { approve: true }, sign: "Reviewed", done: "Sample approved.",
-      summary: (r) => `You reviewed every result of ${r.number} against ${r.spec_number} and the raw data.`,
-      when: (c) => c.rec.status === "review" && c.can("result.review") && !(c.children.results ?? []).some((x) => x.entered_by === c.me) },
-    { action: "review", label: "Reject", fixed: { approve: false }, sign: "Rejected", done: "Sample rejected.",
-      fields: [{ key: "review_note", label: "Why", type: "textarea" }],
-      when: (c) => c.rec.status === "review" && c.can("result.review") && !(c.children.results ?? []).some((x) => x.entered_by === c.me) },
-  ],
-  children: [
-    { key: "tests", title: "Tests",
-      columns: [["Test", (t) => <>{t.name}<div className="hint">{t.method}</div></>], ["Limits", (t) => t.limits],
-                ["Result", (t) => (t.result ? <>{t.result.value !== null ? n(t.result.value) : t.result.text_value}{!t.result.within_spec && <span className="chip chip-bad">out of specification</span>}</> : "—")]],
-      rowSteps: [{ action: "enter_result", label: "Enter result", primary: true, done: "Result entered.", noVersion: true, when: () => true,
-                   fieldsFor: enterFields, rowWhen: (c, t) => c.rec.status === "testing" && !t.result && c.can("result.enter"),
-                   post: (rec, t, body) => [`/api/v1/production/samples/${rec.id}/enter_result`, { ...body, test_key: t?.key }] }] },
-    { key: "results", title: "All results, including invalidated",
-      columns: [["Test", (r) => r.test_name], ["Result", (r) => (r.value !== null ? n(r.value) : r.text_value)], ["Within", (r) => (r.within_spec ? "yes" : "no")],
-                ["Status", (r) => <>{w(r.status)}{r.invalidated_reason && <div className="hint">{r.invalidated_reason}</div>}{r.oos_number && <div className="hint">{r.oos_number}</div>}</>],
-                ["By", (r) => r.entered_by_name]] },
-  ],
-  signatureLabel: (m) => (m === "reviewed" ? "Results reviewed and approved" : m === "rejected" ? "Rejected" : m),
-};
-
+// ---- laboratory investigations (orders, master records, batches, specifications, samples and reagents are in productionSpecs) ----
 const oos: KindSpec = {
   base: P, plural: "OOS investigations", intro: "Every result out of specification: phase I in the laboratory, phase II when no laboratory cause is found, outcome approved by QA.",
   createLabel: "", createPermission: "never", searchHint: "OOS or sample number",
@@ -349,11 +231,11 @@ const methods: KindSpec = {
   steps: [{ action: "approve", label: "Approve", primary: true, sign: "Approved", done: "Method approved; the previous version is retired.",
             summary: (r) => `You approve ${r.number}, ${r.title}, on the basis of ${r.reference}.`,
             when: (c) => c.rec.status === "draft" && c.can("mbr.approve") && c.rec.author_id !== c.me }],
-  children: [{ key: "specs", title: "Used in", columns: [["Specification", (x) => x.number], ["For", (x) => x.subject], ["Status", (x) => w(x.status)]] }],
+  children: [{ key: "specs", title: "Used in", columns: [["Specification", (x) => x.number], ["For", (x) => x.subject], ["Status", (x) => w(x.status)]] }, documentsChild(true)],
   signatureLabel: () => "Approved",
 };
 
-const CONDITIONS: [string, string][] = [["25C_60RH", "25 °C / 60% RH"], ["30C_65RH", "30 °C / 65% RH"], ["30C_75RH", "30 °C / 75% RH"],
+export const CONDITIONS: [string, string][] = [["25C_60RH", "25 °C / 60% RH"], ["30C_65RH", "30 °C / 65% RH"], ["30C_75RH", "30 °C / 75% RH"],
   ["40C_75RH", "40 °C / 75% RH"], ["5C", "5 °C"], ["minus20C", "−20 °C"], ["other", "Other"]];
 const condition = (r: Rec) => (CONDITIONS.find(([k]) => k === r.condition)?.[1] ?? "") + (r.condition_note ? ` (${r.condition_note})` : "");
 
@@ -362,7 +244,7 @@ const studies: KindSpec = {
   createLabel: "Write a protocol", createPermission: "stability.manage", searchHint: "Study, product or batch", openLabel: "Open studies only",
   create: [
     { key: "product", label: "Product", type: "text" }, { key: "batch_ref", label: "Batch", type: "text" },
-    { key: "spec_code", label: "Specification code", type: "text" },
+    { key: "spec_code", label: "Specification", type: "lookup", lookup: "production/specs" },
     { key: "study_type", label: "Study", type: "select", options: opts("long_term", "intermediate", "accelerated", "ongoing", "in_use", "photostability") },
     { key: "condition", label: "Storage condition", type: "select", options: CONDITIONS },
     { key: "condition_note", label: "Condition", type: "text", showIf: (v) => v.condition === "other" },
@@ -442,9 +324,11 @@ const oot: KindSpec = {
   signatureLabel: () => "Closed",
 };
 
-export const STREAM_C: Record<string, KindSpec> = { materials, lots, dispatches, mbrs, batches, specs, samples, oos, methods, studies, oot };
+export const STREAM_C: Record<string, KindSpec> = { materials, lots, dispatches, ...SUPPLY, mbrs, batches, specs, samples, oos, methods, studies, oot };
 export const WAREHOUSE_KINDS: [string, string, string[]][] = [["materials", "Materials", ["stock.read"]], ["lots", "Lots", ["stock.read"]],
                                                               ["dispatches", "Dispatches", ["stock.read"]], ["verify", "Check a pack", ["stock.read"]]];
+/** Production kinds by themselves: "orders" is a production order here and a sales order in the warehouse. */
+export const PRODUCTION: Record<string, KindSpec> = { orders: productionOrders, mbrs, batches, specs, samples, reagents, oos, methods, studies, oot };
 export const PRODUCTION_KINDS: [string, string, string[]][] = [["batches", "Batches", ["production.read"]], ["mbrs", "Master batch records", ["production.read"]],
   ["samples", "QC samples", ["production.read"]], ["oos", "OOS investigations", ["production.read"]], ["oot", "Out-of-trend results", ["production.read"]],
   ["studies", "Stability studies", ["production.read"]], ["trends", "Process trends", ["production.read"]], ["specs", "Specifications", ["production.read"]],

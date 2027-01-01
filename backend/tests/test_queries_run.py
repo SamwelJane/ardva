@@ -113,8 +113,9 @@ def ids():
 
 
 QUERIES_DIR = Path(__file__).parents[1] / "app/db/queries"
-QUALITY_RECORD_QUERIES = {name for f in ("quality_records.sql", "warehouse.sql", "production.sql", "laboratory.sql", "serials.sql",
-                                          "engineering.sql", "governance.sql", "reports.sql", "migration.sql", "validation.sql")
+QUALITY_RECORD_QUERIES = {name for f in ("quality_records.sql", "warehouse.sql", "production.sql", "production_lab.sql", "laboratory.sql", "serials.sql",
+                                          "engineering.sql", "governance.sql", "reports.sql", "migration.sql", "validation.sql", "supply.sql", "supply_insight.sql", "intelligence.sql",
+                                          "eng_records.sql", "eng_insight.sql", "training_records.sql", "training_insight.sql")
                           for name in re.findall(r"^-- name: (\w+)", (QUERIES_DIR / f).read_text(), re.M)}
 # Inserts whose triggers need a chain of approved parent records: planned with
 # EXPLAIN here (syntax, names and types), and run for real in tests/test_stream_c.py.
@@ -124,14 +125,67 @@ EXPLAIN_ONLY = {"add_movement", "create_lot", "create_batch", "copy_batch_steps"
                 "create_cleaning", "add_monitoring_result", "add_pest_check", "set_kpi_target", "save_kpi_snapshot",
                 "add_system_review", "plan_at_review", "add_alcoa", "create_model", "add_monitoring", "create_import", "create_vmp_item",
                 "create_report", "sync_module_roles", "create_migration_run", "migration_load", "log_api_access", "create_protocol", "add_script",
-                "start_val_run", "record_run_step", "raise_test_deviation"}
+                "start_val_run", "record_run_step", "raise_test_deviation",
+                # the second part of the warehouse: run for real in tests/test_supply_chain.py
+                "propose_source", "set_price", "link_document", "create_receipt", "create_requisition", "add_requisition_line", "add_reservation",
+                "create_purchase_request", "create_purchase_order", "add_purchase_line", "create_quotation", "add_quotation_line",
+                "create_sales_order", "add_sales_line", "add_payment", "create_customer", "create_location",
+                # orders, weighing, corrections, reagents: run for real in tests/test_production_lab.py
+                "create_order", "add_dispensing", "add_reading", "request_step_correction", "add_reconciliation", "add_attachment", "link_production_document",
+                "assign_test", "add_result_reagent", "request_result_correction", "create_reagent",
+                # the third part of engineering: run for real in tests/test_engineering_management.py
+                "add_requirement", "add_part", "add_cleaning_plan", "eng_link_document", "add_certificate", "add_test", "create_impact", "add_labour", "create_permit",
+                "create_area",
+                # training management: run for real in tests/test_training_management.py
+                "create_enrolment", "start_course_attempt", "create_course_effectiveness", "create_training_session", "add_session_person", "create_practical", "add_practical_run",
+                "create_authorisation", "create_waiver", "save_version_impact", "create_sourced_assignment", "create_course", "create_activity", "add_course_item", "add_course_question",
+                "copy_course_items", "copy_course_questions", "copy_activity_needs", "add_activity_need", "add_curriculum_audience", "add_curriculum_course", "add_curriculum_activity",
+                "save_training_profile", "create_training_need", "update_curriculum", "create_retraining_enrolment",
+                # signed: run for real in tests/test_intelligence.py
+                "agree_kpi_definition"}
+
+
+# Engineering's third part: what may be empty, or is only planned with EXPLAIN.
+ENG_OPTIONAL = set("""agent area_id assessment asset_id assigned_to blocks_use calibrated_on certificate_no certificate_ref check_days checklist cleaning_type commissioned_on
+    contractor_id criterion critical criticality criticality_basis due_on event_on every_hours evidence_ref grade hazards hold_hours installed_on intended_use interval_days isolations
+    kind method_ref next_due outside parent_id permit_needed person_id plan_note planned_hours precautions provider_id range_text remark replace_on report_ref requirement_id result role
+    serial_no service_ref sop_ref specification standard_id starts_at task traceable_to uncertainty warranty_until work_order_id worked_on""".split())
+
+
+TRAINING_QUERIES = {name for f in ("training_records.sql", "training_insight.sql") for name in re.findall(r"^-- name: (\w+)", (QUERIES_DIR / f).read_text(encoding="utf-8"), re.M)}
+# Values for the training queries whose parameters mean something else here than in the older parts of the application.
+TRAINING_VALUES = {"answers": "{}", "marks": "{}", "results": "[]", "checklist": "[]", "options": "[]", "questions": "{}", "prerequisites": "{}", "user_ids": "{}", "code": "GMP-1", "number": "TC-1",
+                   "ref": "DEV-1", "count": "1", "score": "4", "row_version": "0", "words": "%gmp%", "tz": "Africa/Nairobi", "open_only": "true", "source": "deviation", "date_from": "2026-01-01",
+                   "date_to": "2026-12-31", "due_date": "2027-03-01", "starts_at": "2027-03-01T08:00:00Z", "ends_at": "2027-03-01T10:00:00Z", "version_no": "1", "text": "Good", "search": None,
+                   "job_document_id": None, "employee_no": None, "responsibilities": None, "started_on": None, "course_code": None, "document_id": None, "type_id": None, "file_id": None}
+TRAINING_FLAGS = {"team_only", "everyone", "late_only", "active", "retrain", "reassess", "include_done"}
 
 
 def value_for(name: str, query: str, ids: dict) -> str | None:
+    if name == "departments":
+        return None
+    if name == "viewer_id":
+        return ids["user"]
+    if name == "retraining_enrolment_id":
+        return None
+    if query in TRAINING_QUERIES:
+        if name in TRAINING_VALUES:
+            return TRAINING_VALUES[name]
+        if name in TRAINING_FLAGS:
+            return "false"
+        if name in ("user_id", "granted_by"):
+            return ids["user"]
+        if name == "status":
+            return "cancelled"
+        if name.endswith("_id") or name == "id":
+            return str(uuid.uuid4())
+        if query in EXPLAIN_ONLY or query.startswith("update_"):  # the rest is only read, and goes in as empty
+            return None
     """SQL literal (or NULL) for a parameter; chosen so every query can run."""
     fixed = {
         "issuer": "https://login.example/t", "client_id": "ardva", "client_secret_enc": "sealed", "trust_mfa": "false",
         "protocol_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4()), "script_id": str(uuid.uuid4()),
+        "late_only": "false", "ref": "DEV-2026-0001", "measures": "Mass, 1 mg to 200 g", "on_hold": "true",
         "words": "%DEV%", "can_read": "true",
         "user_id": ids["user"], "signer_user_id": ids["user"], "granted_by": ids["user"], "created_by": ids["user"],
         "staff_id": ids["staff"], "actor": "Ops Person", "target": "ALPHA", "tenant_id": ids["tenant"], "role_id": ids["role"],
@@ -229,6 +283,13 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
         "reference": None, "subject": "Subject", "batch_size": "1", "phase1": None,
         "phase2": None, "assignable_cause": None, "outcome": None, "code": "QT-CODE", "planned_qty": "1",
         "notified_at": None,
+        # production and laboratory, third part
+        "planned_start": "2027-01-04", "planned_end": "2027-01-06", "line_id": None, "assigned_to": None, "asset_id": None, "yield_deviation": None, "material_code": None,
+        "sample_type": "finished", "sampling_point": None, "priority": "normal", "due_on": "2027-01-31", "keep_until": "2028-01-31", "retained_qty": None, "replicates": None,
+        "corrects": None, "require_production_review": "false", "require_sample_receipt": "false", "require_result_instrument": "false", "mbr_code": "QT-MBR", "gross": None,
+        "tare": None, "units": "{1,2}", "old_value": "1", "new_value": "2", "item": "Tablets", "issued": "10", "used": "9", "sampled": "1", "returned": "0", "destroyed": "0",
+        "receipt_note": "Intact", "reagent_id": str(uuid.uuid4()), "new_text": None, "new_replicates": None, "new_inputs": None, "source_lot": "L-1", "parent_id": None,
+        "preparation": None, "received_on": "2026-12-01", "open_days": "30", "strength": None, "strength_unit": None, "opened_on": "2026-12-02",
         # paper pages
         "page_id": ids.get("page_read"), "book_ref": "Book 9", "page_no": "7", "transcribed_by": ids["user"],
         "read_engine": "tesseract 5", "read_text": "x", "read_confidence": "90", "read_error": None, "paper_line": "1",
@@ -237,10 +298,28 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
         # output, tasks
         "display_name": "Demo Company Alpha", "footer_text": "Form DOC-01", "can_review": "true", "can_approve": "true",
         "can_release": "true",
+        # supply: buying, storing, selling
+        "ids": "{}", "refs": "{B1}", "currency": "KES", "zone": "general", "storage_class": "ambient", "restricted": "false", "capacity": None, "point_id": None,
+        "require_purchase_order": "false", "require_requisition": "false", "require_sales_order": "false", "over_receipt_pct": "5",
+        "min_stock": "1", "reorder_level": "2", "max_stock": "9", "lead_time_days": "14", "manufacturer": "Maker", "unit_price": "1.5",
+        "retest_date": "2029-01-01", "receipt_id": None, "purchase_line_id": None, "unit_cost": None, "containers": None, "manufactured_on": None,
+        "parent_lot_id": None, "requisition_line_id": None, "return_id": None, "order_id": None, "request_id": None, "customer_id": None,
+        "sales_line_id": None, "quotation_id": None, "dispatch_id": None, "delivery_note": "DN-1", "vehicle": None, "arrival_temp": None,
+        "carrier": None, "transport_note": None, "labels_match": "true", "quantity_right": "true", "certificate_received": "true",
+        "transport_right": "true", "inspection_note": None, "needed_on": "2027-01-31", "expected_on": "2027-01-31", "requested_on": "2027-01-31",
+        "terms": "30 days", "licence_no": "L-1", "licence_expiry": None, "payment_days": "30", "approval_basis": "Licence seen", "batch_ref": "B-1", "customer_ref": "",
+        "deliver_to": "Plot 1", "packages": "2", "pack_note": None, "delivered_on": "2026-01-02", "delivered_to": "Store keeper", "delivery_ok": "true",
+        "tax_pct": "16", "amount": "10", "paid_on": "2026-01-02", "count_id": None, "gtin": "09506000134352",
     }
+    if name in ("date_from", "date_to") and query.startswith("report_"):
+        return "2026-01-01" if name == "date_from" else "2026-12-31"
     if name == "status" and query == "set_tenant_status":
         return "suspended"
     overrides = {
+        ("id", "agree_kpi_definition"): str(uuid.uuid4()), ("id", "drop_view"): str(uuid.uuid4()),
+        ("target", "save_view"): "KPI-19", ("kind", "save_view"): "kpi", ("label", "save_view"): "On-time closure", ("source", "record_data_source"): "quality",
+        ("max_age_days", "record_data_source"): "7", ("tables", "ex_last_changes"): "{quality.deviation}", ("warning_value", "agree_kpi_definition"): "95",
+        ("critical_value", "agree_kpi_definition"): "80", ("definition_hash", "agree_kpi_definition"): "a" * 64,
         ("state", "list_documents"): "effective", ("sort", "list_documents"): "changed", ("doc_type", "list_documents"): None,
         ("department_id", "list_documents"): None,
         ("status", "set_version_status"): "in_review", ("status", "set_template_status"): "draft",
@@ -396,6 +475,12 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
         ("code", "create_report"): "RPT-512", ("title", "create_report"): "Monthly QMS performance report",
         ("period_start", "create_report"): "2026-11-01", ("period_end", "create_report"): "2026-11-30", ("content", "create_report"): "{}",
         ("note", "review_report"): None, ("reason", "withdraw_report"): "Wrong month",
+        ("status", "decide_source"): "withdrawn", ("status", "mark_purchase_request"): "ordered", ("since", "sample_approved_since"): "2026-01-01T00:00:00Z",
+        ("kind", "update_customer"): "pharmacy", ("kind", "create_customer"): "pharmacy", ("location", "fill_stocktake"): None,
+        ("kind", "create_mbr"): "manufacturing", ("yield_min_pct", "create_mbr"): "95", ("yield_max_pct", "create_mbr"): "101", ("spec_code", "create_mbr"): None, ("reconcile", "create_mbr"): "[]",
+        ("source_batch_id", "create_batch"): None, ("kind", "create_reagent"): "reagent", ("status", "step_order"): "approved", ("status", "decide_reagent"): "approved",
+        ("status", "decide_step_correction"): "approved", ("status", "decide_result_correction"): "approved", ("subject", "add_attachment"): "batch", ("subject", "attachments"): "batch",
+        ("subject", "link_production_document"): "mbr",
         ("kind", "set_kpi_target"): "min", ("value", "set_kpi_target"): "95", ("signature_id", "set_kpi_target"): None,
     }
     if (name, query) in overrides:
@@ -416,6 +501,8 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
         return "ops@ardva.test"
     if name == "username" and query == "user_for_sign_in":
         return "admin.alpha"
+    if name not in fixed and name in ENG_OPTIONAL:
+        return None
     if name not in fixed:
         raise KeyError(f"no test value for parameter :{name} of {query}")
     return fixed[name]

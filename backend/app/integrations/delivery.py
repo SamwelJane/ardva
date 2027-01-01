@@ -31,6 +31,10 @@ EVENT_TEXT = {
     "batch.released": "Batch {number} was released",
     "batch.rejected": "Batch {number} was rejected",
     "excursion.action": "Monitoring point {point} reached its action limit",
+    "asset.breakdown": "GMP-critical asset {asset} broke down ({number})",
+    "calibration.failed": "GMP-critical asset {asset} was found out of tolerance ({number})",
+    "training.overdue": "{number} training assignments are overdue",
+    "training.need_raised": "Training need {number} was raised and waits for a decision",
     "report.approved": "Report {number} was approved",
     "test": "Test message",
 }
@@ -41,7 +45,7 @@ def signature(secret: str, timestamp: int, body: bytes) -> str:
 
 
 def text_for(event: str, payload: dict, company: str) -> str:
-    words = EVENT_TEXT.get(event, event).format(number=payload.get("number", ""), point=payload.get("point", ""))
+    words = EVENT_TEXT.get(event, event).format(number=payload.get("number", ""), point=payload.get("point", ""), asset=payload.get("asset", ""))
     return f"{company}: {words}. Open Ad Solutions for the details."
 
 

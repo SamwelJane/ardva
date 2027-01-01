@@ -8,7 +8,7 @@ under Administration and Audit trail in the menu.
 A screen whose records belong to another module needs that module on too; if the module it is listed in is off,
 it appears under its own module (Other screens).
 
-Sub-modules with a screen: 64 of 101. The others are listed as "No screen yet" below.
+Sub-modules with a screen: 80 of 101. The others are listed as "No screen yet" below.
 
 ## 1. Document management
 
@@ -58,24 +58,24 @@ Suppliers, receipt, sampling, release, stock, dispensing, sales and distribution
 
 | Sub-module | Menu group: screen |
 | --- | --- |
-| 3.1 Vendor and contractor management | Inbound: Suppliers and contractors (records in Quality management) |
-| 3.2 Material master | Inbound: Material master |
-| 3.3 Goods receipt | Lots and stock: Lots: receipt, quarantine, sampling and release |
-| 3.4 Quarantine and status labels | Lots and stock: Lots: receipt, quarantine, sampling and release |
-| 3.5 Sampling | Lots and stock: Lots: receipt, quarantine, sampling and release |
-| 3.6 Approval, rejection and release | Lots and stock: Lots: receipt, quarantine, sampling and release |
-| 3.7 Stock and storage | Lots and stock: Lots: receipt, quarantine, sampling and release |
-| 3.8 Dispensing and issue to production | No screen yet |
-| 3.9 Finished goods | Lots and stock: Lots: receipt, quarantine, sampling and release |
-| 3.10 Customers | No screen yet |
-| 3.11 Sales orders and invoices | No screen yet |
-| 3.12 Dispatch and distribution records | Sales and distribution: Dispatches |
+| 3.1 Vendor and contractor management | Procurement and suppliers: Suppliers and contractors (records in Quality management) |
+| 3.2 Material master | Materials: Material master |
+| 3.3 Goods receipt | Warehouse: Goods receipts; Procurement and suppliers: Purchase requests; Procurement and suppliers: Purchase orders; Reports and settings: Procedures and settings |
+| 3.4 Quarantine and status labels | Warehouse: Scan a code; Materials: Lots: quarantine, release and issue |
+| 3.5 Sampling | Warehouse: Goods receipts |
+| 3.6 Approval, rejection and release | Materials: Lots: quarantine, release and issue |
+| 3.7 Stock and storage | Overview: Warehouse overview; Warehouse: Locations; Inventory: Stock register; Inventory: Stocktakes; Reports and settings: Reports and forecasts; Reports and settings: Procedures and settings |
+| 3.8 Dispensing and issue to production | Warehouse: Material requisitions; Reports and settings: Procedures and settings |
+| 3.9 Finished goods | Materials: Lots: quarantine, release and issue |
+| 3.10 Customers | Sales: Customers |
+| 3.11 Sales orders and invoices | Sales: Quotations; Sales: Sales orders; Sales: Invoices |
+| 3.12 Dispatch and distribution records | Inventory: Traceability; Sales: Dispatches |
 | 3.13 Customer returns | No screen yet |
-| 3.14 Rejected materials and destruction | No screen yet |
-| 3.15 Controlled substances | Lots and stock: Lots: receipt, quarantine, sampling and release |
-| 3.16 Serialisation and track and trace | Sales and distribution: Serialisation: check a pack |
+| 3.14 Rejected materials and destruction | Materials: Lots: quarantine, release and issue |
+| 3.15 Controlled substances | Materials: Lots: quarantine, release and issue |
+| 3.16 Serialisation and track and trace | Inventory: Traceability; Inventory: Serialisation: check a pack |
 
-Menu: **Inbound** (Suppliers and contractors, Material master); **Lots and stock** (Lots: receipt, quarantine, sampling and release); **Sales and distribution** (Dispatches, Serialisation: check a pack).
+Menu: **Overview** (Warehouse overview); **Warehouse** (Goods receipts, Material requisitions, Locations, Scan a code); **Materials** (Material master, Lots: quarantine, release and issue); **Inventory** (Stock register, Stocktakes, Traceability, Serialisation: check a pack); **Procurement and suppliers** (Suppliers and contractors, Purchase requests, Purchase orders); **Sales** (Customers, Quotations, Sales orders, Dispatches, Invoices); **Reports and settings** (Reports and forecasts, Procedures and settings).
 
 ## 4. Production and QC laboratory
 
@@ -83,93 +83,93 @@ Batch planning and execution, QC testing, release, and process, cleaning and met
 
 | Sub-module | Menu group: screen |
 | --- | --- |
-| 4.1 Production planning | No screen yet |
-| 4.2 Batch record execution | Manufacturing: Batch records and release |
-| 4.3 Line clearance and in-process checks | Manufacturing: Batch records and release |
-| 4.4 Room and equipment status | No screen yet |
-| 4.5 QC samples and tests | QC laboratory: QC samples and results |
-| 4.6 QC results and review | QC laboratory: QC samples and results |
+| 4.1 Production planning | Overview: Overview; Production management: Production schedule; Production management: Production orders; Performance: Procedures and settings |
+| 4.2 Batch record execution | Production management: Batch records and release; Production management: Master batch records; Performance: Reports |
+| 4.3 Line clearance and in-process checks | Production management: Batch records and release; Performance: Process trends |
+| 4.4 Room and equipment status | Laboratory resources: Laboratory instruments |
+| 4.5 QC samples and tests | Overview: Overview; QC laboratory: QC samples and results; QC laboratory: Specifications; Performance: Procedures and settings |
+| 4.6 QC results and review | QC laboratory: QC samples and results; Performance: Reports |
 | 4.7 OOS and OOT | QC laboratory: OOS investigations; QC laboratory: Out-of-trend results |
-| 4.8 Stability studies | QC laboratory: Stability studies |
-| 4.9 Reference standards, reagents and glassware | No screen yet |
-| 4.10 Retention samples | No screen yet |
-| 4.11 Batch release | Manufacturing: Batch records and release |
+| 4.8 Stability studies | QC laboratory: Stability schedule; QC laboratory: Stability studies |
+| 4.9 Reference standards, reagents and glassware | Laboratory resources: Reagents and reference standards |
+| 4.10 Retention samples | QC laboratory: QC samples and results |
+| 4.11 Batch release | Production management: Batch records and release |
 | 4.12 Rework, reprocessing and recovery | No screen yet |
 | 4.13 Process and packaging validation | No screen yet |
 | 4.14 Cleaning validation | No screen yet |
 | 4.15 Hold-time studies | No screen yet |
 | 4.16 Technology transfer and new products | No screen yet |
 | 4.17 Microbiology laboratory | No screen yet |
-| 4.18 Analytical method validation and transfer | Validation: Analytical methods |
+| 4.18 Analytical method validation and transfer | Laboratory resources: Analytical methods |
 | 4.19 Contamination control strategy | No screen yet |
 | 4.20 Aseptic process simulation | No screen yet |
 | 4.21 Sterilisation and filter integrity | No screen yet |
 | 4.22 Closure integrity and visual inspection | No screen yet |
 
-Menu: **Manufacturing** (Batch records and release); **QC laboratory** (QC samples and results, OOS investigations, Out-of-trend results, Stability studies); **Validation** (Analytical methods).
+Menu: **Overview** (Overview); **Production management** (Production schedule, Production orders, Batch records and release, Master batch records); **QC laboratory** (QC samples and results, OOS investigations, Out-of-trend results, Specifications, Stability schedule, Stability studies); **Laboratory resources** (Analytical methods, Reagents and reference standards, Laboratory instruments); **Performance** (Process trends, Reports, Procedures and settings).
 
 ## 5. Facility and engineering
 
-Assets, calibration, qualification, maintenance, reliability, utilities, cleanroom monitoring and premises.
+Assets, calibration, qualification, maintenance, permits, reliability, utilities, cleanroom monitoring and premises.
 
 | Sub-module | Menu group: screen |
 | --- | --- |
 | 5.1 Asset management | Equipment: Assets and status labels |
-| 5.2 Tagging and status labels | Equipment: Assets and status labels |
-| 5.3 Calibration | Equipment: Calibration |
-| 5.4 Equipment qualification | Equipment: Qualification |
-| 5.5 Preventive maintenance and inspections | Maintenance: Work orders |
-| 5.6 Breakdowns and corrective maintenance | Maintenance: Work orders |
-| 5.7 Equipment performance | Maintenance: Equipment performance |
-| 5.8 Batch failures linked to equipment | No screen yet |
-| 5.9 Commissioning and decommissioning | No screen yet |
-| 5.10 Critical utilities | Facilities and utilities: Utilities and environmental monitoring |
-| 5.11 Cleanroom environmental monitoring | Facilities and utilities: Utilities and environmental monitoring |
-| 5.12 Cleaning and disinfection of premises | Facilities and utilities: Cleaning and disinfection |
-| 5.13 Pest control | Facilities and utilities: Pest control |
-| 5.14 Waste management | Facilities and utilities: Waste |
-| 5.15 Tooling and change parts | No screen yet |
+| 5.2 Tagging and status labels | Overview: Scan a label; Equipment: Assets and status labels |
+| 5.3 Calibration | Overview: Calendar; Calibration and qualification: Calibration; Calibration and qualification: Reference standards |
+| 5.4 Equipment qualification | Equipment: Impact assessments; Calibration and qualification: Qualification |
+| 5.5 Preventive maintenance and inspections | Overview: Calendar; Maintenance: Work board; Maintenance: Work orders; Reports and procedures: Procedures |
+| 5.6 Breakdowns and corrective maintenance | Maintenance: Work board; Maintenance: Work orders; Maintenance: Permits to work |
+| 5.7 Equipment performance | Overview: Overview; Equipment: Equipment performance; Reports and procedures: Reports and forecasts |
+| 5.8 Batch failures linked to equipment | Equipment: Impact assessments |
+| 5.9 Commissioning and decommissioning | Equipment: Assets and status labels; Equipment: Impact assessments |
+| 5.10 Critical utilities | Facilities and utilities: Utilities; Facilities and utilities: Utility and environmental monitoring |
+| 5.11 Cleanroom environmental monitoring | Facilities and utilities: Areas; Facilities and utilities: Utility and environmental monitoring |
+| 5.12 Cleaning and disinfection of premises | Hygiene and waste: Cleaning and disinfection |
+| 5.13 Pest control | Hygiene and waste: Pest control |
+| 5.14 Waste management | Hygiene and waste: Waste |
+| 5.15 Tooling and change parts | Equipment: Assets and status labels |
 | 5.16 Temperature mapping and transport validation | No screen yet |
 
-Menu: **Equipment** (Assets and status labels, Calibration, Qualification); **Maintenance** (Work orders, Equipment performance); **Facilities and utilities** (Utilities and environmental monitoring, Cleaning and disinfection, Pest control, Waste).
+Menu: **Overview** (Overview, Calendar, Scan a label); **Equipment** (Assets and status labels, Impact assessments, Equipment performance); **Calibration and qualification** (Calibration, Reference standards, Qualification); **Maintenance** (Work board, Work orders, Permits to work); **Facilities and utilities** (Areas, Utilities, Utility and environmental monitoring); **Hygiene and waste** (Cleaning and disinfection, Pest control, Waste); **Reports and procedures** (Reports and forecasts, Procedures).
 
 ## 6. Data analytics
 
-Dashboards, KPIs, reports, product reviews, system validation, data integrity, AI governance and integrations.
+Intelligence home, dashboards, KPIs, statistics, forecasts, reports, product reviews, system validation, data integrity, AI governance and integrations.
 
 | Sub-module | Menu group: screen |
 | --- | --- |
-| 6.1 Dashboards | Dashboards: Executive; Dashboards: Quality assurance; Dashboards: Manufacturing; Dashboards: Laboratory and QC; Dashboards: Engineering and assets; Dashboards: Maintenance; Dashboards: Reliability; Dashboards: Validation and compliance; Dashboards: Warehouse and supply; Dashboards: AI and models |
-| 6.2 Quality KPIs and management review (QSR) | Quality performance: KPI catalogue; Quality performance: Management reviews (records in Quality management) |
-| 6.3 CQA and process trends | Quality performance: Process trends (records in Production and QC laboratory) |
+| 6.1 Dashboards | Intelligence: Intelligence home; Intelligence: Findings; Intelligence: Ask a question; Operational analytics: Executive; Operational analytics: Quality assurance; Operational analytics: Manufacturing; Operational analytics: Laboratory and QC; Operational analytics: Engineering and assets; Operational analytics: Maintenance; Operational analytics: Reliability; Operational analytics: Validation and compliance; Operational analytics: Warehouse and supply; Operational analytics: AI and models |
+| 6.2 Quality KPIs and management review (QSR) | Intelligence: Intelligence home; Performance management: KPI catalogue; Performance management: Management reviews (records in Quality management) |
+| 6.3 CQA and process trends | AI and advanced analytics: Statistical analysis; AI and advanced analytics: Process trends (records in Production and QC laboratory) |
 | 6.4 Product quality review | No screen yet |
 | 6.5 Computerised system validation | Validation and data integrity: Computerised systems and data integrity; Validation and data integrity: Validation protocols; Validation and data integrity: Test deviations |
 | 6.6 Data integrity programme | Validation and data integrity: Computerised systems and data integrity |
-| 6.7 AI and model governance | Validation and data integrity: AI register |
-| 6.8 Reports and reporting framework | Quality performance: Numbered reports |
-| 6.9 Integrations | Integrations and data: Integrations; Integrations and data: Imports; Integrations and data: Migration loads |
+| 6.7 AI and model governance | AI and advanced analytics: Forecasts; AI and advanced analytics: AI register |
+| 6.8 Reports and reporting framework | Performance management: Numbered reports |
+| 6.9 Integrations | Data and integrations: Data operations; Data and integrations: Imports; Data and integrations: Migration loads; Data and integrations: Integrations |
 | 6.10 Validation master plan and status | Validation and data integrity: Validation master plan |
-| 6.11 KPI dictionary | Quality performance: KPI catalogue |
-| 6.12 Data refresh, quality and access | No screen yet |
+| 6.11 KPI dictionary | Performance management: KPI catalogue |
+| 6.12 Data refresh, quality and access | Data and integrations: Data quality and sources; Data and integrations: Data operations |
 
-Menu: **Dashboards** (Executive, Quality assurance, Manufacturing, Laboratory and QC, Engineering and assets, Maintenance, Reliability, Validation and compliance, Warehouse and supply, AI and models); **Quality performance** (KPI catalogue, Management reviews, Process trends, Numbered reports); **Validation and data integrity** (Computerised systems and data integrity, Validation master plan, Validation protocols, Test deviations, AI register); **Integrations and data** (Integrations, Imports, Migration loads).
+Menu: **Intelligence** (Intelligence home, Findings, Ask a question); **Operational analytics** (Executive, Quality assurance, Manufacturing, Laboratory and QC, Engineering and assets, Maintenance, Reliability, Validation and compliance, Warehouse and supply, AI and models); **Performance management** (KPI catalogue, Management reviews, Numbered reports); **AI and advanced analytics** (Statistical analysis, Process trends, Forecasts, AI register); **Validation and data integrity** (Computerised systems and data integrity, Validation master plan, Validation protocols, Test deviations); **Data and integrations** (Data quality and sources, Data operations, Imports, Migration loads, Integrations).
 
 ## 7. Training and personnel
 
-Training topics, material, schedules, assessments, qualification, and personnel hygiene, gowning and visitors.
+Who must hold which training, courses and sessions, assessments, practical competence and authorisation, employee files, and visitors.
 
 | Sub-module | Menu group: screen |
 | --- | --- |
-| 7.1 Training topics from SOPs | Training programme: My training |
-| 7.2 Training material | No screen yet |
-| 7.3 Training schedule | No screen yet |
-| 7.4 Question banks | Training programme: My training |
-| 7.5 Assessments and automatic marking | Training programme: My training |
-| 7.6 Curricula and qualification by role | Training programme: Curricula by role; Training programme: Qualifications |
-| 7.7 Training records and certificates | Records and effectiveness: Training records |
-| 7.8 Effectiveness and retraining | Records and effectiveness: Effectiveness checks |
-| 7.9 Organisation, job descriptions and delegation | No screen yet |
-| 7.10 Personnel hygiene, health and gowning | No screen yet |
-| 7.11 Visitors, contractors and site access | People and site: Visitors and contractors |
+| 7.1 Training topics from SOPs | Overview: My training; GMP training: SOP training |
+| 7.2 Training material | GMP training: Courses |
+| 7.3 Training schedule | Overview: Training calendar; Training management: Assign training; GMP training: Sessions |
+| 7.4 Question banks | Overview: My training; GMP training: Courses |
+| 7.5 Assessments and automatic marking | Overview: My training; Assessments and effectiveness: Answers to mark |
+| 7.6 Curricula and qualification by role | Training management: Programmes; Training management: Exceptions; Competency management: Competency matrix; Competency management: Practical training; Competency management: Authorisations; Competency management: Activities; Competency management: Qualifications |
+| 7.7 Training records and certificates | Overview: Training overview; Overview: My team; Training management: Training matrix; Employee training records: Employees; Employee training records: Check a certificate; Reports and analytics: Training reports |
+| 7.8 Effectiveness and retraining | Training management: Training needs; Assessments and effectiveness: Effectiveness checks |
+| 7.9 Organisation, job descriptions and delegation | Overview: My team; Competency management: Authorisations; Employee training records: Employees |
+| 7.10 Personnel hygiene, health and gowning | Competency management: Qualifications |
+| 7.11 Visitors, contractors and site access | People on site: Visitors and contractors |
 
-Menu: **Training programme** (My training, Curricula by role, Qualifications); **Records and effectiveness** (Training records, Effectiveness checks); **People and site** (Visitors and contractors).
+Menu: **Overview** (Training overview, My training, My team, Training calendar); **Training management** (Programmes, Training matrix, Assign training, Training needs, Exceptions); **GMP training** (SOP training, Courses, Sessions); **Competency management** (Competency matrix, Practical training, Authorisations, Activities, Qualifications); **Assessments and effectiveness** (Answers to mark, Effectiveness checks); **Employee training records** (Employees, Check a certificate); **Reports and analytics** (Training reports); **People on site** (Visitors and contractors).

@@ -46,9 +46,10 @@ class PersonnelService:
 
     def directory(self, db: Db, p: Principal) -> list[dict]:
         """Names of active people, to choose a person to assess, a visitor's host,
-        an investigator or a CAPA owner. Part of the foundation: no module needed."""
+        an investigator, a CAPA owner, the owner of an asset, or who makes a
+        batch or tests a sample. Part of the foundation: no module needed."""
         if not any(can(p, x) for x in ("training.read", "training.qualify", "visitors.manage", "deviation.triage",
-                                       "capa.manage", "users.read")):
+                                       "capa.manage", "users.read", "asset.manage", "plan.manage", "sample.assign")):
             require(p, "training.read")
         return db.all("people_directory")
 

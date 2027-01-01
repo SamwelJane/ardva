@@ -67,8 +67,8 @@ def world(dbname: str) -> W:
     with WireTxFactory(dbname, "postgres")(Context(tenant_id=x.tenant, actor="Test harness", reason="Set-up")) as db:
         db.sql("UPDATE core.tenant_setting SET mfa_required = false")
     x.admin = first_sign_in(x, "admin.alpha", temp)
-    assert switch_on(x, "warehouse")["roles_added"] == 4
-    assert switch_on(x, "production")["roles_added"] == 5
+    assert switch_on(x, "warehouse")["roles_added"] == 9
+    assert switch_on(x, "production")["roles_added"] == 8
     x.store, x.store_id = person(x, "store.one", "Store One", ["warehouse_operator", "material_controller"])
     x.store2, _ = person(x, "store.two", "Store Two", ["warehouse_operator"])
     x.qa, x.qa_id = person(x, "qa.one", "QA One", ["qa_lot_release", "qa_batch_release"])

@@ -82,6 +82,7 @@ export type DocumentSummary = { total: number; effective: number; retired: numbe
 export type SignatureRow = {
   id?: string; meaning: string; signer_user_id: string; signer_name: string; signer_username: string; signed_at: string;
   record_version: number; reason: string | null;
+  about?: string | null;  // the part of the record that was signed: a step, a correction
 };
 
 export type VersionAction = { name: string; label: string; signature: string | null; needs_reason: boolean };
@@ -153,18 +154,11 @@ export type MyAssignment = {
   version_id: string; document_id: string; overdue: boolean; questions: number;
 };
 export type OpenAssignment = {
-  assignment: MyAssignment & { body: string; change_summary: string; document_title: string; user_id: string };
+  assignment: MyAssignment & { body: string; change_summary: string; document_title: string; user_id: string; source_ref?: string | null; programme?: string | null;
+    version_status?: string; effective_from?: string | null; file_id?: string | null; file_name?: string | null; cancelled_reason?: string | null };
   questions: { id: string; text: string; options: string[] }[];
   pass_mark: number;
 };
-export type Curriculum = {
-  id: string; code: string; name: string; description: string; due_days: number; effectiveness_days: number | null;
-  active: boolean; row_version: number;
-  roles: { link_id: string; role_id: string; role_name: string }[];
-  documents: { link_id: string; document_id: string; number: string; title: string }[];
-};
-export type MatrixRow = { user_id: string; full_name: string; document_id: string; number: string; title: string;
-  version_no: number; status: string; due_date: string; completed_at: string | null; overdue: boolean };
 export type Question = { id: string; sort: number; text: string; options: string[]; correct: number };
 
 export type QualificationType = { id: string; code: string; name: string; description: string; valid_months: number;
@@ -176,9 +170,9 @@ export type Visit = { id: string; visitor_name: string; organisation: string; pu
   areas: "office" | "non_gmp" | "gmp" | "clean"; badge_no: string | null; health_ok: boolean; briefing_given: boolean;
   arrived_at: string; departed_at: string | null; signed_in_by_name: string; signed_out_by_name: string | null };
 export type VisitForm = { health_questions: Record<string, string>; areas: Record<string, string> };
-export type EffectivenessCheck = { id: string; assignment_id: string; user_id: string; full_name: string; number: string;
+export type EffectivenessCheck = { id: string; assignment_id: string | null; enrolment_id?: string | null; criteria?: string | null; user_id: string; full_name: string; number: string;
   title: string; version_no: number; due_date: string; status: "pending" | "effective" | "not_effective";
-  observation: string | null; checked_at: string | null; checked_by_name: string | null; retraining_id: string | null;
+  observation: string | null; checked_at: string | null; checked_by_name: string | null; retraining_id: string | null; retraining_enrolment_id?: string | null;
   row_version: number; due: boolean };
 
 // ---- paper logbook pages ----------------------------------------------------------------

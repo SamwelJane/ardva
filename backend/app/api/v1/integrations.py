@@ -14,7 +14,8 @@ from app.api.deps import Services, services, token
 
 router = APIRouter(prefix="/api/v1/integrations", tags=["integrations"])
 Event = Literal["deviation.reported", "deviation.critical", "deviation.closed", "batch.released", "batch.rejected",
-                "excursion.action", "report.approved"]
+                "excursion.action", "asset.breakdown", "calibration.failed", "report.approved",
+                "training.overdue", "training.need_raised"]
 
 
 class KeyIn(s.Model):

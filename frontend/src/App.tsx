@@ -1,3 +1,4 @@
+import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, onSignedOut } from "./api/client";
 import type { Me, Stage } from "./api/types";
@@ -18,17 +19,30 @@ import { ChangePassword, MfaEnrol, MfaVerify, SignIn } from "./pages/auth";
 import { DocumentPage } from "./pages/DocumentPage";
 import { Documents } from "./pages/Documents";
 import { LogbookPage, LogbookTemplates, Logbooks } from "./pages/Logbooks";
-import { Curricula, MyTraining, TrainingAssignment, TrainingMatrix } from "./pages/Training";
+import { TrainingAssignment } from "./pages/Training";
+import { AssignTraining, DocumentTraining, PersonFile, ProgrammePage, Programmes, TrainingPeople } from "./pages/TrainingAdmin";
+import { CompetencyMatrix, TrainingCalendar, TrainingMatrix, TrainingOverview, TrainingReports } from "./pages/TrainingInsight";
+import { CertificateCheck, CoursePlayer, MarkAttempt, Marking, MyTeam, MyTraining } from "./pages/TrainingWork";
+import { TRAINERS } from "./lib/modules";
+import { TRAINING } from "./pages/trainingSpecs";
 import { EffectivenessChecks, Qualifications, Visitors } from "./pages/Personnel";
 import { PaperPage } from "./pages/PaperPages";
 import { CapaPage, Capas, DeviationPage, Deviations } from "./pages/Quality";
 import { QualityList, QualityRecord } from "./pages/QualityRecords";
 import { SPECS } from "./pages/qualitySpecs";
-import { STREAM_C } from "./pages/streamCSpecs";
+import { PRODUCTION, STREAM_C } from "./pages/streamCSpecs";
+import { Instruments, ProductionOverview, ProductionReports, ProductionSchedule, ProductionSettings, StabilitySchedule } from "./pages/ProductionPages";
 import { CheckPack, ProcessTrends } from "./pages/StreamCPages";
+import { ProceduresAndSettings, ScanCode, StockRegister, Traceability, WarehouseOverview, WarehouseReports } from "./pages/SupplyPages";
 import { ENG } from "./pages/engSpecs";
 import { Reliability } from "./pages/EngPages";
-import { DASHBOARD_LIST, DashboardPage, KpiCatalogue, KpiDetail } from "./pages/Analytics";
+import { EngineeringCalendar, EngineeringOverview, EngineeringProcedures, EngineeringReports, EngineeringScan, Utilities, WorkBoard } from "./pages/EngInsight";
+import { DASHBOARD_LIST, DashboardPage, KpiDetail } from "./pages/Analytics";
+import { DataOperationsPage, DataQualityPage } from "./pages/DataTrust";
+import { ForecastsPage } from "./pages/Forecasts";
+import { AskPage, InsightsPage, IntelligenceHome } from "./pages/Intelligence";
+import { KpiCatalogue } from "./pages/KpiScorecard";
+import { StatisticsPage } from "./pages/Statistics";
 import { Integrations } from "./pages/Integrations";
 import { VAL } from "./pages/valSpecs";
 import { ValidationRun } from "./pages/ValidationRun";
@@ -100,8 +114,14 @@ function Pages() {
   if (path === "/help") return <Help />;
   if (path === "/find") return <Find />;
   if (me.modules.some((m) => m.code === "analytics") && can("analytics.read")) {
-    if (path === "/modules/analytics" || path === "/modules/analytics/executive") return <DashboardPage key="executive" code="executive" />;
+    if (path === "/modules/analytics") return <IntelligenceHome />;
+    if (path === "/modules/analytics/insights") return <InsightsPage />;
+    if (path === "/modules/analytics/ask") return <AskPage />;
     if (path === "/modules/analytics/kpis") return <KpiCatalogue />;
+    if (path === "/modules/analytics/statistics") return <StatisticsPage />;
+    if (path === "/modules/analytics/forecasts") return <ForecastsPage />;
+    if (path === "/modules/analytics/data-quality") return <DataQualityPage />;
+    if (path === "/modules/analytics/operations") return <DataOperationsPage />;
     if (path === "/modules/analytics/integrations") return <Integrations />;
     const dash = path.startsWith("/modules/analytics/") ? path.split("/")[3] : "";
     if (DASHBOARD_LIST.some(([c]) => c === dash)) return <DashboardPage key={dash} code={dash} />;
@@ -139,9 +159,36 @@ function Pages() {
   if (qualityOn && path === `/modules/quality/${qKind}` && SPECS[qKind]) return <QualityList key={qKind} kind={qKind} />;
   if (qualityOn && path.startsWith("/quality/") && SPECS[qKind]) return <QualityRecord key={path} kind={qKind} id={path.split("/")[3]} />;
   if (path === "/modules/production/trends" && me.modules.some((m) => m.code === "production")) return <ProcessTrends />;
-  if (path === "/modules/warehouse/verify" && me.modules.some((m) => m.code === "warehouse")) return <CheckPack />;
-  if (path === "/modules/engineering/reliability" && me.modules.some((m) => m.code === "engineering")) return <Reliability />;
-  for (const [mod, first, specs] of [["warehouse", "lots", STREAM_C], ["production", "batches", STREAM_C], ["engineering", "assets", ENG]] as const) {
+  if (path.startsWith("/modules/production") && me.modules.some((m) => m.code === "production") && can("production.read")) {
+    if (path === "/modules/production") return <ProductionOverview />;
+    if (path === "/modules/production/schedule") return <ProductionSchedule />;
+    if (path === "/modules/production/stability") return <StabilitySchedule />;
+    if (path === "/modules/production/instruments") return <Instruments />;
+    if (path === "/modules/production/reports") return <ProductionReports />;
+    if (path === "/modules/production/procedures") return <ProductionSettings />;
+  }
+  if (path.startsWith("/modules/warehouse") && me.modules.some((m) => m.code === "warehouse") && can("stock.read")) {
+    if (path === "/modules/warehouse") return <WarehouseOverview />;
+    if (path === "/modules/warehouse/verify") return <CheckPack />;
+    if (path === "/modules/warehouse/stock") return <StockRegister />;
+    if (path === "/modules/warehouse/trace") return <Traceability key={full} />;
+    if (path === "/modules/warehouse/reports") return <WarehouseReports />;
+    if (path === "/modules/warehouse/scan") return <ScanCode />;
+    if (path === "/modules/warehouse/procedures") return <ProceduresAndSettings />;
+  }
+  if (path.startsWith("/modules/engineering") && me.modules.some((m) => m.code === "engineering")) {
+    if (path === "/modules/engineering/reliability") return <Reliability />;
+    if (can("eng.read")) {
+      if (path === "/modules/engineering") return <EngineeringOverview />;
+      if (path === "/modules/engineering/calendar") return <EngineeringCalendar />;
+      if (path === "/modules/engineering/board") return <WorkBoard />;
+      if (path === "/modules/engineering/utilities") return <Utilities />;
+      if (path === "/modules/engineering/reports") return <EngineeringReports />;
+      if (path === "/modules/engineering/scan") return <EngineeringScan />;
+      if (path === "/modules/engineering/procedures") return <EngineeringProcedures />;
+    }
+  }
+  for (const [mod, first, specs] of [["warehouse", "lots", STREAM_C], ["production", "batches", PRODUCTION], ["engineering", "assets", ENG]] as const) {
     if (!me.modules.some((m) => m.code === mod)) continue;
     const parts = path.split("/");
     if (path === `/modules/${mod}`) return <QualityList key={first} kind={first} specs={specs} />;
@@ -154,8 +201,27 @@ function Pages() {
   if (qualityOn && path.startsWith("/deviations/")) return <DeviationPage key={path} id={path.split("/")[2]} />;
   const trainingOn = me.modules.some((m) => m.code === "training");
   if (trainingOn && path === "/modules/training") return <MyTraining />;
-  if (trainingOn && path === "/modules/training/curricula" && can("training.read")) return <Curricula />;
-  if (trainingOn && path === "/modules/training/matrix" && can("training.read")) return <TrainingMatrix />;
+  if (trainingOn) {
+    // The server narrows each of these to the people somebody may see: by permission, as their supervisor, or oneself.
+    const pages: Record<string, () => React.ReactNode> = { overview: TrainingOverview, team: MyTeam, calendar: TrainingCalendar, matrix: TrainingMatrix, competence: CompetencyMatrix, reports: TrainingReports, people: TrainingPeople,
+      documents: DocumentTraining, marking: Marking, certificates: CertificateCheck };
+    const [, first, second, third] = path.split("/");
+    // open to everybody: their own team, dates, exceptions and records; the rest needs a part in training
+    const part = TRAINERS.some(can) || can("training.assess") || can("training.effect");
+    const closed = !part && (third === "marking" || ["overview", "matrix", "competence", "reports", "people", "documents", "courses", "sessions", "activities"].includes(third));
+    const Page = first === "modules" && second === "training" && !closed ? pages[third] : undefined;
+    if (Page) return <Page />;
+    if (path === "/modules/training/curricula" && can("training.read")) return <Programmes />;
+    if (path === "/modules/training/assign" && can("training.manage")) return <AssignTraining key={full} />;
+    if (first === "modules" && second === "training" && !closed && TRAINING[third]) return <QualityList key={third} kind={third} specs={TRAINING} />;
+    if (first === "training" && third) {
+      if (second === "people") return <PersonFile key={path} id={third} />;
+      if (second === "programmes") return <ProgrammePage key={path} id={third} />;
+      if (second === "enrolments") return <CoursePlayer key={path} id={third} />;
+      if (second === "attempts") return <MarkAttempt key={path} id={third} />;
+      if (TRAINING[second]) return <QualityRecord key={path} kind={second} id={third} specs={TRAINING} />;
+    }
+  }
   if (trainingOn && path === "/modules/training/qualifications" && can("training.read")) return <Qualifications />;
   if (trainingOn && path === "/modules/training/effectiveness" && can("training.read")) return <EffectivenessChecks />;
   if (trainingOn && path === "/modules/training/visitors" && can("visitors.manage")) return <Visitors />;

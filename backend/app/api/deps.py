@@ -22,9 +22,12 @@ from app.services.tasks import TaskService
 from app.services.paper import PaperPageService
 from app.services.personnel import PersonnelService
 from app.services.quality import QualityService
+from app.services.analysis import AnalysisService
 from app.services.analytics import AnalyticsService
 from app.services.engineering import EngineeringService
+from app.services.data_trust import DataTrustService
 from app.services.governance import GovernanceService
+from app.services.intelligence import IntelligenceService
 from app.services.reports import ReportService
 from app.services.migration import MigrationService
 from app.services.integrations import IntegrationService
@@ -33,6 +36,7 @@ from app.services.production import ProductionService
 from app.services.quality_records import QualityRecordsService
 from app.services.warehouse import WarehouseService
 from app.services.training import TrainingService
+from app.services.training_records import TrainingRecordsService
 from app.services.platform import PlatformService
 from app.services.sso import SsoService
 
@@ -56,6 +60,7 @@ class Services:
     documents: DocumentService
     logbooks: LogbookService
     training: TrainingService
+    training_records: TrainingRecordsService
     personnel: PersonnelService
     paper: PaperPageService
     quality: QualityService
@@ -64,6 +69,9 @@ class Services:
     production: ProductionService
     engineering: EngineeringService
     analytics: AnalyticsService
+    intelligence: IntelligenceService
+    analysis: AnalysisService
+    data_trust: DataTrustService
     governance: GovernanceService
     reports: ReportService
     migration: MigrationService

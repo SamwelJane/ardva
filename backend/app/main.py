@@ -10,8 +10,8 @@ from fastapi.responses import JSONResponse
 
 from app.api import ext
 from app.api.deps import Services
-from app.api.v1 import (admin, sso, analytics, auth, documents, engineering, governance, output, overview, paper, personnel, platform, production, quality, reports, migration, integrations, validation,
-                        quality_records, training, warehouse)
+from app.api.v1 import (admin, sso, analytics, auth, documents, engineering, governance, intelligence, output, overview, paper, personnel, platform, production, quality, reports, migration, integrations, validation,
+                        quality_records, training, training_records, warehouse)
 from app.core.config import CLIENT_HEADER, Settings
 from app.db.base import TxFactory
 from app.domain.errors import DomainError
@@ -28,9 +28,12 @@ from app.services.tasks import TaskService
 from app.services.paper import PaperPageService
 from app.services.personnel import PersonnelService
 from app.services.quality import QualityService
+from app.services.analysis import AnalysisService
 from app.services.analytics import AnalyticsService
 from app.services.engineering import EngineeringService
+from app.services.data_trust import DataTrustService
 from app.services.governance import GovernanceService
+from app.services.intelligence import IntelligenceService
 from app.services.reports import ReportService
 from app.services.migration import MigrationService
 from app.services.integrations import IntegrationService
@@ -39,6 +42,7 @@ from app.services.production import ProductionService
 from app.services.quality_records import QualityRecordsService
 from app.services.warehouse import WarehouseService
 from app.services.training import TrainingService
+from app.services.training_records import TrainingRecordsService
 from app.services.platform import PlatformService
 from app.services.sso import SsoService
 
@@ -69,6 +73,9 @@ def build_services(settings: Settings, app_tx: TxFactory, platform_tx: TxFactory
     users.on_role_added.append(training_service.sync_user)
     personnel_service = PersonnelService(auth_service, signatures)
     training_service.on_completed.append(personnel_service.schedule_check)
+    training_records = TrainingRecordsService(auth_service, signatures)
+    training_records.training = training_service
+    training_records.on_completed.append(personnel_service.schedule_check)
     quality_service = QualityService(auth_service, signatures)
     records_service = QualityRecordsService(auth_service, signatures)
     warehouse_service = WarehouseService(auth_service, signatures)
@@ -84,12 +91,14 @@ def build_services(settings: Settings, app_tx: TxFactory, platform_tx: TxFactory
         roles=RoleService(), org=OrgService(), company_settings=SettingsService(), signatures=signatures,
         modules=ModuleService(auth_service, signatures), numbering=NumberingService(), support=SupportService(),
         audit=AuditService(), files=files, paper=PaperPageService(auth_service, signatures, files),
-        documents=docs, logbooks=LogbookService(auth_service, signatures), training=training_service,
+        documents=docs, logbooks=LogbookService(auth_service, signatures), training=training_service, training_records=training_records,
         personnel=personnel_service,
-        output=OutputService(), overview=OverviewService(), tasks=TaskService(quality_service, records_service, [warehouse_service, production_service, engineering_service, governance_service, validation_service]),
+        output=OutputService(), overview=OverviewService(), tasks=TaskService(quality_service, records_service, [warehouse_service, production_service, engineering_service, governance_service, validation_service, training_records]),
         quality=quality_service,
         quality_records=records_service, warehouse=warehouse_service, production=production_service,
         engineering=engineering_service, analytics=analytics_service,
+        intelligence=IntelligenceService(auth_service, signatures, analytics_service), analysis=AnalysisService(analytics_service),
+        data_trust=DataTrustService(analytics_service),
         governance=governance_service, reports=ReportService(auth_service, signatures, analytics_service),
         migration=MigrationService(auth_service, signatures), integrations=IntegrationService(box), validation=validation_service,
     )
@@ -146,6 +155,7 @@ def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None
     app.include_router(admin.router)
     app.include_router(documents.router)
     app.include_router(training.router)
+    app.include_router(training_records.router)
     app.include_router(personnel.router)
     app.include_router(paper.router)
     app.include_router(quality.router)
@@ -154,6 +164,7 @@ def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None
     app.include_router(production.router)
     app.include_router(engineering.router)
     app.include_router(analytics.router)
+    app.include_router(intelligence.router)
     app.include_router(governance.router)
     app.include_router(reports.router)
     app.include_router(migration.router)

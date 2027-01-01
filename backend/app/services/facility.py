@@ -41,6 +41,8 @@ class FacilityMixin:
     _version: Any
     _bad: Any
     _asset: Any
+    _deviation: Any
+    _contractor: Any
 
     def fac_setup(self) -> tuple[dict, dict]:
         creators = {"points": self._create_point, "cleanings": self._create_cleaning, "stations": self._create_station,
@@ -92,7 +94,7 @@ class FacilityMixin:
         db.set_reason("Monitoring point set up")
         out = db.must("create_point", number=code, name=data["name"].strip(), area=data["area"].strip(), grade=data["grade"],
                       kind=data["kind"], unit=data["unit"].strip(), direction=direction, frequency_days=data["frequency_days"],
-                      asset_id=asset, user_id=p.user_id, **limits)
+                      asset_id=asset, area_id=data.get("area_id"), user_id=p.user_id, **limits)
         db.set_reason(None)
         return out
 
@@ -104,7 +106,7 @@ class FacilityMixin:
         sampled = data.get("sampled_at") or dt.datetime.now(dt.timezone.utc)
         db.set_reason(f"Reading recorded at {rec['code']}")
         out = db.must("add_monitoring_result", record_id=rec["id"], sampled_at=sampled, value=data["value"],
-                      comment=(data.get("comment") or "").strip() or None, user_id=p.user_id)
+                      comment=(data.get("comment") or "").strip() or None, source="manual", user_id=p.user_id)
         db.set_reason(None)
         return out
 
@@ -118,7 +120,7 @@ class FacilityMixin:
         p = state.principal
         require(p, "em.assess")
         r = self._result(db, rec, data)
-        deviation = (data.get("deviation_ref") or "").strip().upper() or None
+        deviation = self._deviation(db, data)
         if r["level"] == "action" and not deviation:
             raise self._bad("deviation_ref", "An action-level excursion is a deviation: give its number.", "deviation_needed")
         return self._step(db, "assess_excursion", f"Excursion at {rec['code']} assessed", child_id=r["id"], record_id=rec["id"],
@@ -189,7 +191,7 @@ class FacilityMixin:
             raise self._bad("kind", "No poison bait inside GMP areas: use a trap.")
         db.set_reason("Pest control station set up")
         out = db.must("create_station", number=code, location=data["location"].strip(), kind=data["kind"], zone=data["zone"],
-                      user_id=p.user_id)
+                      check_days=data.get("check_days"), area_id=data.get("area_id"), user_id=p.user_id)
         db.set_reason(None)
         return out
 
@@ -201,7 +203,7 @@ class FacilityMixin:
             raise self._bad("action", "Record the action taken for high activity.")
         db.set_reason(f"Pest control check at {rec['code']}")
         out = db.must("add_pest_check", record_id=rec["id"], activity=data["activity"], count=data.get("count"), action=action,
-                      user_id=p.user_id)
+                      contractor_id=self._contractor(db, data.get("contractor_id")), report_ref=(data.get("report_ref") or "").strip() or None, user_id=p.user_id)
         db.set_reason(None)
         return out
 
@@ -227,8 +229,10 @@ class FacilityMixin:
         note = (data.get("consignment_note") or "").strip() or None
         if rec["category"] not in ("general", "recyclable") and not note:
             raise self._bad("consignment_note", "This waste leaves with its consignment note: give its number.", "consignment_needed")
+        contractor_id = self._contractor(db, data.get("contractor_id"))
+        name = next((c["label"] for c in db.all("choose_contractors") if str(c["id"]) == str(contractor_id)), None) if contractor_id else None
         return self._step(db, "hand_over_waste", "Waste handed to the contractor", record_id=rec["id"], row_version=self._version(rec, data),
-                          user_id=p.user_id, contractor=self._text(data, "contractor", "The contractor", 2), consignment_note=note)
+                          user_id=p.user_id, contractor=name or self._text(data, "contractor", "The contractor", 2), contractor_id=contractor_id, consignment_note=note)
 
     def _waste_close(self, db, state, rec, data, pending):
         p = state.principal

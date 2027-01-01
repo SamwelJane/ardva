@@ -4,12 +4,12 @@
 SELECT coalesce(max(version), 0) + 1 FROM prod.mbr WHERE code = :code
 
 -- name: create_mbr
-INSERT INTO prod.mbr (code, version, product, batch_size, unit, steps, author_id)
-VALUES (:code, :version, :product, :batch_size, :unit, CAST(:steps AS jsonb), :author_id)
+INSERT INTO prod.mbr (code, version, product, batch_size, unit, steps, author_id, kind, yield_min_pct, yield_max_pct, spec_code, reconcile)
+VALUES (:code, :version, :product, :batch_size, :unit, CAST(:steps AS jsonb), :author_id, :kind, :yield_min_pct, :yield_max_pct, :spec_code, CAST(:reconcile AS jsonb))
 RETURNING id, number
 
 -- name: list_mbrs
-SELECT m.id, m.number, m.code, m.version, m.product, m.batch_size, m.unit, m.status, u.full_name AS author_name, m.author_id,
+SELECT m.id, m.number, m.code, m.version, m.product, m.batch_size, m.unit, m.status, m.kind, u.full_name AS author_name, m.author_id,
        jsonb_array_length(m.steps) AS steps_count
   FROM prod.mbr m JOIN core.app_user u ON u.id = m.author_id
  WHERE (NOT CAST(:open_only AS boolean) OR m.status <> 'retired')
@@ -34,28 +34,39 @@ UPDATE prod.mbr SET status = 'approved', approved_by = :user_id, signature_id = 
 RETURNING row_version
 
 -- name: create_batch
-INSERT INTO prod.batch (number, mbr_id, planned_qty, created_by) VALUES (:number, :mbr_id, :planned_qty, :created_by)
+INSERT INTO prod.batch (number, mbr_id, planned_qty, created_by, order_id, source_batch_id, planned_start, planned_end, line_id, assigned_to)
+VALUES (:number, :mbr_id, :planned_qty, :created_by, :order_id, :source_batch_id, :planned_start, :planned_end, :line_id, :assigned_to)
 RETURNING id, number
 
 -- name: copy_batch_steps
-INSERT INTO prod.batch_step (batch_id, seq, instruction, kind, unit, min_value, max_value, material_code, target_qty, critical)
-SELECT :batch_id, (s ->> 'seq')::int, s ->> 'instruction', s ->> 'kind', s ->> 'unit', (s ->> 'min')::numeric,
-       (s ->> 'max')::numeric, s ->> 'material_code', (s ->> 'qty')::numeric, coalesce((s ->> 'critical')::boolean, false)
-  FROM prod.mbr m, jsonb_array_elements(m.steps) s WHERE m.id = :mbr_id
+-- Material quantities follow the size of the batch: target x planned quantity / batch size of the master record. The tolerance gives the limits.
+INSERT INTO prod.batch_step (batch_id, seq, instruction, kind, unit, min_value, max_value, material_code, target_qty, critical, stage, equipment, readings, every_minutes)
+SELECT b.id, (s ->> 'seq')::int, s ->> 'instruction', s ->> 'kind', s ->> 'unit',
+       CASE WHEN s ? 'tolerance' THEN round(q.target * (1 - (s ->> 'tolerance')::numeric / 100), 4) WHEN s ->> 'kind' = 'material' THEN (s ->> 'min')::numeric * q.scale ELSE (s ->> 'min')::numeric END,
+       CASE WHEN s ? 'tolerance' THEN round(q.target * (1 + (s ->> 'tolerance')::numeric / 100), 4) WHEN s ->> 'kind' = 'material' THEN (s ->> 'max')::numeric * q.scale ELSE (s ->> 'max')::numeric END,
+       s ->> 'material_code', q.target, coalesce((s ->> 'critical')::boolean, false), s ->> 'stage', s ->> 'equipment', (s ->> 'readings')::smallint, (s ->> 'every_minutes')::smallint
+  FROM prod.batch b JOIN prod.mbr m ON m.id = b.mbr_id, jsonb_array_elements(m.steps) s
+       CROSS JOIN LATERAL (SELECT b.planned_qty / m.batch_size AS scale, round((s ->> 'qty')::numeric * b.planned_qty / m.batch_size, 3) AS target) q
+ WHERE b.id = :batch_id
 RETURNING id
 
 -- name: list_batches
-SELECT b.id, b.number, m.number AS mbr_number, m.product, b.planned_qty, m.unit, b.status, b.created_by, b.completed_by,
+SELECT b.id, b.number, m.number AS mbr_number, m.product, m.kind, b.planned_qty, m.unit, b.status, b.created_by, b.completed_by, b.planned_start, b.planned_end, a.number AS line,
+       o.number AS order_number, b.hold_reason IS NOT NULL AS on_hold, b.reviewed_by, b.yield_pct,
+       b.status IN ('planned', 'in_progress') AND coalesce(b.planned_end < current_date OR (b.status = 'planned' AND b.planned_start < current_date), false) AS overdue,
        (SELECT count(*) FROM prod.batch_step s WHERE s.batch_id = b.id AND s.status <> 'pending') AS steps_done,
        (SELECT count(*) FROM prod.batch_step s WHERE s.batch_id = b.id) AS steps_total
-  FROM prod.batch b JOIN prod.mbr m ON m.id = b.mbr_id
+  FROM prod.batch b JOIN prod.mbr m ON m.id = b.mbr_id LEFT JOIN eng.asset a ON a.id = b.line_id LEFT JOIN prod.production_order o ON o.id = b.order_id
  WHERE (NOT CAST(:open_only AS boolean) OR b.status NOT IN ('released', 'rejected'))
    AND (CAST(:search AS text) IS NULL OR b.number ILIKE '%' || CAST(:search AS text) || '%'
-        OR m.product ILIKE '%' || CAST(:search AS text) || '%')
+        OR m.product ILIKE '%' || CAST(:search AS text) || '%' OR o.number ILIKE '%' || CAST(:search AS text) || '%')
  ORDER BY b.number DESC LIMIT 500
 
 -- name: get_batch
-SELECT b.*, m.number AS mbr_number, m.product, m.unit, m.batch_size, uc.full_name AS created_by_name,
+SELECT b.*, m.number AS mbr_number, m.product, m.unit, m.batch_size, m.kind, m.yield_min_pct, m.yield_max_pct, m.spec_code, m.reconcile, m.status AS mbr_status,
+       o.number AS order_number, a.number AS line, a.name AS line_name, src.number AS source_number, src.status AS source_status, uas.full_name AS assigned_to_name,
+       uh.full_name AS held_by_name, urv.full_name AS reviewed_by_name, b.hold_reason IS NOT NULL AS on_hold,
+       b.status IN ('planned', 'in_progress') AND coalesce(b.planned_end < current_date OR (b.status = 'planned' AND b.planned_start < current_date), false) AS overdue, uc.full_name AS created_by_name,
        ucl.full_name AS clearance_by_name, ucv.full_name AS clearance_verified_by_name, ucp.full_name AS completed_by_name,
        ur.full_name AS released_by_name
   FROM prod.batch b JOIN prod.mbr m ON m.id = b.mbr_id
@@ -64,14 +75,21 @@ SELECT b.*, m.number AS mbr_number, m.product, m.unit, m.batch_size, uc.full_nam
   LEFT JOIN core.app_user ucv ON ucv.id = b.clearance_verified_by
   LEFT JOIN core.app_user ucp ON ucp.id = b.completed_by
   LEFT JOIN core.app_user ur ON ur.id = b.released_by
+  LEFT JOIN prod.production_order o ON o.id = b.order_id LEFT JOIN eng.asset a ON a.id = b.line_id LEFT JOIN prod.batch src ON src.id = b.source_batch_id
+  LEFT JOIN core.app_user uas ON uas.id = b.assigned_to LEFT JOIN core.app_user uh ON uh.id = b.held_by LEFT JOIN core.app_user urv ON urv.id = b.reviewed_by
  WHERE b.id = :record_id
 
 -- name: batch_steps
 SELECT s.id, s.seq, s.instruction, s.kind, s.unit, s.min_value, s.max_value, s.material_code, s.target_qty, s.critical,
        s.status, s.value, s.lot_number, s.confirmed, s.within_limits, s.deviation_ref, s.comment, s.performed_by,
        up.full_name AS performed_by_name, s.performed_at, s.verified_by, uv.full_name AS verified_by_name, s.verified_at,
-       s.row_version
-  FROM prod.batch_step s LEFT JOIN core.app_user up ON up.id = s.performed_by LEFT JOIN core.app_user uv ON uv.id = s.verified_by
+       s.row_version, s.stage, s.equipment, s.readings, s.every_minutes, a.number AS asset_number, a.name AS asset_name,
+       (SELECT count(*) FROM prod.ipc_reading r WHERE r.step_id = s.id) AS readings_taken,
+       (SELECT max(r.at) FROM prod.ipc_reading r WHERE r.step_id = s.id) + make_interval(mins => s.every_minutes) AS next_reading,
+       (SELECT sum(d.quantity) FROM prod.dispensing d WHERE d.step_id = s.id) AS dispensed,
+       (SELECT c.old_value FROM prod.step_correction c WHERE c.step_id = s.id AND c.status = 'approved' ORDER BY c.decided_at LIMIT 1) AS original_value,
+       EXISTS (SELECT 1 FROM prod.step_correction c WHERE c.step_id = s.id AND c.status = 'requested') AS correction_open
+  FROM prod.batch_step s LEFT JOIN core.app_user up ON up.id = s.performed_by LEFT JOIN core.app_user uv ON uv.id = s.verified_by LEFT JOIN eng.asset a ON a.id = s.asset_id
  WHERE s.batch_id = :record_id ORDER BY s.seq
 
 -- name: get_batch_step
@@ -89,7 +107,7 @@ RETURNING row_version
 
 -- name: record_step
 UPDATE prod.batch_step SET status = 'done', performed_by = :user_id, value = :value, lot_number = :lot_number,
-       confirmed = :confirmed, deviation_ref = :deviation_ref, comment = :comment
+       confirmed = :confirmed, deviation_ref = :deviation_ref, comment = :comment, asset_id = :asset_id
  WHERE id = :child_id AND status = 'pending' AND row_version = :row_version
 RETURNING row_version
 
@@ -99,7 +117,7 @@ UPDATE prod.batch_step SET status = 'verified', verified_by = :user_id, signatur
 RETURNING row_version
 
 -- name: complete_batch
-UPDATE prod.batch SET status = 'completed', completed_by = :user_id, yield_qty = :yield_qty, deviations = CAST(:deviations AS text[])
+UPDATE prod.batch SET status = 'completed', completed_by = :user_id, yield_qty = :yield_qty, deviations = CAST(:deviations AS text[]), yield_deviation = :yield_deviation
  WHERE id = :record_id AND status = 'in_progress' AND row_version = :row_version
 RETURNING row_version
 
@@ -124,7 +142,7 @@ SELECT b.number, s.value, s.within_limits, s.performed_at
 SELECT coalesce(max(version), 0) + 1 FROM lab.spec WHERE code = :code
 
 -- name: create_spec
-INSERT INTO lab.spec (code, version, subject, tests, author_id) VALUES (:code, :version, :subject, CAST(:tests AS jsonb), :author_id)
+INSERT INTO lab.spec (code, version, subject, tests, author_id, material_code) VALUES (:code, :version, :subject, CAST(:tests AS jsonb), :author_id, :material_code)
 RETURNING id, number
 
 -- name: list_specs
@@ -152,12 +170,15 @@ UPDATE lab.spec SET status = 'approved', approved_by = :user_id, signature_id = 
 RETURNING row_version
 
 -- name: create_sample
-INSERT INTO lab.sample (number, spec_id, source_kind, source_ref, sampled_by, sampled_at)
-VALUES (:number, :spec_id, :source_kind, :source_ref, :sampled_by, :sampled_at)
+INSERT INTO lab.sample (number, spec_id, source_kind, source_ref, sampled_by, sampled_at, sample_type, sampling_point, quantity, unit, priority, due_on, storage, keep_until, retained_qty)
+VALUES (:number, :spec_id, :source_kind, :source_ref, :sampled_by, :sampled_at, :sample_type, :sampling_point, :quantity, :unit, :priority, :due_on, :storage, :keep_until, :retained_qty)
 RETURNING id, number
 
 -- name: list_samples
-SELECT sa.id, sa.number, sp.number AS spec_number, sp.subject, sa.source_kind, sa.source_ref, sa.status, sa.sampled_at,
+SELECT sa.id, sa.number, sp.number AS spec_number, sp.subject, sa.source_kind, sa.source_ref, sa.status, sa.sampled_at, sa.sample_type, sa.priority, sa.due_on, sa.received_at,
+       sa.keep_until, sa.disposed_at, sa.status IN ('testing', 'review') AND coalesce(sa.due_on < current_date, false) AS overdue,
+       jsonb_array_length(sp.tests) AS tests_total, (SELECT count(*) FROM lab.result r WHERE r.sample_id = sa.id AND r.status = 'valid') AS tests_done,
+       (SELECT string_agg(DISTINCT u.full_name, ', ') FROM lab.assignment g JOIN core.app_user u ON u.id = g.assigned_to WHERE g.sample_id = sa.id AND g.active) AS analysts,
        (SELECT count(*) FROM lab.result r WHERE r.sample_id = sa.id AND r.status = 'valid' AND NOT r.within_spec) AS out_of_spec,
        (SELECT count(*) FROM lab.oos o WHERE o.sample_id = sa.id AND o.status <> 'closed') AS open_oos
   FROM lab.sample sa JOIN lab.spec sp ON sp.id = sa.spec_id
@@ -167,24 +188,34 @@ SELECT sa.id, sa.number, sp.number AS spec_number, sp.subject, sa.source_kind, s
  ORDER BY sa.sampled_at DESC LIMIT 500
 
 -- name: get_sample
-SELECT sa.*, sp.number AS spec_number, sp.subject, sp.tests, us.full_name AS sampled_by_name, ur.full_name AS reviewed_by_name
+SELECT sa.*, sp.number AS spec_number, sp.code AS spec_code, sp.subject, sp.tests, sp.status AS spec_status, us.full_name AS sampled_by_name, ur.full_name AS reviewed_by_name,
+       uc.full_name AS received_by_name, ub.full_name AS submitted_by_name, ud.full_name AS disposed_by_name,
+       sa.status IN ('testing', 'review') AND coalesce(sa.due_on < current_date, false) AS overdue,
+       (SELECT b.id FROM prod.batch b WHERE sa.source_kind = 'batch' AND b.number = sa.source_ref) AS batch_id,
+       (SELECT p.study_id FROM lab.stability_pull p WHERE p.sample_id = sa.id) AS study_id
   FROM lab.sample sa JOIN lab.spec sp ON sp.id = sa.spec_id
-  JOIN core.app_user us ON us.id = sa.sampled_by LEFT JOIN core.app_user ur ON ur.id = sa.reviewed_by
+  JOIN core.app_user us ON us.id = sa.sampled_by LEFT JOIN core.app_user ur ON ur.id = sa.reviewed_by LEFT JOIN core.app_user uc ON uc.id = sa.received_by
+  LEFT JOIN core.app_user ub ON ub.id = sa.submitted_by LEFT JOIN core.app_user ud ON ud.id = sa.disposed_by
  WHERE sa.id = :record_id
 
 -- name: samples_of_source
-SELECT id, number, status FROM lab.sample WHERE source_kind = :source_kind AND source_ref = :source_ref ORDER BY sampled_at
+SELECT s.id, s.number, s.status, s.sample_type, p.number AS spec_number, p.code AS spec_code, s.due_on, s.reviewed_at,
+       (SELECT count(*) FROM lab.oos o WHERE o.sample_id = s.id AND o.status <> 'closed') AS open_oos
+  FROM lab.sample s JOIN lab.spec p ON p.id = s.spec_id WHERE s.source_kind = :source_kind AND s.source_ref = :source_ref ORDER BY s.sampled_at
 
 -- name: sample_results
 SELECT r.id, r.test_key, r.value, r.text_value, r.within_spec, r.status, r.invalidated_reason, r.entered_at,
-       u.full_name AS entered_by_name, r.entered_by, o.number AS oos_number, o.id AS oos_id
-  FROM lab.result r JOIN core.app_user u ON u.id = r.entered_by LEFT JOIN lab.oos o ON o.result_id = r.id
+       u.full_name AS entered_by_name, r.entered_by, o.number AS oos_number, o.id AS oos_id, r.replicates, r.calculation, r.inputs, r.raw_value, r.rsd, r.method_number,
+       r.comment, r.corrects, a.number AS asset_number, a.name AS asset_name,
+       (SELECT string_agg(g.number || ' ' || g.name, ', ' ORDER BY g.number) FROM lab.result_reagent x JOIN lab.reagent g ON g.id = x.reagent_id WHERE x.result_id = r.id) AS reagents,
+       EXISTS (SELECT 1 FROM lab.result_correction c WHERE c.result_id = r.id AND c.status = 'requested') AS correction_open
+  FROM lab.result r JOIN core.app_user u ON u.id = r.entered_by LEFT JOIN lab.oos o ON o.result_id = r.id LEFT JOIN eng.asset a ON a.id = r.asset_id
  WHERE r.sample_id = :record_id ORDER BY r.test_key, r.entered_at
 
 -- name: add_result
-INSERT INTO lab.result (sample_id, test_key, value, text_value, within_spec, entered_by)
-VALUES (:record_id, :test_key, :value, :text_value, true, :entered_by)
-RETURNING id, within_spec
+INSERT INTO lab.result (sample_id, test_key, value, text_value, within_spec, entered_by, replicates, inputs, asset_id, comment, corrects)
+VALUES (:record_id, :test_key, :value, :text_value, true, :entered_by, CAST(:replicates AS numeric[]), CAST(:inputs AS jsonb), :asset_id, :comment, :corrects)
+RETURNING id, within_spec, value
 
 -- name: open_oos
 INSERT INTO lab.oos (number, sample_id, result_id) VALUES (:number, :record_id, :result_id) RETURNING id, number

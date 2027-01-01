@@ -62,9 +62,29 @@ const C_TASKS: [string, (r: Rec) => string, (r: Rec) => string][] = [
   ["lots_to_release", (r) => `/warehouse/lots/${r.id}`, (r) => `Decide on lot ${r.number} ${r.material_name}`],
   ["movements_to_witness", (r) => `/warehouse/lots/${r.lot_id}`, (r) => `Witness the ${String(r.kind).replace(/_/g, " ")} of ${r.material_name}, lot ${r.lot_number}, by ${r.by_name}`],
   ["counts_to_resolve", (r) => `/warehouse/lots/${r.lot_id}`, (r) => `Resolve the count difference of ${Number(r.difference)} on lot ${r.lot_number}`],
+  ["receipts_to_inspect", (r) => `/warehouse/receipts/${r.id}`, (r) => `Inspect delivery ${r.number} from ${r.supplier_name}`],
+  ["requisitions_to_approve", (r) => `/warehouse/requisitions/${r.id}`, (r) => `Approve requisition ${r.number}${r.batch_ref ? ` for ${r.batch_ref}` : ""} by ${r.requested_by_name}`],
+  ["requisitions_to_issue", (r) => `/warehouse/requisitions/${r.id}`, (r) => `Issue material on ${r.number}${r.batch_ref ? ` for ${r.batch_ref}` : ""}`],
+  ["purchase_requests_to_decide", (r) => `/warehouse/purchase_requests/${r.id}`, (r) => `Decide on purchase request ${r.number}: ${Number(r.quantity)} ${r.unit} of ${r.material_name}`],
+  ["purchase_orders_to_approve", (r) => `/warehouse/purchase_orders/${r.id}`, (r) => `Approve purchase order ${r.number} to ${r.supplier_name}`],
+  ["customers_to_approve", (r) => `/warehouse/customers/${r.id}`, (r) => `Approve customer ${r.number} ${r.name}`],
+  ["sources_to_approve", (r) => `/warehouse/materials/${r.material_id}`, (r) => `Approve ${r.supplier_name} as a supplier of ${r.material_name}`],
+  ["sales_orders_to_approve", (r) => `/warehouse/orders/${r.id}`, (r) => `Approve sales order ${r.number} for ${r.customer_name}`],
+  ["dispatches_to_invoice", (r) => `/warehouse/dispatches/${r.id}`, (r) => `Invoice dispatch ${r.number} to ${r.customer}`],
   ["mbrs_to_approve", (r) => `/production/mbrs/${r.id}`, (r) => `Approve master batch record ${r.number} ${r.product}`],
   ["specs_to_approve", (r) => `/production/specs/${r.id}`, (r) => `Approve specification ${r.number} ${r.subject}`],
   ["batches_to_release", (r) => `/production/batches/${r.id}`, (r) => `Release batch ${r.number} ${r.product}`],
+  ["orders_to_approve", (r) => `/production/orders/${r.id}`, (r) => `Approve production order ${r.number}: ${Number(r.quantity)} ${r.unit} of ${r.product}`],
+  ["my_batches", (r) => `/production/batches/${r.id}`, (r) => `${r.status === "in_progress" ? "Go on with" : "Prepare"} batch ${r.number} ${r.product}`],
+  ["clearances_to_verify", (r) => `/production/batches/${r.id}`, (r) => `Verify the line clearance of batch ${r.number}`],
+  ["steps_to_verify", (r) => `/production/batches/${r.id}`, (r) => `Verify ${r.steps} critical ${Number(r.steps) === 1 ? "step" : "steps"} of batch ${r.number}`],
+  ["step_corrections_open", (r) => `/production/batches/${r.id}`, (r) => `Decide the correction of step ${r.seq} of batch ${r.number}`],
+  ["reconciliations_to_verify", (r) => `/production/batches/${r.id}`, (r) => `Verify the reconciliation of ${r.item}, batch ${r.number}`],
+  ["batches_to_review", (r) => `/production/batches/${r.id}`, (r) => `Review the record of batch ${r.number} ${r.product}`],
+  ["my_tests", (r) => `/production/samples/${r.id}`, (r) => `Test sample ${r.number} (${r.source_ref}): ${r.tests} ${Number(r.tests) === 1 ? "result" : "results"} to enter`],
+  ["result_corrections_open", (r) => `/production/samples/${r.id}`, (r) => `Decide the correction of a result of sample ${r.number}`],
+  ["reagents_to_approve", (r) => `/production/reagents/${r.id}`, (r) => `Approve ${r.number} ${r.name} for use`],
+  ["reagents_expired", (r) => `/production/reagents/${r.id}`, (r) => `Take ${r.number} ${r.name} out of use: past its date`],
   ["samples_to_review", (r) => `/production/samples/${r.id}`, (r) => `Review the results of sample ${r.number} (${r.source_ref})`],
   ["oos_to_investigate", (r) => `/production/oos/${r.id}`, (r) => `Investigate ${r.number}: ${r.test_key} on ${r.sample_number}`],
   ["oos_to_approve", (r) => `/production/oos/${r.id}`, (r) => `Approve the outcome of ${r.number}`],
@@ -85,6 +105,24 @@ const C_TASKS: [string, (r: Rec) => string, (r: Rec) => string][] = [
   ["excursions_to_assess", (r) => `/engineering/points/${r.id}`, (r) => `Assess the ${r.level} excursion at ${r.number}: ${Number(r.value)} ${r.unit}`],
   ["excursions_to_close", (r) => `/engineering/points/${r.id}`, (r) => `Close the excursion at ${r.number}`],
   ["cleanings_to_check", (r) => `/engineering/cleanings/${r.id}`, (r) => `Check cleaning ${r.number} of ${r.asset_number} by ${r.done_by_name}`],
+  ["cleanings_due", (r) => `/modules/engineering/cleanings?new=1&p_asset_number=${encodeURIComponent(r.number)}`, (r) => `Clean ${r.number} ${r.name} (${r.cleaning_type})`],
+  ["pest_checks_due", (r) => `/engineering/stations/${r.id}`, (r) => `Check pest control station ${r.number}, ${r.location}`],
+  ["work_to_plan", (r) => `/engineering/work_orders/${r.id}`, (r) => `Plan ${r.number} on ${r.asset_number}: ${r.description}`],
+  ["permits_to_issue", (r) => `/engineering/permits/${r.id}`, (r) => `Decide on permit ${r.number} for ${r.work_number}`],
+  ["permits_to_close", (r) => `/engineering/permits/${r.id}`, (r) => `Close permit ${r.number}: its time is over`],
+  ["impacts_to_assess", (r) => `/engineering/impacts/${r.id}`, (r) => `Assess ${r.number}: ${r.asset_number} ${r.asset_name}`],
+  ["impacts_to_close", (r) => `/engineering/impacts/${r.id}`, (r) => `Close ${r.number}: ${r.asset_number} ${r.asset_name}`],
+  ["standards_expiring", (r) => `/engineering/standards/${r.id}`, (r) => `Renew the certificate of ${r.number} ${r.name}`],
+  ["training_sessions_to_sign", (r) => `/training/sessions/${r.id}`, (r) => `Record who was present at ${r.number} ${r.title}`],
+  ["training_to_confirm", (r) => `/training/practicals/${r.id}`, (r) => `Confirm your practical training ${r.number} ${r.title}`],
+  ["training_to_supervise", (r) => `/training/practicals/${r.id}`, (r) => `Train ${r.full_name}: ${r.title}, ${r.runs} of ${r.min_runs} runs done`],
+  ["training_to_assess", (r) => `/training/practicals/${r.id}`, (r) => `Assess ${r.full_name}: ${r.title}`],
+  ["training_to_authorise", (r) => `/training/practicals/${r.id}`, (r) => `Authorise ${r.full_name}: ${r.title}`],
+  ["training_versions_to_approve", (r) => `/training/${r.kind}/${r.id}`, (r) => `Approve ${r.kind === "courses" ? "course" : "activity"} ${r.number} ${r.title}`],
+  ["training_waivers_to_decide", (r) => `/training/waivers/${r.id}`, (r) => `Decide on training exception ${r.number} for ${r.title}`],
+  ["training_impacts_to_decide", () => "/modules/training/documents?view=undecided", (r) => `Decide whether ${r.number} v${r.version_no} needs new training`],
+  ["training_needs_to_decide", (r) => `/training/needs/${r.id}`, (r) => `Decide on training need ${r.number} ${r.title}`],
+  ["training_to_mark", (r) => `/training/attempts/${r.id}`, (r) => `Mark the answers of ${r.full_name}: ${r.code} ${r.title}`],
   ["governance_to_approve", (r) => `/governance/systems/${r.id}`, (r) => `Approve the ${r.what} of ${r.number} ${r.name} by ${r.by_name}`],
   ["models_to_approve", (r) => `/governance/models/${r.id}`, (r) => `Approve model ${r.number} ${r.name} for use`],
   ["drift_alerts", (r) => `/governance/models/${r.id}`, (r) => `Close the drift alert on ${r.number}: ${r.metric} ${Number(r.value)}`],
@@ -97,7 +135,7 @@ const C_TASKS: [string, (r: Rec) => string, (r: Rec) => string][] = [
   ["waste_to_close", (r) => `/engineering/waste/${r.id}`, (r) => `Record the certificate for ${r.number} ${r.description}`],
 ];
 
-const DECIDE = /_to_(release|witness|resolve|approve|review|close|verify|check|decide)$/;
+const DECIDE = /_to_(inspect|release|witness|resolve|approve|review|close|verify|check|decide|issue)$|^training_to_(assess|authorise|mark)$/;
 
 export function taskList(data: unknown, timeZone: string): Task[] {
   const t = (data && typeof data === "object" ? data : {}) as Partial<Tasks>;
@@ -111,13 +149,14 @@ export function taskList(data: unknown, timeZone: string): Task[] {
     ...(t.pages_to_transcribe ?? []).map((p) => make(p.returned_reason ? "returned" : "work", p.id, `/paper-pages/${p.id}`,
       `Transcribe paper page ${p.book_ref ? `${p.book_ref} ` : ""}p.${p.page_no} of ${p.logbook_number}`, p.returned_reason && `returned: ${p.returned_reason}`)),
     ...(t.training ?? []).map((a) => make("training", a.id, `/training/${a.id}`, `Training: ${a.number} ${a.title} v${a.version_no}`, null, a.due_date, a.overdue)),
+    ...(any.training_courses ?? []).map((e) => make("training", e.id, `/training/enrolments/${e.id}`, `Course: ${e.code} ${e.title} v${e.version_no}`, e.to_mark ? "your answers are being marked" : null, e.due_date, e.overdue)),
     ...(t.documents_to_sign ?? []).map((d) => make("decide", d.version_id, `/documents/${d.document_id}?version=${d.version_no}`,
       `${d.number} ${d.title} v${d.version_no}`, STEP[d.status])),
     ...(t.entries_to_verify ?? []).map((e) => make("decide", e.id, `/logbooks/${e.logbook_id}`, `Verify entry ${e.seq_no} in ${e.logbook_number} ${e.title}`, `by ${e.entered_by_name}`)),
     ...Q_TASKS.flatMap(([key, kind, label]) => ((t[key] as Q[] | undefined) ?? []).map((r) =>
       make(key === "changes_to_assess" || key === "complaints_to_handle" ? "work" : "decide", `${kind}-${r.id}`, `/quality/${kind}/${r.id}`, `${label} ${r.number} ${r.title ?? r.product ?? r.name ?? ""}`.trim()))),
     ...C_TASKS.flatMap(([key, href, label]) => (any[key] ?? []).map((r) => {
-      const due = (r.due ?? r.due_date ?? r.next_due ?? r.next_review ?? r.review_due ?? null) as string | null;
+      const due = (r.due ?? r.due_date ?? r.next_due ?? r.next_review ?? r.review_due ?? r.due_on ?? r.valid_until ?? (key === "requisitions_to_approve" || key === "requisitions_to_issue" || key === "purchase_requests_to_decide" ? r.needed_on : null) ?? null) as string | null;
       return { ...make(DECIDE.test(key) ? "decide" : "work", `${key}-${r.id}`, href(r), label(r), null, due, r.overdue === undefined ? undefined : Boolean(r.overdue)) };
     })),
     ...(t.findings_to_answer ?? []).map((f) => make("work", f.id, `/quality/audits/${f.audit_id}`, `Answer finding ${f.seq} of ${f.audit_number}`, null, f.due_date, f.overdue)),

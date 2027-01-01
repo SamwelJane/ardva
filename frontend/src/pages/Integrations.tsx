@@ -17,7 +17,7 @@ type Role = { code: string; name: string };
 const SCOPES: [string, string][] = [["kpis.read", "KPIs"], ["batches.read", "Batches"], ["deviations.read", "Deviations"], ["lots.read", "Lots and stock"]];
 const EVENTS: [string, string][] = [["deviation.reported", "Deviation reported"], ["deviation.critical", "Deviation classified critical"],
   ["deviation.closed", "Deviation closed"], ["batch.released", "Batch released"], ["batch.rejected", "Batch rejected"],
-  ["excursion.action", "Monitoring at action level"], ["report.approved", "Report approved"]];
+  ["excursion.action", "Monitoring at action level"], ["asset.breakdown", "Breakdown of a GMP-critical asset"], ["calibration.failed", "Calibration out of tolerance"], ["report.approved", "Report approved"], ["training.overdue", "Training overdue"], ["training.need_raised", "Training need raised"]];
 const label = (list: [string, string][], v: string) => list.find(([k]) => k === v)?.[1] ?? v;
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 

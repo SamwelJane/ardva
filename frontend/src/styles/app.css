@@ -453,7 +453,6 @@ a.tile:hover, a.figure:hover { border-color: var(--edge); background: var(--surf
 /* KPI tiles and the month chart (series slot 1 of the validated reference palette; Met/Not met always with icon and word) */
 .kpi-tiles { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .kpi-tile h3 { font-size: .95rem; margin: .15rem 0 .35rem; }
-.kpi-tile .tile-id { color: var(--muted); font-size: .8rem; }
 .tile-value { font-size: 1.6rem; font-weight: 700; margin: 0 0 .2rem; font-variant-numeric: tabular-nums; }
 .state-mark { margin: .2rem 0 .35rem; display: inline-block; }
 .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; align-items: start; }

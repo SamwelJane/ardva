@@ -14,7 +14,7 @@ SELECT set_config('app.tenant_id', tst.v('t'), false);
 INSERT INTO tst.var SELECT 'a', id::text FROM core.app_user WHERE username = 'admin.alpha';
 SELECT set_config('app.user_id', tst.v('a'), false);
 SELECT set_config('app.reason', 'Test', false);
-SELECT tst.ok(core.add_module_roles('warehouse') = 4 AND core.add_module_roles('production') = 5, 'the module roles stay four and five');
+SELECT tst.ok(core.add_module_roles('warehouse') = 9 AND core.add_module_roles('production') = 8, 'nine warehouse roles and eight production roles');
 SELECT tst.ok((SELECT 'oot.assess' = ANY (permissions) AND 'method.author' = ANY (permissions) FROM core.role WHERE code = 'qc_reviewer'),
   'the QC reviewer role assesses OOT and writes methods');
 INSERT INTO core.app_user (username, full_name, password_hash) VALUES ('bea.one', 'Bea', 'scrypt$a'), ('cal.one', 'Cal', 'scrypt$a');

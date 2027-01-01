@@ -14,7 +14,7 @@ SELECT set_config('app.tenant_id', tst.v('t'), false);
 INSERT INTO tst.var SELECT 'a', id::text FROM core.app_user WHERE username = 'admin.alpha';
 SELECT set_config('app.user_id', tst.v('a'), false);
 SELECT set_config('app.reason', 'Test', false);
-SELECT tst.ok(core.add_module_roles('warehouse') = 4 AND core.add_module_roles('production') = 5, 'warehouse and production bring their roles');
+SELECT tst.ok(core.add_module_roles('warehouse') = 9 AND core.add_module_roles('production') = 8, 'warehouse and production bring their roles');
 INSERT INTO core.app_user (username, full_name, password_hash) VALUES ('bea.one', 'Bea', 'scrypt$a'), ('cal.one', 'Cal', 'scrypt$a');
 INSERT INTO tst.var SELECT 'b', id::text FROM core.app_user WHERE username = 'bea.one';
 INSERT INTO tst.var SELECT 'c', id::text FROM core.app_user WHERE username = 'cal.one';
@@ -111,9 +111,8 @@ SELECT pg_temp.as_user('b');
 SELECT tst.raises(format($$UPDATE prod.batch SET status = 'released', released_by = %L, release_note = 'All in order',
   release_signature = %L$$, tst.v('b'), pg_temp.sig('prod.batch', tst.v('bt'), 'released')), 'took no part', 'QA who verified a step does not release');
 SELECT pg_temp.as_user('c');
-UPDATE prod.batch SET status = 'released', released_by = core.current_user_id(), release_note = 'Record reviewed; DEV-2026-0009 closed; QC approved',
-  release_signature = pg_temp.sig('prod.batch', tst.v('bt'), 'released');
-SELECT tst.ok((SELECT status FROM prod.batch) = 'released', 'the batch is released');
+SELECT tst.raises(format($$UPDATE prod.batch SET status = 'released', released_by = %L, release_note = 'Record reviewed',
+  release_signature = %L$$, tst.v('c'), pg_temp.sig('prod.batch', tst.v('bt'), 'released')), 'approved QC sample', 'no release without an approved QC sample');
 
 -- ---- laboratory
 SELECT pg_temp.as_user('a');
@@ -146,6 +145,20 @@ SELECT tst.raises(format($$UPDATE lab.sample SET status = 'approved', reviewed_b
 SELECT pg_temp.as_user('b');
 UPDATE lab.sample SET status = 'approved', reviewed_by = core.current_user_id(), signature_id = pg_temp.sig('lab.sample', tst.v('s'), 'reviewed');
 SELECT tst.ok((SELECT status FROM lab.sample) = 'approved', 'the sample is approved after the invalidated result was retested');
+-- the batch is released on its own approved sample
+SELECT pg_temp.as_user('a');
+INSERT INTO lab.sample (number, spec_id, source_kind, source_ref, sampled_by, sampled_at)
+VALUES ('S-2', tst.v('spec')::uuid, 'batch', 'B-1', core.current_user_id(), now());
+INSERT INTO tst.var SELECT 's2', id::text FROM lab.sample WHERE number = 'S-2';
+INSERT INTO lab.result (sample_id, test_key, value, within_spec, entered_by) VALUES (tst.v('s2')::uuid, 'assay', 99.9, true, core.current_user_id());
+INSERT INTO lab.result (sample_id, test_key, text_value, within_spec, entered_by) VALUES (tst.v('s2')::uuid, 'appearance', 'White powder', true, core.current_user_id());
+UPDATE lab.sample SET status = 'review', submitted_by = core.current_user_id() WHERE number = 'S-2';
+SELECT pg_temp.as_user('b');
+UPDATE lab.sample SET status = 'approved', reviewed_by = core.current_user_id(), signature_id = pg_temp.sig('lab.sample', tst.v('s2'), 'reviewed') WHERE number = 'S-2';
+SELECT pg_temp.as_user('c');
+UPDATE prod.batch SET status = 'released', released_by = core.current_user_id(), release_note = 'Record reviewed; DEV-2026-0009 closed; QC approved',
+  release_signature = pg_temp.sig('prod.batch', tst.v('bt'), 'released');
+SELECT tst.ok((SELECT status FROM prod.batch) = 'released', 'the batch is released');
 SELECT set_config('app.reason', '', false);
 SELECT tst.ok((SELECT ok FROM audit.verify_chain(core.current_tenant())), 'audit chain verifies after warehouse, production and lab work');
 RESET ROLE;

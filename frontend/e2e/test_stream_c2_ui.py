@@ -120,6 +120,10 @@ class Api:
             # figures as the API works them out for these values (tests/test_statistics.py)
             return reply(200, {"n": 9, "baseline": 8, "centre": 11.375, "sigma": 1.2665, "ucl": 15.17, "lcl": 7.576, "cpk": 1.23,
                                "ppk": 1.003, "lsl": 6, "usl": 18, "min_points": 8, "points": pts})
+        if path.startswith("/api/v1/production/lookups/"):
+            return reply(200, [{"id": "spec1", "value": "SPEC-TAB", "label": "SPEC-TAB v1 Tablets"}] if parts[5] == "specs" else [])
+        if path.startswith("/api/v1/warehouse/lookups/"):
+            return reply(200, [])
         if path == "/api/v1/warehouse/verify":
             q = parse_qs(url.query)
             s = next((x for x in self.serials if x["serial"] == q["serial"][0].upper()), None)
@@ -250,7 +254,7 @@ def run(viewport, label, shots: Path):
         as_user("qc", "/modules/production/studies")
         page.get_by_role("button", name="Write a protocol").click()
         dlg = page.get_by_role("dialog")
-        fill(dlg, [("Product", "Tablets (demo)"), ("Batch", "B2026-0001"), ("Specification code", "SPEC-TAB"), ("Study", "long_term"),
+        fill(dlg, [("Product", "Tablets (demo)"), ("Batch", "B2026-0001"), ("Specification", "SPEC-TAB"), ("Study", "long_term"),
                    ("Storage condition", "25C_60RH"), ("Placed on stability", "2026-01-15"), ("Time points (months)", "0, 3, 6")])
         dlg.get_by_role("button", name="Add a limit").click()
         fill(dlg.get_by_role("group", name="Limit 1"), [("Test (as in the specification)", "Assay"), ("Largest change", "2")])

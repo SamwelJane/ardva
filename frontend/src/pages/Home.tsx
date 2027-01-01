@@ -37,7 +37,7 @@ export function Home() {
     [on("quality") && can("deviation.report"), "/modules/quality?new=1", "Report a deviation", "alert"],
     [on("documents") && can("logbook.enter"), "/modules/documents/logbooks", "Open a logbook", "pencil"],
     [on("training"), "/modules/training", "My training", "training"],
-    [on("training") && can("training.read"), "/modules/training/matrix", "Training records", "tasks"],
+    [on("training") && can("training.read"), "/modules/training/overview", "Training overview", "tasks"],
     [on("analytics") && can("analytics.read"), "/modules/analytics", "Dashboards", "analytics"],
     [docs, "/modules/documents", "Browse documents", "documents"],
   ] as [boolean, string, string, IconName][]).filter(([ok]) => ok).slice(0, 5);
@@ -97,7 +97,7 @@ function WaitingForYou() {
   );
 }
 
-export function Figure({ to, label, value, note, mark }: { to: string; label: string; value: number; note?: string; mark?: React.ReactNode }) {
+export function Figure({ to, label, value, note, mark }: { to: string; label: string; value: number | string; note?: string; mark?: React.ReactNode }) {
   return <Link to={to} className="figure"><span className="figure-label">{label}</span><span className="figure-value">{value}</span>
     {mark}{note && <span className="hint">{note}</span>}</Link>;
 }

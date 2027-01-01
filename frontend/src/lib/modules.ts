@@ -18,11 +18,14 @@ export type Screen = {
 };
 export type MenuGroup = { label: string; screens: Screen[] };
 export type SubModule = { no: string; name: string };
-export type ModuleClass = { code: string; no: number; name: string; summary: string; subs: SubModule[]; groups: MenuGroup[] };
+export type ModuleClass = { code: string; no: number; name: string; summary: string; subs: SubModule[]; groups: MenuGroup[]; folds?: boolean };  // folds: a long menu whose headings open and close
 
 const DASHBOARDS: [string, string][] = [["executive", "Executive"], ["quality", "Quality assurance"], ["manufacturing", "Manufacturing"],
   ["laboratory", "Laboratory and QC"], ["engineering", "Engineering and assets"], ["maintenance", "Maintenance"], ["reliability", "Reliability"],
   ["validation", "Validation and compliance"], ["warehouse", "Warehouse and supply"], ["ai", "AI and models"]];
+
+/** Everybody who has a part in giving, checking or approving training. */
+export const TRAINERS = ["training.read", "training.manage", "training.deliver", "training.approve", "training.authorise", "training.qualify"];
 
 export const MODULES: ModuleClass[] = [
   {
@@ -84,14 +87,34 @@ export const MODULES: ModuleClass[] = [
       { no: "3.15", name: "Controlled substances" }, { no: "3.16", name: "Serialisation and track and trace" },
     ],
     groups: [
-      { label: "Inbound", screens: [
-        { to: "/modules/quality/suppliers", label: "Suppliers and contractors", subs: ["3.1"], data: "quality", permission: "quality.read", match: ["/quality/suppliers/"] },
-        { to: "/modules/warehouse/materials", label: "Material master", subs: ["3.2"], permission: "stock.read", match: ["/warehouse/materials/"] }] },
-      { label: "Lots and stock", screens: [
-        { to: "/modules/warehouse/lots", label: "Lots: receipt, quarantine, sampling and release", subs: ["3.3", "3.4", "3.5", "3.6", "3.7", "3.9", "3.15"], permission: "stock.read", match: ["/warehouse/lots/"] }] },
-      { label: "Sales and distribution", screens: [
-        { to: "/modules/warehouse/dispatches", label: "Dispatches", subs: ["3.12"], permission: "stock.read", match: ["/warehouse/dispatches/"] },
+      { label: "Overview", screens: [
+        { to: "/modules/warehouse", label: "Warehouse overview", subs: ["3.7"], permission: "stock.read" }] },
+      { label: "Warehouse", screens: [
+        { to: "/modules/warehouse/receipts", label: "Goods receipts", subs: ["3.3", "3.5"], permission: "stock.read", match: ["/warehouse/receipts/"] },
+        { to: "/modules/warehouse/requisitions", label: "Material requisitions", subs: ["3.8"], permission: "stock.read", match: ["/warehouse/requisitions/"] },
+        { to: "/modules/warehouse/locations", label: "Locations", subs: ["3.7"], permission: "stock.read", match: ["/warehouse/locations/"] },
+        { to: "/modules/warehouse/scan", label: "Scan a code", subs: ["3.4"], permission: "stock.read" }] },
+      { label: "Materials", screens: [
+        { to: "/modules/warehouse/materials", label: "Material master", subs: ["3.2"], permission: "stock.read", match: ["/warehouse/materials/"] },
+        { to: "/modules/warehouse/lots", label: "Lots: quarantine, release and issue", subs: ["3.4", "3.6", "3.9", "3.14", "3.15"], permission: "stock.read", match: ["/warehouse/lots/"] }] },
+      { label: "Inventory", screens: [
+        { to: "/modules/warehouse/stock", label: "Stock register", subs: ["3.7"], permission: "stock.read" },
+        { to: "/modules/warehouse/stocktakes", label: "Stocktakes", subs: ["3.7"], permission: "stock.read", match: ["/warehouse/stocktakes/"] },
+        { to: "/modules/warehouse/trace", label: "Traceability", subs: ["3.12", "3.16"], permission: "stock.read" },
         { to: "/modules/warehouse/verify", label: "Serialisation: check a pack", subs: ["3.16"], permission: "stock.read" }] },
+      { label: "Procurement and suppliers", screens: [
+        { to: "/modules/quality/suppliers", label: "Suppliers and contractors", subs: ["3.1"], data: "quality", permission: "quality.read", match: ["/quality/suppliers/"] },
+        { to: "/modules/warehouse/purchase_requests", label: "Purchase requests", subs: ["3.3"], permission: "stock.read", match: ["/warehouse/purchase_requests/"] },
+        { to: "/modules/warehouse/purchase_orders", label: "Purchase orders", subs: ["3.3"], permission: "stock.read", match: ["/warehouse/purchase_orders/"] }] },
+      { label: "Sales", screens: [
+        { to: "/modules/warehouse/customers", label: "Customers", subs: ["3.10"], permission: "stock.read", match: ["/warehouse/customers/"] },
+        { to: "/modules/warehouse/quotations", label: "Quotations", subs: ["3.11"], permission: "trade.read", match: ["/warehouse/quotations/"] },
+        { to: "/modules/warehouse/orders", label: "Sales orders", subs: ["3.11"], permission: "stock.read", match: ["/warehouse/orders/"] },
+        { to: "/modules/warehouse/dispatches", label: "Dispatches", subs: ["3.12"], permission: "stock.read", match: ["/warehouse/dispatches/"] },
+        { to: "/modules/warehouse/invoices", label: "Invoices", subs: ["3.11"], permission: "trade.read", match: ["/warehouse/invoices/"] }] },
+      { label: "Reports and settings", screens: [
+        { to: "/modules/warehouse/reports", label: "Reports and forecasts", subs: ["3.7"], permission: "stock.read" },
+        { to: "/modules/warehouse/procedures", label: "Procedures and settings", subs: ["3.3", "3.7", "3.8"], permission: "stock.read" }] },
     ],
   },
   {
@@ -109,20 +132,33 @@ export const MODULES: ModuleClass[] = [
       { no: "4.22", name: "Closure integrity and visual inspection" },
     ],
     groups: [
-      { label: "Manufacturing", screens: [
-        { to: "/modules/production/batches", label: "Batch records and release", subs: ["4.2", "4.3", "4.11"], permission: "production.read", match: ["/production/batches/"] }] },
+      { label: "Overview", screens: [
+        { to: "/modules/production", label: "Overview", subs: ["4.1", "4.5"], permission: "production.read" }] },
+      { label: "Production management", screens: [
+        { to: "/modules/production/schedule", label: "Production schedule", subs: ["4.1"], permission: "production.read" },
+        { to: "/modules/production/orders", label: "Production orders", subs: ["4.1"], permission: "production.read", match: ["/production/orders/"] },
+        { to: "/modules/production/batches", label: "Batch records and release", subs: ["4.2", "4.3", "4.11"], permission: "production.read", match: ["/production/batches/"] },
+        { to: "/modules/production/mbrs", label: "Master batch records", subs: ["4.2"], permission: "production.read", match: ["/production/mbrs/"] }] },
       { label: "QC laboratory", screens: [
-        { to: "/modules/production/samples", label: "QC samples and results", subs: ["4.5", "4.6"], permission: "production.read", match: ["/production/samples/"] },
+        { to: "/modules/production/samples", label: "QC samples and results", subs: ["4.5", "4.6", "4.10"], permission: "production.read", match: ["/production/samples/"] },
         { to: "/modules/production/oos", label: "OOS investigations", subs: ["4.7"], permission: "production.read", match: ["/production/oos/"] },
         { to: "/modules/production/oot", label: "Out-of-trend results", subs: ["4.7"], permission: "production.read", match: ["/production/oot/"] },
+        { to: "/modules/production/specs", label: "Specifications", subs: ["4.5"], permission: "production.read", match: ["/production/specs/"] },
+        { to: "/modules/production/stability", label: "Stability schedule", subs: ["4.8"], permission: "production.read" },
         { to: "/modules/production/studies", label: "Stability studies", subs: ["4.8"], permission: "production.read", match: ["/production/studies/"] }] },
-      { label: "Validation", screens: [
-        { to: "/modules/production/methods", label: "Analytical methods", subs: ["4.18"], permission: "production.read", match: ["/production/methods/"] }] },
+      { label: "Laboratory resources", screens: [
+        { to: "/modules/production/methods", label: "Analytical methods", subs: ["4.18"], permission: "production.read", match: ["/production/methods/"] },
+        { to: "/modules/production/reagents", label: "Reagents and reference standards", subs: ["4.9"], permission: "production.read", match: ["/production/reagents/"] },
+        { to: "/modules/production/instruments", label: "Laboratory instruments", subs: ["4.4"], permission: "production.read" }] },
+      { label: "Performance", screens: [
+        { to: "/modules/production/trends", label: "Process trends", subs: ["4.3"], permission: "production.read" },
+        { to: "/modules/production/reports", label: "Reports", subs: ["4.2", "4.6"], permission: "production.read" },
+        { to: "/modules/production/procedures", label: "Procedures and settings", subs: ["4.1", "4.5"], permission: "production.read" }] },
     ],
   },
   {
     code: "engineering", no: 5, name: "Facility and engineering",
-    summary: "Assets, calibration, qualification, maintenance, reliability, utilities, cleanroom monitoring and premises.",
+    summary: "Assets, calibration, qualification, maintenance, permits, reliability, utilities, cleanroom monitoring and premises.", folds: true,
     subs: [
       { no: "5.1", name: "Asset management" }, { no: "5.2", name: "Tagging and status labels" }, { no: "5.3", name: "Calibration" },
       { no: "5.4", name: "Equipment qualification" }, { no: "5.5", name: "Preventive maintenance and inspections" },
@@ -133,23 +169,38 @@ export const MODULES: ModuleClass[] = [
       { no: "5.15", name: "Tooling and change parts" }, { no: "5.16", name: "Temperature mapping and transport validation" },
     ],
     groups: [
+      { label: "Overview", screens: [
+        { to: "/modules/engineering", label: "Overview", subs: ["5.7"], permission: "eng.read" },
+        { to: "/modules/engineering/calendar", label: "Calendar", subs: ["5.3", "5.5"], permission: "eng.read" },
+        { to: "/modules/engineering/scan", label: "Scan a label", subs: ["5.2"], permission: "eng.read" }] },
       { label: "Equipment", screens: [
-        { to: "/modules/engineering/assets", label: "Assets and status labels", subs: ["5.1", "5.2"], permission: "eng.read", match: ["/engineering/assets/"] },
+        { to: "/modules/engineering/assets", label: "Assets and status labels", subs: ["5.1", "5.2", "5.9", "5.15"], permission: "eng.read", match: ["/engineering/assets/"] },
+        { to: "/modules/engineering/impacts", label: "Impact assessments", subs: ["5.4", "5.8", "5.9"], permission: "eng.read", match: ["/engineering/impacts/"] },
+        { to: "/modules/engineering/reliability", label: "Equipment performance", subs: ["5.7"], permission: "eng.read" }] },
+      { label: "Calibration and qualification", screens: [
         { to: "/modules/engineering/calibrations", label: "Calibration", subs: ["5.3"], permission: "eng.read", match: ["/engineering/calibrations/"] },
+        { to: "/modules/engineering/standards", label: "Reference standards", subs: ["5.3"], permission: "eng.read", match: ["/engineering/standards/"] },
         { to: "/modules/engineering/qualifications", label: "Qualification", subs: ["5.4"], permission: "eng.read", match: ["/engineering/qualifications/"] }] },
       { label: "Maintenance", screens: [
+        { to: "/modules/engineering/board", label: "Work board", subs: ["5.5", "5.6"], permission: "eng.read" },
         { to: "/modules/engineering/work_orders", label: "Work orders", subs: ["5.5", "5.6"], permission: "eng.read", match: ["/engineering/work_orders/"] },
-        { to: "/modules/engineering/reliability", label: "Equipment performance", subs: ["5.7"], permission: "eng.read" }] },
+        { to: "/modules/engineering/permits", label: "Permits to work", subs: ["5.6"], permission: "eng.read", match: ["/engineering/permits/"] }] },
       { label: "Facilities and utilities", screens: [
-        { to: "/modules/engineering/points", label: "Utilities and environmental monitoring", subs: ["5.10", "5.11"], permission: "eng.read", match: ["/engineering/points/"] },
+        { to: "/modules/engineering/areas", label: "Areas", subs: ["5.11"], permission: "eng.read", match: ["/engineering/areas/"] },
+        { to: "/modules/engineering/utilities", label: "Utilities", subs: ["5.10"], permission: "eng.read" },
+        { to: "/modules/engineering/points", label: "Utility and environmental monitoring", subs: ["5.10", "5.11"], permission: "eng.read", match: ["/engineering/points/"] }] },
+      { label: "Hygiene and waste", screens: [
         { to: "/modules/engineering/cleanings", label: "Cleaning and disinfection", subs: ["5.12"], permission: "eng.read", match: ["/engineering/cleanings/"] },
         { to: "/modules/engineering/stations", label: "Pest control", subs: ["5.13"], permission: "eng.read", match: ["/engineering/stations/"] },
         { to: "/modules/engineering/waste", label: "Waste", subs: ["5.14"], permission: "eng.read", match: ["/engineering/waste/"] }] },
+      { label: "Reports and procedures", screens: [
+        { to: "/modules/engineering/reports", label: "Reports and forecasts", subs: ["5.7"], permission: "eng.read" },
+        { to: "/modules/engineering/procedures", label: "Procedures", subs: ["5.5"], permission: "eng.read" }] },
     ],
   },
   {
     code: "analytics", no: 6, name: "Data analytics",
-    summary: "Dashboards, KPIs, reports, product reviews, system validation, data integrity, AI governance and integrations.",
+    summary: "Intelligence home, dashboards, KPIs, statistics, forecasts, reports, product reviews, system validation, data integrity, AI governance and integrations.", folds: true,
     subs: [
       { no: "6.1", name: "Dashboards" }, { no: "6.2", name: "Quality KPIs and management review (QSR)" }, { no: "6.3", name: "CQA and process trends" },
       { no: "6.4", name: "Product quality review" }, { no: "6.5", name: "Computerised system validation" }, { no: "6.6", name: "Data integrity programme" },
@@ -157,28 +208,37 @@ export const MODULES: ModuleClass[] = [
       { no: "6.10", name: "Validation master plan and status" }, { no: "6.11", name: "KPI dictionary" }, { no: "6.12", name: "Data refresh, quality and access" },
     ],
     groups: [
-      { label: "Dashboards", screens: DASHBOARDS.map(([code, label]) => (
+      { label: "Intelligence", screens: [
+        { to: "/modules/analytics", label: "Intelligence home", subs: ["6.1", "6.2"], permission: "analytics.read" },
+        { to: "/modules/analytics/insights", label: "Findings", subs: ["6.1"], permission: "analytics.read" },
+        { to: "/modules/analytics/ask", label: "Ask a question", subs: ["6.1"], permission: "analytics.read" }] },
+      { label: "Operational analytics", screens: DASHBOARDS.map(([code, label]) => (
         { to: `/modules/analytics/${code}`, label, subs: ["6.1"], permission: "analytics.read" })) },
-      { label: "Quality performance", screens: [
+      { label: "Performance management", screens: [
         { to: "/modules/analytics/kpis", label: "KPI catalogue", subs: ["6.2", "6.11"], permission: "analytics.read", match: ["/analytics/kpis/"] },
         { to: "/modules/quality/reviews", label: "Management reviews", subs: ["6.2"], data: "quality", permission: "quality.read", match: ["/quality/reviews/"] },
-        { to: "/modules/production/trends", label: "Process trends", subs: ["6.3"], data: "production", permission: "production.read" },
         { to: "/modules/analytics/reports", label: "Numbered reports", subs: ["6.8"], permission: "analytics.read", match: ["/governance/reports/"] }] },
+      { label: "AI and advanced analytics", screens: [
+        { to: "/modules/analytics/statistics", label: "Statistical analysis", subs: ["6.3"], permission: "analytics.read" },
+        { to: "/modules/production/trends", label: "Process trends", subs: ["6.3"], data: "production", permission: "production.read" },
+        { to: "/modules/analytics/forecasts", label: "Forecasts", subs: ["6.7"], permission: "analytics.read" },
+        { to: "/modules/analytics/models", label: "AI register", subs: ["6.7"], permission: "analytics.read", match: ["/governance/models/"] }] },
       { label: "Validation and data integrity", screens: [
         { to: "/modules/analytics/systems", label: "Computerised systems and data integrity", subs: ["6.5", "6.6"], permission: "analytics.read", match: ["/governance/systems/"] },
         { to: "/modules/analytics/vmp", label: "Validation master plan", subs: ["6.10"], permission: "analytics.read", match: ["/governance/vmp/"] },
         { to: "/modules/analytics/protocols", label: "Validation protocols", subs: ["6.5"], permission: "analytics.read", match: ["/validation/"] },
-        { to: "/modules/analytics/test_deviations", label: "Test deviations", subs: ["6.5"], permission: "analytics.read" },
-        { to: "/modules/analytics/models", label: "AI register", subs: ["6.7"], permission: "analytics.read", match: ["/governance/models/"] }] },
-      { label: "Integrations and data", screens: [
-        { to: "/modules/analytics/integrations", label: "Integrations", subs: ["6.9"], permission: "integration.manage" },
+        { to: "/modules/analytics/test_deviations", label: "Test deviations", subs: ["6.5"], permission: "analytics.read" }] },
+      { label: "Data and integrations", screens: [
+        { to: "/modules/analytics/data-quality", label: "Data quality and sources", subs: ["6.12"], permission: "analytics.read" },
+        { to: "/modules/analytics/operations", label: "Data operations", subs: ["6.9", "6.12"], permission: "analytics.read" },
         { to: "/modules/analytics/imports", label: "Imports", subs: ["6.9"], permission: "analytics.read", match: ["/governance/imports/"] },
-        { to: "/modules/analytics/runs", label: "Migration loads", subs: ["6.9"], permission: "analytics.read", match: ["/governance/runs/"] }] },
+        { to: "/modules/analytics/runs", label: "Migration loads", subs: ["6.9"], permission: "analytics.read", match: ["/governance/runs/"] },
+        { to: "/modules/analytics/integrations", label: "Integrations", subs: ["6.9"], permission: "integration.manage" }] },
     ],
   },
   {
-    code: "training", no: 7, name: "Training and personnel",
-    summary: "Training topics, material, schedules, assessments, qualification, and personnel hygiene, gowning and visitors.",
+    code: "training", no: 7, name: "Training and personnel", folds: true,
+    summary: "Who must hold which training, courses and sessions, assessments, practical competence and authorisation, employee files, and visitors.",
     subs: [
       { no: "7.1", name: "Training topics from SOPs" }, { no: "7.2", name: "Training material" }, { no: "7.3", name: "Training schedule" },
       { no: "7.4", name: "Question banks" }, { no: "7.5", name: "Assessments and automatic marking" },
@@ -187,14 +247,36 @@ export const MODULES: ModuleClass[] = [
       { no: "7.10", name: "Personnel hygiene, health and gowning" }, { no: "7.11", name: "Visitors, contractors and site access" },
     ],
     groups: [
-      { label: "Training programme", screens: [
+      { label: "Overview", screens: [
+        { to: "/modules/training/overview", label: "Training overview", subs: ["7.7"], permission: "training.read" },
         { to: "/modules/training", label: "My training", subs: ["7.1", "7.4", "7.5"], match: ["/training/"] },
-        { to: "/modules/training/curricula", label: "Curricula by role", subs: ["7.6"], permission: "training.read" },
-        { to: "/modules/training/qualifications", label: "Qualifications", subs: ["7.6"], permission: "training.read" }] },
-      { label: "Records and effectiveness", screens: [
-        { to: "/modules/training/matrix", label: "Training records", subs: ["7.7"], permission: "training.read" },
+        { to: "/modules/training/team", label: "My team", subs: ["7.7", "7.9"], permission: ["training.read", "training.effect", "training.qualify", "training.deliver"] },
+        { to: "/modules/training/calendar", label: "Training calendar", subs: ["7.3"] }] },
+      { label: "Training management", screens: [
+        { to: "/modules/training/curricula", label: "Programmes", subs: ["7.6"], permission: "training.read", match: ["/training/programmes/"] },
+        { to: "/modules/training/matrix", label: "Training matrix", subs: ["7.7"], permission: "training.read" },
+        { to: "/modules/training/assign", label: "Assign training", subs: ["7.3"], permission: "training.manage" },
+        { to: "/modules/training/needs", label: "Training needs", subs: ["7.8"], permission: TRAINERS, match: ["/training/needs/"] },
+        { to: "/modules/training/waivers", label: "Exceptions", subs: ["7.6"], permission: TRAINERS, match: ["/training/waivers/"] }] },
+      { label: "GMP training", screens: [
+        { to: "/modules/training/documents", label: "SOP training", subs: ["7.1"], permission: "training.read" },
+        { to: "/modules/training/courses", label: "Courses", subs: ["7.2", "7.4"], permission: TRAINERS, match: ["/training/courses/"] },
+        { to: "/modules/training/sessions", label: "Sessions", subs: ["7.3"], permission: TRAINERS, match: ["/training/sessions/"] }] },
+      { label: "Competency management", screens: [
+        { to: "/modules/training/competence", label: "Competency matrix", subs: ["7.6"], permission: "training.read" },
+        { to: "/modules/training/practicals", label: "Practical training", subs: ["7.6"], permission: TRAINERS, match: ["/training/practicals/"] },
+        { to: "/modules/training/authorisations", label: "Authorisations", subs: ["7.6", "7.9"], permission: TRAINERS, match: ["/training/authorisations/"] },
+        { to: "/modules/training/activities", label: "Activities", subs: ["7.6"], permission: TRAINERS, match: ["/training/activities/"] },
+        { to: "/modules/training/qualifications", label: "Qualifications", subs: ["7.6", "7.10"], permission: "training.read" }] },
+      { label: "Assessments and effectiveness", screens: [
+        { to: "/modules/training/marking", label: "Answers to mark", subs: ["7.5"], permission: ["training.deliver", "training.assess"], match: ["/training/attempts/"] },
         { to: "/modules/training/effectiveness", label: "Effectiveness checks", subs: ["7.8"], permission: "training.read" }] },
-      { label: "People and site", screens: [
+      { label: "Employee training records", screens: [
+        { to: "/modules/training/people", label: "Employees", subs: ["7.7", "7.9"], permission: "training.read", match: ["/training/people/"] },
+        { to: "/modules/training/certificates", label: "Check a certificate", subs: ["7.7"] }] },
+      { label: "Reports and analytics", screens: [
+        { to: "/modules/training/reports", label: "Training reports", subs: ["7.7"], permission: "training.read" }] },
+      { label: "People on site", screens: [
         { to: "/modules/training/visitors", label: "Visitors and contractors", subs: ["7.11"], permission: "visitors.manage" }] },
     ],
   },
@@ -204,7 +286,7 @@ export const MODULE_ORDER = MODULES.map((m) => m.code);
 const SUB_NAME: Record<string, string> = Object.fromEntries(MODULES.flatMap((m) => m.subs.map((s) => [s.no, s.name])));
 export const subTitle = (subs: string[]) => subs.map((n) => `${n} ${SUB_NAME[n] ?? ""}`.trim()).join(", ");
 
-export type NavModule = { code: string; name: string; groups: MenuGroup[] };
+export type NavModule = { code: string; name: string; groups: MenuGroup[]; folds?: boolean };
 
 // The menu for one person: the modules that are on, in their order, with the
 // screens they may open.
@@ -221,14 +303,14 @@ export function menuFor(on: Set<string>, allowed: (s: Screen) => boolean, names:
           let group = groups.find((x) => x.label === g.label);
           if (!group) { group = { label: g.label, screens: [] }; groups.push(group); }
           group.screens.push(s);
-        } else {
-          (other[data] ??= []).push(s);
+        } else if (!MODULES.some((x) => x.code === data && x.groups.some((y) => y.screens.some((z) => z.to === s.to)))) {
+          (other[data] ??= []).push(s);  // its own module does not list it already
         }
       }
     }
   }
   return MODULES.filter((m) => on.has(m.code)).map((m) => ({
-    code: m.code, name: names[m.code] ?? m.name,
+    code: m.code, name: names[m.code] ?? m.name, folds: m.folds,
     groups: [...(placed[m.code] ?? []), ...(other[m.code] ? [{ label: "Other screens", screens: other[m.code] }] : [])],
   })).filter((m) => m.groups.length > 0);
 }
@@ -242,7 +324,8 @@ export function placeOf(menu: NavModule[], full: string): Place | null {
   for (const m of menu) for (const g of m.groups) for (const s of g.screens) {
     for (const p of [s.to, ...(s.match ?? [])]) {
       const hit = p.includes("?") ? full === p : p.endsWith("/") ? path.startsWith(p) : path === p;
-      if (hit && (!best || p.length > best[0])) best = [p.length, { module: m, group: g, screen: s, isScreen: !p.endsWith("/") }];
+      // a screen listed in two modules belongs to the one that keeps its records (it has no `data`)
+      if (hit && (!best || p.length > best[0] || (p.length === best[0] && best[1].screen.data && !s.data))) best = [p.length, { module: m, group: g, screen: s, isScreen: !p.endsWith("/") }];
     }
   }
   return best ? best[1] : null;

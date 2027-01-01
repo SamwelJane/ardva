@@ -346,23 +346,23 @@ def report_pdf(*, layout: Layout, report: dict[str, Any], content: dict[str, Any
         story += [t, Spacer(1, 8)]
     last = months[-1]
     story += [Paragraph(escape(f"KPIs for {MONTHS[int(last[5:]) - 1]} {last[:4]}"), styles["h2"]), Spacer(1, 3)]
-    rows = [["KPI", "Name", "Value", "x of y", "Target", "State"]]
+    rows = [["KPI", "Value", "x of y", "Target", "State"]]
     for k in content["kpis"]:
         pnt = k["points"][-1]
         xy = f"{pnt['numerator']:g} of {pnt['denominator']:g}" if k["unit"] == "%" and pnt["numerator"] is not None and pnt["denominator"] is not None else ""
         state = "Not measured" if k["not_measured"] else STATE_WORD.get(pnt["state"], pnt["state"])
         unit = f" {k['unit']}" if k["unit"] != "%" and pnt["value"] is not None else ""
-        rows.append([k["id"], Paragraph(escape(k["name"]), small), _fig(pnt["value"], k["unit"]) + unit, xy, _target(k["target"], k["unit"]), state])
-    t = Table(rows, colWidths=[15 * mm, 70 * mm, 24 * mm, 20 * mm, 22 * mm, 23 * mm], repeatRows=1)
+        rows.append([Paragraph(escape(k["name"]), small), _fig(pnt["value"], k["unit"]) + unit, xy, _target(k["target"], k["unit"]), state])
+    t = Table(rows, colWidths=[85 * mm, 24 * mm, 20 * mm, 22 * mm, 23 * mm], repeatRows=1)
     t.setStyle(TableStyle(grid))
     story += [t, Spacer(1, 8)]
     if len(months) > 1:
         story += [Paragraph("<b>Month by month</b>", styles["h2"]), Spacer(1, 3)]
         head = ["KPI"] + [f"{MONTHS[int(m[5:]) - 1]} {m[2:4]}" for m in months]
-        rows = [head] + [[k["id"]] + [_fig(pt["value"], k["unit"]) for pt in k["points"]] for k in content["kpis"] if not k["not_measured"]]
-        width = (174 - 15) / len(months)
-        t = Table(rows, colWidths=[15 * mm] + [width * mm] * len(months), repeatRows=1)
-        t.setStyle(TableStyle(grid + [("FONTSIZE", (0, 0), (-1, -1), 6.5)]))
+        rows = [head] + [[Paragraph(escape(k["name"]), small)] + [_fig(pt["value"], k["unit"]) for pt in k["points"]] for k in content["kpis"] if not k["not_measured"]]
+        width = (174 - 42) / len(months)
+        t = Table(rows, colWidths=[42 * mm] + [width * mm] * len(months), repeatRows=1)
+        t.setStyle(TableStyle(grid + [("FONTSIZE", (0, 0), (-1, -1), 6.5), ("LEFTPADDING", (1, 0), (-1, -1), 2), ("RIGHTPADDING", (1, 0), (-1, -1), 2)]))
         story += [t, Spacer(1, 8)]
     for block in content.get("open_records", []):
         story += [Paragraph(escape(f"Open records: {block['dashboard']}"), styles["h2"]), Spacer(1, 3)]

@@ -14,6 +14,12 @@ failures by median-rank regression (Bernard's approximation, rank i of n):
     least squares y = β x + c  ->  shape β, scale η = exp(-c / β)
 β < 1 suggests early-life failures, β ≈ 1 random failures, β > 1 wear-out
 (where preventive replacement before η pays).
+
+The range around the MTBF (90 %, exponential times, time-ended test) is
+2T/χ²(0.95; 2n+2) to 2T/χ²(0.05; 2n), with χ² by Wilson and Hilferty:
+    χ²(p; k) ≈ k (1 - 2/(9k) + z_p √(2/(9k)))³
+The chance of a failure within the next d hours, a hours after the last repair:
+    1 - exp((a/η)^β - ((a+d)/η)^β)
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ import math
 from collections.abc import Sequence
 
 WEIBULL_MIN = 5
+Z95 = 1.6448536
 
 
 def weibull_mrr(times: Sequence[float]) -> tuple[float, float] | None:
@@ -61,3 +68,26 @@ def summary(events: Sequence[tuple[dt.datetime, dt.datetime]], start: dt.datetim
         "weibull_shape": round(fit[0], 3) if fit else None,
         "weibull_scale_hours": round(fit[1], 1) if fit else None,
     }
+
+
+def _chi2(z: float, k: int) -> float:
+    return k * (1 - 2 / (9 * k) + z * math.sqrt(2 / (9 * k))) ** 3
+
+
+def mtbf_range(failures: int, running_hours: float) -> tuple[float, float | None]:
+    """Lower and upper end of the 90 % range. Without a failure there is only a lower end."""
+    return 2 * running_hours / _chi2(Z95, 2 * failures + 2), 2 * running_hours / _chi2(-Z95, 2 * failures) if failures else None
+
+
+def chance_of_failure(events: Sequence[tuple[dt.datetime, dt.datetime]], start: dt.datetime, end: dt.datetime, days: float) -> float | None:
+    """Within the coming days, or None with fewer than WEIBULL_MIN breakdowns."""
+    s = summary(events, start, end)
+    if s["weibull_shape"] is None or s["weibull_scale_hours"] <= 0:
+        return None
+    beta, eta = s["weibull_shape"], s["weibull_scale_hours"]
+    age = max(0.0, (end - max(r for _, r in events)).total_seconds() / 3600)
+    return 1 - math.exp((age / eta) ** beta - ((age + 24 * days) / eta) ** beta)
+
+
+def pattern(shape: float) -> str:
+    return "more often soon after repair" if shape < 0.8 else "wears out" if shape > 1.3 else "at random"

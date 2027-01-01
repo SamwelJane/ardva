@@ -118,7 +118,7 @@ def run(viewport, label, shots: Path):
         page.get_by_role("heading", name="RPT-512-2026-11-R1 Monthly QMS performance report").wait_for()
         check(f"{label}: only the code and month are sent", api.calls[-1][1] == {"code": "RPT-512", "to_month": "2026-11", "from_month": None}, str(api.calls[-1]))
         kp = page.locator("table.report-kpis").inner_text()
-        check(f"{label}: the report shows the figures it holds", "KPI-19 On-time deviation closure" in kp and "95%" in kp and "19 of 20" in kp and "Not met" in kp, kp)
+        check(f"{label}: the report shows the figures it holds", "On-time deviation closure" in kp and "KPI-" not in kp and "95%" in kp and "19 of 20" in kp and "Not met" in kp, kp)
         check(f"{label}: the PDF/A is drawn from the saved report", page.get_by_role("link", name="Download PDF/A").get_attribute("href") == "/api/v1/reports/reports/r1/pdf")
         check(f"{label}: the author cannot review", page.get_by_role("button", name="Review", exact=True).count() == 0)
         page.get_by_role("button", name="Sign as prepared").click()

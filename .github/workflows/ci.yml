@@ -63,13 +63,13 @@ jobs:
           test "$(psql -d ardva_alembic -tAc 'select count(*) from platform.module')" = "7"
           test "$(psql -d ardva_alembic -tAc 'select count(*) from platform.document_group')" = "4"
           test "$(psql -d ardva_alembic -tAc 'select count(*) from platform.logbook_library')" = "120"
-          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'training'")" = "6"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'training'")" = "8"
           test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'documents'")" = "11"
           test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'quality'")" = "10"
           test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'analytics'")" = "11"
           test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'engineering'")" = "9"
-          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'warehouse'")" = "4"
-          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'production'")" = "5"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'warehouse'")" = "9"
+          test "$(psql -d ardva_alembic -tAc "select count(*) from platform.role_template where module_code = 'production'")" = "8"
           test "$(psql -d ardva_alembic -tAc "select count(*) from platform.logbook_library where columns @> '[{\"type\": \"calc\"}]'")" = "2"
           test "$(psql -d ardva_alembic -tAc 'select count(*) from migration.target')" = "9"
           test "$(psql -d ardva_alembic -tAc "select count(*) from platform.permission where code like 'val.%'")" = "3"
@@ -97,14 +97,19 @@ jobs:
       - run: python e2e/test_foundation_ui.py e2e/screens
       - run: python e2e/test_documents_ui.py e2e/screens
       - run: python e2e/test_training_ui.py e2e/screens
+      - run: python e2e/test_training_management_ui.py e2e/screens
       - run: python e2e/test_personnel_ui.py e2e/screens
       - run: python e2e/test_paper_ui.py e2e/screens
       - run: python e2e/test_quality_ui.py e2e/screens
       - run: python e2e/test_quality_records_ui.py e2e/screens
       - run: python e2e/test_stream_c_ui.py e2e/screens
       - run: python e2e/test_stream_c2_ui.py e2e/screens
+      - run: python e2e/test_production_ui.py e2e/screens
+      - run: python e2e/test_supply_ui.py e2e/screens
       - run: python e2e/test_engineering_ui.py e2e/screens
+      - run: python e2e/test_engineering_management_ui.py e2e/screens
       - run: python e2e/test_analytics_ui.py e2e/screens
+      - run: python e2e/test_intelligence_ui.py e2e/screens
       - run: python e2e/test_governance_ui.py e2e/screens
       - run: python e2e/test_reports_ui.py e2e/screens
       - run: python e2e/test_migration_ui.py e2e/screens
