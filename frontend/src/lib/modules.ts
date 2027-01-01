@@ -63,7 +63,7 @@ export const MODULES: ModuleClass[] = [
     groups: [
       { label: "Events and change", screens: [
         { to: "/modules/quality", label: "Deviations", subs: ["2.1"], permission: ["deviation.report", "quality.read"], match: ["/deviations/"] },
-        { to: "/modules/quality/capas", label: "CAPAs", subs: ["2.3"] },
+        { to: "/modules/quality/capas", label: "CAPAs", subs: ["2.3"], match: ["/capas/"] },
         { to: "/modules/quality/changes", label: "Change control", subs: ["2.4"], permission: ["quality.read", "change.propose"], match: ["/quality/changes/"] },
         { to: "/modules/quality/audits", label: "Audits and inspections", subs: ["2.6"], permission: "quality.read", match: ["/quality/audits/"] }] },
       { label: "Market and product", screens: [

@@ -132,6 +132,7 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
     fixed = {
         "issuer": "https://login.example/t", "client_id": "ardva", "client_secret_enc": "sealed", "trust_mfa": "false",
         "protocol_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4()), "script_id": str(uuid.uuid4()),
+        "words": "%DEV%", "can_read": "true",
         "user_id": ids["user"], "signer_user_id": ids["user"], "granted_by": ids["user"], "created_by": ids["user"],
         "staff_id": ids["staff"], "actor": "Ops Person", "target": "ALPHA", "tenant_id": ids["tenant"], "role_id": ids["role"],
         "token_hash": "a" * 64, "badge_hash": "b" * 64, "sha256": "c" * 64, "content_sha256": "d" * 64,

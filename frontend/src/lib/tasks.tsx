@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { onChange } from "../api/client";
 import type { Rec } from "../pages/qualitySpecs";
 import { daysUntil, todayIn } from "./dates";
+import { MODULES, placeOf } from "./modules";
 import { pathOnly, useRouter } from "./router";
 import { useSession } from "./session";
 import { useApi } from "./useApi";
@@ -17,6 +18,12 @@ export const TASK_GROUPS: { code: TaskGroup; label: string }[] = [
   { code: "training", label: "Training" }, { code: "notice", label: "To keep an eye on" }, { code: "draft", label: "Your drafts" },
 ];
 export type Task = { id: string; to: string; text: string; hint?: string; due?: string | null; overdue: boolean; group: TaskGroup };
+
+/** The module and screen a task belongs to, by where it opens. */
+export function areaOf(task: Task): { code: string; module: string; screen: string } | null {
+  const place = placeOf(MODULES, task.to);
+  return place && { code: place.module.code, module: place.module.name, screen: place.screen.label };
+}
 
 const Q_TASKS: [keyof Tasks, string, string][] = [
   ["changes_to_assess", "changes", "Assess change"], ["changes_to_decide", "changes", "Decide on change"],
@@ -62,16 +69,16 @@ const C_TASKS: [string, (r: Rec) => string, (r: Rec) => string][] = [
   ["oos_to_investigate", (r) => `/production/oos/${r.id}`, (r) => `Investigate ${r.number}: ${r.test_key} on ${r.sample_number}`],
   ["oos_to_approve", (r) => `/production/oos/${r.id}`, (r) => `Approve the outcome of ${r.number}`],
   ["methods_to_approve", (r) => `/production/methods/${r.id}`, (r) => `Approve method ${r.number} ${r.title}`],
-  ["methods_to_review", (r) => `/production/methods/${r.id}`, (r) => `Review method ${r.number}: review was due ${r.review_due}`],
+  ["methods_to_review", (r) => `/production/methods/${r.id}`, (r) => `Review method ${r.number}`],
   ["studies_to_approve", (r) => `/production/studies/${r.id}`, (r) => `Approve stability protocol ${r.number} ${r.product} ${r.batch_ref}`],
-  ["pulls_due", (r) => `/production/studies/${r.study_id}`, (r) => `Pull month ${r.month} of ${r.study_number} ${r.product}, due ${r.due_date}${r.overdue ? " (overdue)" : ""}`],
+  ["pulls_due", (r) => `/production/studies/${r.study_id}`, (r) => `Pull month ${r.month} of ${r.study_number} ${r.product}`],
   ["oot_to_assess", (r) => `/production/oot/${r.id}`, (r) => `Assess ${r.number}: ${r.subject}`],
   ["oot_to_close", (r) => `/production/oot/${r.id}`, (r) => `Close ${r.number}: ${r.subject}`],
-  ["calibrations_due", (r) => `/engineering/assets/${r.id}`, (r) => `Calibrate ${r.number} ${r.name}${r.due ? `, due ${r.due}` : ": never calibrated"}`],
+  ["calibrations_due", (r) => `/engineering/assets/${r.id}`, (r) => `Calibrate ${r.number} ${r.name}${r.due ? "" : ": never calibrated"}`],
   ["calibrations_to_review", (r) => `/engineering/calibrations/${r.id}`, (r) => `Review calibration ${r.number} of ${r.asset_number} by ${r.performed_by_name}`],
   ["qualifications_to_approve", (r) => `/engineering/qualifications/${r.id}`, (r) => `Approve ${String(r.stage).toUpperCase()} ${r.number} of ${r.asset_number}`],
   ["requalification_due", (r) => `/engineering/assets/${r.id}`, (r) => `Qualify ${r.number} ${r.name}: ${String(r.state).replace(/_/g, " ")}`],
-  ["pm_due", (r) => `/engineering/assets/${r.asset_id}`, (r) => `Raise maintenance for ${r.asset_number}: ${r.task}, due ${r.next_due}`],
+  ["pm_due", (r) => `/engineering/assets/${r.asset_id}`, (r) => `Raise maintenance for ${r.asset_number}: ${r.task}`],
   ["work_to_do", (r) => `/engineering/work_orders/${r.id}`, (r) => `${r.status === "open" ? "Start" : "Finish"} ${r.number} on ${r.asset_number}: ${r.description}`],
   ["work_to_verify", (r) => `/engineering/work_orders/${r.id}`, (r) => `Verify ${r.number} on ${r.asset_number}`],
   ["monitoring_due", (r) => `/engineering/points/${r.id}`, (r) => `Take the reading at ${r.number}, ${r.name}`],
@@ -81,8 +88,8 @@ const C_TASKS: [string, (r: Rec) => string, (r: Rec) => string][] = [
   ["governance_to_approve", (r) => `/governance/systems/${r.id}`, (r) => `Approve the ${r.what} of ${r.number} ${r.name} by ${r.by_name}`],
   ["models_to_approve", (r) => `/governance/models/${r.id}`, (r) => `Approve model ${r.number} ${r.name} for use`],
   ["drift_alerts", (r) => `/governance/models/${r.id}`, (r) => `Close the drift alert on ${r.number}: ${r.metric} ${Number(r.value)}`],
-  ["at_reviews_due", (r) => `/governance/systems/${r.id}`, (r) => `Review the audit trail of ${r.number} ${r.name}, due ${r.due_date}${r.overdue ? " (overdue)" : ""}`],
-  ["periodic_reviews_due", (r) => `/governance/systems/${r.id}`, (r) => `Periodic review of ${r.number} ${r.name}, due ${r.next_review}`],
+  ["at_reviews_due", (r) => `/governance/systems/${r.id}`, (r) => `Review the audit trail of ${r.number} ${r.name}`],
+  ["periodic_reviews_due", (r) => `/governance/systems/${r.id}`, (r) => `Periodic review of ${r.number} ${r.name}`],
   ["model_monitoring_due", (r) => `/governance/models/${r.id}`, (r) => `Record this month's monitoring of ${r.number} ${r.name}`],
   ["protocols_to_approve", (r) => `/validation/protocols/${r.id}`, (r) => `Approve protocol ${r.number} ${r.title} for execution`],
   ["test_deviations_to_close", (r) => `/validation/test_deviations/${r.id}`, (r) => `Close test deviation ${r.number}: ${r.description}`],
@@ -109,23 +116,22 @@ export function taskList(data: unknown, timeZone: string): Task[] {
     ...(t.entries_to_verify ?? []).map((e) => make("decide", e.id, `/logbooks/${e.logbook_id}`, `Verify entry ${e.seq_no} in ${e.logbook_number} ${e.title}`, `by ${e.entered_by_name}`)),
     ...Q_TASKS.flatMap(([key, kind, label]) => ((t[key] as Q[] | undefined) ?? []).map((r) =>
       make(key === "changes_to_assess" || key === "complaints_to_handle" ? "work" : "decide", `${kind}-${r.id}`, `/quality/${kind}/${r.id}`, `${label} ${r.number} ${r.title ?? r.product ?? r.name ?? ""}`.trim()))),
-    // these texts already say when they are due
     ...C_TASKS.flatMap(([key, href, label]) => (any[key] ?? []).map((r) => {
-      const due = (r.due ?? r.due_date ?? r.next_due ?? r.next_review ?? null) as string | null;
+      const due = (r.due ?? r.due_date ?? r.next_due ?? r.next_review ?? r.review_due ?? null) as string | null;
       return { ...make(DECIDE.test(key) ? "decide" : "work", `${key}-${r.id}`, href(r), label(r), null, due, r.overdue === undefined ? undefined : Boolean(r.overdue)) };
     })),
     ...(t.findings_to_answer ?? []).map((f) => make("work", f.id, `/quality/audits/${f.audit_id}`, `Answer finding ${f.seq} of ${f.audit_number}`, null, f.due_date, f.overdue)),
     ...(t.deviations_to_triage ?? []).map((d) => make("decide", d.id, `/deviations/${d.id}`, `Classify ${d.number} ${d.title}`, `reported by ${d.reported_by_name}`)),
     ...(t.investigations ?? []).map((d) => make("work", d.id, `/deviations/${d.id}`, `Investigate ${d.number} ${d.title}`, null, d.due_date, d.overdue)),
     ...(t.deviations_to_approve ?? []).map((d) => make("decide", d.id, `/deviations/${d.id}`, `Approve the investigation of ${d.number} ${d.title}`, `by ${d.investigator_name}`)),
-    ...(t.capas_to_do ?? []).map((c) => make("work", c.id, "/modules/quality/capas", `Do ${c.number}: ${c.action}`, null, c.due_date, c.overdue)),
-    ...(t.capas_to_verify ?? []).map((c) => make("decide", c.id, "/modules/quality/capas", `Check whether ${c.number} worked`, null, c.effectiveness_due)),
+    ...(t.capas_to_do ?? []).map((c) => make("work", c.id, `/capas/${c.id}`, `Do ${c.number}: ${c.action}`, null, c.due_date, c.overdue)),
+    ...(t.capas_to_verify ?? []).map((c) => make("decide", c.id, `/capas/${c.id}`, `Check whether ${c.number} worked`, null, c.effectiveness_due)),
     ...(t.pages_to_check ?? []).map((p) => make("decide", p.id, `/paper-pages/${p.id}`,
       `Check paper page ${p.book_ref ? `${p.book_ref} ` : ""}p.${p.page_no} of ${p.logbook_number} ${p.title}`, `typed by ${p.transcribed_by_name}`)),
     ...(t.templates_to_approve ?? []).map((x) => make("decide", x.id, "/modules/documents/templates", `Approve logbook template ${x.code} v${x.version_no}`)),
     ...(t.copies_to_retrieve ?? []).map((c) => make("work", c.id, `/documents/${c.document_id}`, `Retrieve ${c.number} v${c.version_no} copy ${c.copy_no}`, `from ${c.holder}`)),
     ...(t.qualifications_expiring ?? []).map((q) => make("notice", q.id, "/modules/training/qualifications",
-      `Your ${q.type_name} qualification ${q.expired ? "has expired" : `expires ${q.valid_until}`}`, "ask an assessor to requalify you", q.valid_until, q.expired)),
+      `Your ${q.type_name} qualification ${q.expired ? "has expired" : "expires soon"}`, "ask an assessor to requalify you", q.valid_until, q.expired)),
     ...(t.effectiveness_checks ?? []).map((c) => make("decide", c.id, "/modules/training/effectiveness", `Check training of ${c.full_name} on ${c.number} v${c.version_no}`, null, c.due_date)),
     ...(t.visitors_on_site ?? []).map((x) => make("notice", x.id, "/modules/training/visitors", `Visitor on site: ${x.visitor_name}`, `${x.organisation} · host ${x.host_name}`, null, false)),
     ...(t.drafts ?? []).filter((d) => !d.returned_reason).map((d) => make("draft", d.version_id, `/documents/${d.document_id}?version=${d.version_no}`, `Your draft: ${d.number} ${d.title} v${d.version_no}`)),

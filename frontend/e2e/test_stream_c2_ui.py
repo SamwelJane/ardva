@@ -266,7 +266,7 @@ def run(viewport, label, shots: Path):
         sign()
         page.get_by_text("Protocol approved; the time points are scheduled.").wait_for()
         as_user("qc", "/")
-        page.get_by_role("link", name="Pull month 0 of STB-2026-001 Tablets (demo), due 2026-01-15 (overdue)").click()
+        page.get_by_role("link", name="Pull month 0 of STB-2026-001 Tablets (demo)").click()
         page.get_by_role("heading", name="Time points").wait_for()
         check(f"{label}: an unpulled time point past due is marked", page.get_by_text("overdue").count() >= 1)
         page.get_by_role("button", name="Pull the sample").first.click()

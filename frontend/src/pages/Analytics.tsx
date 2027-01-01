@@ -29,7 +29,7 @@ export const DASHBOARD_LIST: [string, string][] = [["executive", "Executive"], [
   ["laboratory", "Laboratory and QC"], ["engineering", "Engineering and assets"], ["maintenance", "Maintenance"], ["reliability", "Reliability"],
   ["validation", "Validation and compliance"], ["warehouse", "Warehouse and supply"], ["ai", "AI and models"]];
 const ROUTE: Record<string, (id: string) => string> = {
-  deviations: (id) => `/deviations/${id}`, capas: () => "/modules/quality/capas", audits: (id) => `/quality/audits/${id}`,
+  deviations: (id) => `/deviations/${id}`, capas: (id) => `/capas/${id}`, audits: (id) => `/quality/audits/${id}`,
   suppliers: (id) => `/quality/suppliers/${id}`, changes: (id) => `/quality/changes/${id}`, returns: (id) => `/quality/returns/${id}`,
   batches: (id) => `/production/batches/${id}`, samples: (id) => `/production/samples/${id}`, oot: (id) => `/production/oot/${id}`,
   oos: (id) => `/production/oos/${id}`, lots: (id) => `/warehouse/lots/${id}`, dispatches: (id) => `/warehouse/dispatches/${id}`,

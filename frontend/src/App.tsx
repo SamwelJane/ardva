@@ -6,6 +6,7 @@ import { Banner, Empty, Loading, PageHeader } from "./components/ui";
 import { Link, Router, pathOnly, useRouter } from "./lib/router";
 import { TasksProvider } from "./lib/tasks";
 import { SessionContext, useCan, useSession } from "./lib/session";
+import { Find } from "./pages/Find";
 import { Help } from "./pages/Help";
 import { Home } from "./pages/Home";
 import { MyTasks } from "./pages/Tasks";
@@ -20,7 +21,7 @@ import { LogbookPage, LogbookTemplates, Logbooks } from "./pages/Logbooks";
 import { Curricula, MyTraining, TrainingAssignment, TrainingMatrix } from "./pages/Training";
 import { EffectivenessChecks, Qualifications, Visitors } from "./pages/Personnel";
 import { PaperPage } from "./pages/PaperPages";
-import { Capas, DeviationPage, Deviations } from "./pages/Quality";
+import { CapaPage, Capas, DeviationPage, Deviations } from "./pages/Quality";
 import { QualityList, QualityRecord } from "./pages/QualityRecords";
 import { SPECS } from "./pages/qualitySpecs";
 import { STREAM_C } from "./pages/streamCSpecs";
@@ -97,6 +98,7 @@ function Pages() {
   if (path === "/") return <Home />;
   if (path === "/tasks") return <MyTasks />;
   if (path === "/help") return <Help />;
+  if (path === "/find") return <Find />;
   if (me.modules.some((m) => m.code === "analytics") && can("analytics.read")) {
     if (path === "/modules/analytics" || path === "/modules/analytics/executive") return <DashboardPage key="executive" code="executive" />;
     if (path === "/modules/analytics/kpis") return <KpiCatalogue />;
@@ -148,6 +150,7 @@ function Pages() {
     if (parts[1] === mod && specs[parts[2]]?.base?.page === `/${mod}` && parts[3])
       return <QualityRecord key={path} kind={parts[2]} id={parts[3]} specs={specs} />;
   }
+  if (qualityOn && path.startsWith("/capas/")) return <CapaPage key={path} id={path.split("/")[2]} />;
   if (qualityOn && path.startsWith("/deviations/")) return <DeviationPage key={path} id={path.split("/")[2]} />;
   const trainingOn = me.modules.some((m) => m.code === "training");
   if (trainingOn && path === "/modules/training") return <MyTraining />;

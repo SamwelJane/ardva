@@ -1,6 +1,6 @@
 # Interface change: result and test report
 
-31 December 2026, branch `ux/dms-interface`, compared with commit 1dd7715. It answers the assessment in
+31 December 2026, branch `ux/enterprise-interface`, compared with commit 1dd7715. It answers the assessment in
 `01-assessment.md`; W numbers refer to its list of weaknesses.
 
 This is a development test report. It is not a validation: the changed screens need change control, an impact assessment

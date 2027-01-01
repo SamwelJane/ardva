@@ -24,9 +24,11 @@ function compare(a: string | number | null | undefined, b: string | number | nul
   return descending ? -d : d;
 }
 
-export function DataTable<T>({ label, rows, columns, rowKey, rowClass, className, server, pageSize = PAGE, busy }: {
+export function DataTable<T>({ label, rows, columns, rowKey, rowClass, className, server, pageSize = PAGE, busy, quiet }: {
   label: string; rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; rowClass?: (row: T) => string | undefined; className?: string;
   server?: ServerSide; pageSize?: number; busy?: boolean;
+  /** a table inside a record: no count under it while it fits on one page */
+  quiet?: boolean;
 }) {
   const [own, setOwn] = useState<Sorting | null>(null);
   const [ownPage, setOwnPage] = useState(0);
@@ -61,13 +63,13 @@ export function DataTable<T>({ label, rows, columns, rowKey, rowClass, className
           </tbody>
         </table>
       </div>
-      <Pages page={page} pageSize={pageSize} total={total} onPage={go} whole={!server} />
+      {!(quiet && total <= pageSize) && <Pages page={page} pageSize={pageSize} total={total} onPage={go} whole={!server} />}
     </div>
   );
 }
 
 // The server cuts its unpaged lists at one of these sizes: a list of exactly that length may not be the whole of it.
-const CUT_AT = [200, 500, 1000];
+export const CUT_AT = [200, 500, 1000];
 
 function Pages({ page, pageSize, total, onPage, whole }: { page: number; pageSize: number; total: number; onPage: (p: number) => void; whole: boolean }) {
   const last = Math.max(0, Math.ceil(total / pageSize) - 1);
@@ -92,7 +94,8 @@ export function textSort<T>(rows: T[], cell: (row: T) => React.ReactNode): Colum
   return (r) => {
     const v = cell(r);
     if (typeof v !== "string") return typeof v === "number" ? v : null;
-    const date = /^\d{2} [A-Z][a-z]{2,3} \d{4}/.test(v) ? Date.parse(v.replace(/ GMT.*$| [A-Z]{2,4}$/, "").replace(",", "").replace("Sept", "Sep")) : NaN;
+    const day = /^(\d{2} [A-Z][a-z]{2})[a-z]? (\d{4})(?:, (\d{2}:\d{2}))?/.exec(v);
+    const date = day ? Date.parse(`${day[1]} ${day[2]} ${day[3] ?? "00:00"}`) : NaN;
     return Number.isNaN(date) ? v : date;
   };
 }

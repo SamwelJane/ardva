@@ -17,6 +17,7 @@ from app.services.common import RequestMeta
 from app.services.documents import DocumentService
 from app.services.logbooks import LogbookService
 from app.services.output import OutputService
+from app.services.overview import OverviewService
 from app.services.tasks import TaskService
 from app.services.paper import PaperPageService
 from app.services.personnel import PersonnelService
@@ -70,6 +71,7 @@ class Services:
     validation: ValidationService
     output: OutputService
     tasks: TaskService
+    overview: OverviewService
 
 
 def services(request: Request) -> Services:

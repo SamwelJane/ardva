@@ -55,15 +55,23 @@ export function TextArea({ label, hint, error, value, onChange, ...rest }:
   );
 }
 
-export function SelectField({ label, value, onChange, options, hint }:
-  { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; hint?: string }) {
+/** find: above a long list (people, suppliers) a box narrows the choices to those with the words typed. */
+export function SelectField({ label, value, onChange, options, hint, error, find }:
+  { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; hint?: string; error?: string; find?: boolean }) {
+  const [words, setWords] = useState("");
+  const narrow = find && options.length > 12;
+  const w = words.trim().toLowerCase();
+  const shown = narrow && w ? options.filter((o) => o.value === "" || o.value === value || o.label.toLowerCase().includes(w)) : options;
+  const matches = shown.filter((o) => o.value !== "" && o.label.toLowerCase().includes(w)).length;
   return (
-    <Field label={label} hint={hint}>
-      {(id, describedBy) => (
-        <select id={id} aria-describedby={describedBy} value={value} onChange={(e) => onChange(e.target.value)}>
-          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    <Field label={label} hint={hint} error={error}>
+      {(id, describedBy) => (<>
+        {narrow && <input type="search" className="narrow" aria-label={`Narrow the list: ${label}`} placeholder="Type a name to narrow the list" value={words} onChange={(e) => setWords(e.target.value)} />}
+        <select id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} value={value} onChange={(e) => onChange(e.target.value)}>
+          {shown.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-      )}
+        {narrow && w && <span className="hint" role="status">{matches === 0 ? "No match" : `${matches} ${matches === 1 ? "match" : "matches"} in the list`}</span>}
+      </>)}
     </Field>
   );
 }

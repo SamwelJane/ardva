@@ -211,7 +211,7 @@ export type Deviation = DeviationRow & { description: string; location: string |
   immediate_action: string; classification_reason: string | null; triaged_by_name: string | null;
   root_cause_method: string | null; root_cause_category: string | null; root_cause: string | null;
   product_impact: string | null; other_batches: string | null; conclusion: string | null; no_capa_reason: string | null;
-  returned_reason: string | null; closed_by_name: string | null; closed_at: string | null; cancel_reason: string | null;
+  returned_reason: string | null; triaged_at?: string | null; submitted_at?: string | null; closed_by_name: string | null; closed_at: string | null; cancel_reason: string | null;
   row_version: number };
 export type Capa = { id: string; number: string; source: string; deviation_id: string | null; deviation_number: string | null;
   kind: "corrective" | "preventive"; action: string; owner_id: string; owner_name: string; due_date: string;
@@ -219,6 +219,16 @@ export type Capa = { id: string; number: string; source: string; deviation_id: s
   row_version: number; implemented_at: string | null; verified_at: string | null; verified_by_name: string | null;
   effectiveness_criteria: string; implementation: string | null; effectiveness_result: string | null;
   cancel_reason: string | null; overdue: boolean; check_due: boolean };
+type Counts = Record<string, number>;
+/** Home's figures (GET /api/v1/overview): a section only for modules that are on and records the person may read. */
+export type Overview = {
+  quality?: { counts: Counts; deviation_months: { month: string; reported: number; minor: number; major: number; critical: number; unclassified: number }[];
+    capa_months: { month: string; implemented: number; effective: number; not_effective: number }[]; open_by_department: { label: string; n: number }[];
+    recurring: { category: string; root_cause_category: string; n: number }[] };
+  production?: { counts: Counts }; engineering?: { counts: Counts }; warehouse?: { counts: Counts }; training?: { counts: Counts } };
+/** One CAPA on its own page (GET /api/v1/capas/{id}). */
+export type CapaDetail = { capa: Capa & { source_ref: string | null; source_id: string | null; created_by_name: string; created_at: string; deviation_title: string | null;
+  deviation_root_cause: string | null; evidence_file_id: string | null; evidence_name: string | null }; signatures: SignatureRow[] };
 export type DeviationDetail = { deviation: Deviation; capas: Capa[]; signatures: SignatureRow[] };
 export type DeviationForm = { categories: string[]; investigation_days: Record<string, number>;
   root_cause_methods: string[]; root_cause_categories: string[] };

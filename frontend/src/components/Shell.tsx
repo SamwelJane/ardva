@@ -13,7 +13,7 @@ import { QuickFind } from "./QuickFind";
 import { Banner, PageInfoContext, type Crumb, type PageInfo } from "./ui";
 
 type Item = { to: string; label: string; permission?: string | string[]; title?: string };  // any one of them is enough
-function allowed(i: { permission?: string | string[] }, can: (p: string) => boolean): boolean {
+export function allowed(i: { permission?: string | string[] }, can: (p: string) => boolean): boolean {
   if (!i.permission) return true;
   return (Array.isArray(i.permission) ? i.permission : [i.permission]).some((p) => can(p));
 }
@@ -94,7 +94,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <span className="company">{me.tenant.name}{me.tenant.is_demo && <span className="chip chip-info">Demo data</span>}</span>
         <span className="spacer" />
         <div className={`find-slot${finding ? " open" : ""}`}><QuickFind menu={menu} onDone={() => setFinding(false)} focus={finding} /></div>
-        <button className="tb-btn find-btn" aria-label="Find a document or screen" aria-expanded={finding} onClick={() => setFinding((v) => !v)}><Icon name="search" /></button>
+        <button className="tb-btn find-btn" aria-label="Find a document, record or screen" aria-expanded={finding} onClick={() => setFinding((v) => !v)}><Icon name="search" /></button>
         <Reminders />
         <Link to="/tasks" className="tb-btn tasks-btn" title="My tasks" aria-label={`My tasks: ${tasks.length}`}><Icon name="tasks" />{tasks.length > 0 && <Count n={tasks.length} />}</Link>
         <Link to="/help" className="tb-btn help-btn" title="Help" aria-label="Help"><Icon name="help" /></Link>

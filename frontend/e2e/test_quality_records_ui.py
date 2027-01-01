@@ -179,10 +179,14 @@ def run(viewport, label, shots: Path):
             dlg = page.get_by_role("dialog")
             for lab, val in pairs:
                 el = dlg.get_by_label(lab, exact=True)
+                while el.count() == 0 and dlg.get_by_role("button", name="Continue").count():
+                    dlg.get_by_role("button", name="Continue").click()  # a long form asks in steps
                 if el.evaluate("e => e.tagName") == "SELECT":
                     el.select_option(val)
                 else:
                     el.fill(val)
+            while button == "Save" and dlg.get_by_role("button", name="Continue").count():
+                dlg.get_by_role("button", name="Continue").click()
             dlg.get_by_role("button", name=button).click()
 
         def sign():

@@ -15,17 +15,17 @@ const ACCEPT = ".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.csv,.txt";
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 /** Choose, replace or take off the file of a version. It is sent by sendFile when the draft is saved. */
-export function FileChoice({ kept, file, onFile, onRemoveKept }: { kept?: string | null; file: File | null; onFile: (f: File | null) => void; onRemoveKept?: () => void }) {
+export function FileChoice({ kept, file, onFile, onRemoveKept, label = "Attached file (optional)", hint = "PDF, Word, Excel, picture, CSV or text. PDFs and pictures can be read on the document's page." }: { label?: string; hint?: string; kept?: string | null; file: File | null; onFile: (f: File | null) => void; onRemoveKept?: () => void }) {
   const shown = file ? `${file.name} (${size(file.size)})` : kept;
   return (
     <div className="field file-choice">
-      <span className="field-label" id="file-label">Attached file (optional)</span>
+      <span className="field-label" id="file-label">{label}</span>
       {shown ? <div className="file-chosen"><Icon name="documents" /><span>{shown}</span>
           <Button variant="ghost" onClick={() => { if (file) onFile(null); else onRemoveKept?.(); }}>Take off</Button></div>
         : <label className="file-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) onFile(f); }}>
             <Icon name="upload" size={24} /><span><strong>Choose a file</strong> or drop it here</span>
             <input type="file" accept={ACCEPT} aria-labelledby="file-label" onChange={(e) => onFile(e.target.files?.[0] ?? null)} /></label>}
-      <p className="hint">PDF, Word, Excel, picture, CSV or text. PDFs and pictures can be read on the document's page.</p>
+      <p className="hint">{hint}</p>
     </div>
   );
 }

@@ -194,10 +194,10 @@ def run(viewport, label, shots: Path):
             page.get_by_role("button", name="Menu").click()
             check(f"{label}: the menu opens over the page with its names", page.get_by_role("navigation", name="Main").get_by_role("link", name="My tasks").is_visible())
             page.get_by_role("button", name="Menu").click()
-            page.get_by_role("button", name="Find a document or screen").click()
+            page.get_by_role("button", name="Find a document, record or screen").click()
 
         # ---- the search box
-        box = page.get_by_role("combobox", name="Find a document or screen")
+        box = page.get_by_role("combobox", name="Find a document, record or screen")
         if desktop:
             page.keyboard.press("/")
             check(f"{label}: the / key goes to the search box", page.evaluate("document.activeElement.getAttribute('role')") == "combobox")
