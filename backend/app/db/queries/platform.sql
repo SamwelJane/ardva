@@ -29,7 +29,7 @@ RETURNING id
 
 -- name: staff_session
 SELECT ss.id, ss.staff_id, ss.mfa_verified, s.email, s.full_name, s.status, s.mfa_enabled, s.mfa_secret_enc,
-       s.mfa_last_step,
+       s.mfa_last_step, s.role, s.must_change_password,
        clock_timestamp() - ss.last_seen_at > interval '15 minutes' AS idle_expired,
        ss.expires_at < clock_timestamp() AS expired
   FROM platform.staff_session ss JOIN platform.staff s ON s.id = ss.staff_id
@@ -45,8 +45,8 @@ UPDATE platform.staff_session SET mfa_verified = true WHERE id = :session_id
 UPDATE platform.staff_session SET revoked_at = clock_timestamp() WHERE id = :session_id
 
 -- name: platform_event
-INSERT INTO platform.platform_event (staff_id, actor, action, target, details)
-VALUES (:staff_id, :actor, :action, :target, CAST(:details AS jsonb))
+INSERT INTO platform.platform_event (staff_id, actor, action, target, details, tenant_id)
+VALUES (:staff_id, :actor, :action, :target, CAST(:details AS jsonb), CAST(:tenant_id AS uuid))
 
 -- name: list_tenants
 SELECT id, code, name, status, hosting, industry, time_zone, is_demo, created_at, row_version

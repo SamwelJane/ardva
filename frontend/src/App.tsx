@@ -18,7 +18,17 @@ import { CALLBACK_PATH, CompanyAccount, SsoSettingsPage, finishSso } from "./pag
 import { ChangePassword, MfaEnrol, MfaVerify, SignIn } from "./pages/auth";
 import { DocumentPage } from "./pages/DocumentPage";
 import { Documents } from "./pages/Documents";
-import { LogbookPage, LogbookTemplates, Logbooks } from "./pages/Logbooks";
+import { LogbookPage, Logbooks } from "./pages/Logbooks";
+import { FormatPage, LogbookTemplates } from "./pages/LogbookFormats";
+import { AdaptationReview, LogbookRequests, RequestDetail, RequestForm } from "./pages/LogbookRequests";
+import { FormatReviews, PagesSetAside } from "./pages/LogbookKeeping";
+import { CompanyChange, CompanyChanges, CompanyProfile, ConfigEdit, QmsSettingsPage } from "./pages/Company";
+import { AccessDenials, Arrangements, Deputies } from "./pages/Organisation";
+import { CopyRegister, DocTemplates, IndexReviewPage, MasterIndex, PeriodicReviews, Specimens, StandardForms } from "./pages/SopRegisters";
+import { Coverage } from "./pages/Coverage";
+import { DocumentWriter } from "./pages/DocumentWriter";
+import { KIND_NAME, type Kind } from "./lib/company";
+import { RISK } from "./pages/riskSpecs";
 import { TrainingAssignment } from "./pages/Training";
 import { AssignTraining, DocumentTraining, PersonFile, ProgrammePage, Programmes, TrainingPeople } from "./pages/TrainingAdmin";
 import { CompetencyMatrix, TrainingCalendar, TrainingMatrix, TrainingOverview, TrainingReports } from "./pages/TrainingInsight";
@@ -135,6 +145,15 @@ function Pages() {
   }
   if (path === "/admin/people" && can("users.read")) return <People />;
   if (path === "/admin/roles" && can("users.read")) return <Roles />;
+  const seg = path.split("/"), config = ["config.read", "config.propose", "config.review", "config.approve", "settings.manage"].some(can);
+  if (config && path === "/admin/company") return <CompanyProfile />;
+  if (config && path === "/admin/company/changes") return <CompanyChanges />;
+  if (config && path.startsWith("/admin/company/changes/")) return <CompanyChange key={path} id={seg[4]} />;
+  if (config && path.startsWith("/admin/company/edit/") && seg[4] in KIND_NAME && seg[5]) return <ConfigEdit key={full} kind={seg[4] as Kind} subject={decodeURIComponent(seg[5])} />;
+  if (config && path === "/admin/qms") return <QmsSettingsPage />;
+  if (path === "/admin/deputies") return <Deputies />;
+  if (path === "/admin/denials" && can("audit.read")) return <AccessDenials />;
+  if (path === "/admin/ardva" && can("settings.manage")) return <Arrangements />;
   if (path === "/admin/departments") return <Departments />;
   if (path === "/admin/settings" && can("settings.manage")) return <SecuritySettings />;
   if (path === "/admin/modules" && can("modules.manage")) return <ModuleSwitches />;
@@ -149,12 +168,24 @@ function Pages() {
   if (docsOn && path === "/modules/documents") return <Documents />;
   if (docsOn && path === "/modules/documents/logbooks") return <Logbooks />;
   if (docsOn && path === "/modules/documents/templates") return <LogbookTemplates />;
+  if (docsOn) {
+    const lists: Record<string, () => React.ReactNode> = { coverage: Coverage, reviews: PeriodicReviews, copies: CopyRegister, index: MasterIndex, specimens: Specimens, layouts: DocTemplates, forms: StandardForms, requests: LogbookRequests, scans: PagesSetAside, "format-reviews": FormatReviews };
+    const List = seg[1] === "modules" && seg[2] === "documents" && !seg[4] ? lists[seg[3]] : undefined;
+    if (List) return <List key={path} />;
+    if (seg[1] === "index-reviews" && seg[2]) return <IndexReviewPage key={path} id={seg[2]} />;
+    if (seg[1] === "logbook-formats" && seg[2]) return <FormatPage key={full} id={seg[2]} />;
+    if (seg[1] === "logbook-adaptations" && seg[2]) return <AdaptationReview key={path} id={seg[2]} />;
+    if (seg[1] === "logbook-requests" && seg[2]) return seg[2] === "new" ? <RequestForm key={full} /> : seg[3] === "edit" ? <RequestForm key={path} id={seg[2]} /> : <RequestDetail key={path} id={seg[2]} />;
+    if (seg[1] === "documents" && seg[3] === "write") return <DocumentWriter key={path} id={seg[2]} />;
+  }
   if (docsOn && path.startsWith("/documents/")) return <DocumentPage key={path} id={path.split("/")[2]} />;
   if (docsOn && path.startsWith("/paper-pages/")) return <PaperPage key={path} id={path.split("/")[2]} />;
   if (docsOn && path.startsWith("/logbooks/")) return <LogbookPage key={path} id={path.split("/")[2]} />;
   const qualityOn = me.modules.some((m) => m.code === "quality");
   if (qualityOn && path === "/modules/quality" && (can("deviation.report") || can("quality.read"))) return <Deviations />;
   if (qualityOn && path === "/modules/quality/capas") return <Capas />;
+  if (qualityOn && can("quality.read") && path === "/modules/quality/risks") return <QualityList key="risk" kind="assessments" specs={RISK} />;
+  if (qualityOn && can("quality.read") && path.startsWith("/quality-risk/assessments/")) return <QualityRecord key={path} kind="assessments" id={seg[3]} specs={RISK} />;
   const qKind = path.split("/")[path.startsWith("/quality/") ? 2 : 3];
   if (qualityOn && path === `/modules/quality/${qKind}` && SPECS[qKind]) return <QualityList key={qKind} kind={qKind} />;
   if (qualityOn && path.startsWith("/quality/") && SPECS[qKind]) return <QualityRecord key={path} kind={qKind} id={path.split("/")[3]} />;

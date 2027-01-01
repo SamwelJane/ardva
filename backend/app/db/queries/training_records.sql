@@ -18,7 +18,7 @@ SELECT DISTINCT u.id, u.id::text AS value, u.full_name AS label FROM core.app_us
    AND ra.valid_from <= current_date AND coalesce(ra.valid_to >= current_date, true) JOIN core.role r ON r.id = ra.role_id AND r.active
  WHERE u.status = 'active' AND 'training.deliver' = ANY (r.permissions) ORDER BY 3
 -- name: choose_training_documents
-SELECT d.id, d.id::text AS value, d.number || ' ' || d.title AS label, d.department_id FROM docs.document d WHERE d.status = 'effective' ORDER BY d.number
+SELECT d.id, d.id::text AS value, d.number || ' ' || d.title AS label, d.department_id FROM docs.document d WHERE d.status = 'effective' AND docs.may_read(d.id, core.current_user_id(), NULL) ORDER BY d.number
 -- name: choose_qualification_types
 SELECT id, id::text AS value, code || ' ' || name AS label FROM training.qualification_type WHERE active ORDER BY code
 -- name: choose_departments

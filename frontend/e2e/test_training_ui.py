@@ -124,6 +124,10 @@ class Api:
         if path.startswith("/api/v1/logbook-library/") and path.endswith("/import"):
             self.imported.append(path.split("/")[4])
             return reply(201, {"id": "t1", "version_no": 1, "row_version": 1})
+        if path == "/api/v1/logbook-templates/t1":
+            t = {"id": "t1", "code": "STD-1-1", "version_no": 1, "name": "Equipment usage log", "purpose": "", "status": "draft", "verify_all": False, "header": [], "layout": {}, "instructions": "",
+                 "columns": [{"key": "date", "label": "Date", "type": "date"}], "created_by": "u1", "created_by_name": "Jane Doe", "created_at": "2027-01-04T08:00:00Z", "row_version": 1}
+            return reply(200, {"format": t, "versions": [t], "compared_with": None, "changes": [], "before": None, "identity": {}, "signatures": [], "books": [], "can": {"design": True, "approve": False}})
         return error(404, "not_found", f"no stand-in for {method} {path}")
 
 
@@ -186,9 +190,9 @@ def run(viewport, label, shots: Path):
         page.get_by_role("button", name="Standard library").click()
         dlg = page.get_by_role("dialog")
         dlg.get_by_role("button", name="Equipment usage log").click()
-        check(f"{label}: library logbook can be previewed as paper", "Batch no." in dlg.locator(".paper").inner_text())
-        dlg.get_by_role("button", name="Add").click()
-        page.get_by_text("STD-1-1 added as a draft").wait_for()
+        check(f"{label}: library logbook can be previewed as paper", "Batch no." in dlg.locator(".sheet").first.inner_text())
+        dlg.get_by_role("button", name="Add", exact=True).click()
+        page.get_by_role("heading", name="STD-1-1 version 1").wait_for()
         check(f"{label}: library logbook added as a draft template", api.imported == ["1.1"])
         check(f"{label}: every state-changing request carried X-Ardva-Client", api.missing_header == [], str(api.missing_header))
         check(f"{label}: no script errors", errors == [], "; ".join(errors[:3]))

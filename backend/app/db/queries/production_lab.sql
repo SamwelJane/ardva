@@ -156,7 +156,7 @@ SELECT x.id, x.title, x.file_id, f.original_name, f.size_bytes, u.full_name AS a
 
 -- name: production_documents
 SELECT k.id, k.document_id, k.subject, d.number, d.title, d.status, d.department_id, v.version_no, v.effective_at, d.review_due
-  FROM prod.document_link k JOIN docs.document d ON d.id = k.document_id LEFT JOIN docs.document_version v ON v.document_id = d.id AND v.status = 'effective'
+  FROM prod.document_link k JOIN docs.document d ON d.id = k.document_id AND docs.may_read(d.id, core.current_user_id(), NULL) LEFT JOIN docs.document_version v ON v.document_id = d.id AND v.status = 'effective'
  WHERE k.active AND (CAST(:record_id AS uuid) IS NULL AND k.subject_id IS NULL OR k.subject_id = :record_id) ORDER BY k.subject, d.number
 
 -- name: link_production_document

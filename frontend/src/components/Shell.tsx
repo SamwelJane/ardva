@@ -54,7 +54,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
       id: "admin", label: "Administration", icon: "admin" as IconName, items: [
         { to: "/admin/people", label: "People", permission: "users.read" },
         { to: "/admin/roles", label: "Roles", permission: "users.read" },
+        { to: "/admin/company", label: "Company identity", permission: ["config.read", "config.propose", "config.review", "config.approve", "settings.manage"] },
+        { to: "/admin/qms", label: "QMS settings", permission: ["config.read", "config.propose", "config.review", "config.approve", "settings.manage"] },
         { to: "/admin/departments", label: "Sites and departments" },
+        { to: "/admin/deputies", label: "Deputies" },
+        { to: "/admin/denials", label: "Refused attempts", permission: "audit.read" },
+        { to: "/admin/ardva", label: "Arrangements with Ardva", permission: "settings.manage" },
         { to: "/admin/settings", label: "Security settings", permission: "settings.manage" },
         { to: "/admin/sso", label: "Single sign-on", permission: "settings.manage" },
         { to: "/admin/modules", label: "Module switches", permission: "modules.manage" },

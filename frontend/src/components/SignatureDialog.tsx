@@ -9,7 +9,7 @@ import { Banner, Button, Dialog, ErrorBanner, TextArea, TextField } from "./ui";
 export type SignatureInput = { reason: string; signature: { password: string; code?: string } };
 
 export function SignatureDialog({ open, title, meaning, summary, signerName, needsCode, onSign, onClose,
-  reasonRequired = true, reasonLabel = "Reason", children }: {
+  reasonRequired = true, reasonLabel = "Reason", askReason = true, children }: {
   open: boolean;
   title: string;
   meaning: string;
@@ -20,6 +20,7 @@ export function SignatureDialog({ open, title, meaning, summary, signerName, nee
   onClose: () => void;
   reasonRequired?: boolean;
   reasonLabel?: string;
+  askReason?: boolean;  // false where the record has its own fields for it, so that nothing typed here is lost
   children?: React.ReactNode;
 }) {
   const [reason, setReason] = useState("");
@@ -64,8 +65,8 @@ export function SignatureDialog({ open, title, meaning, summary, signerName, nee
       </Banner>
       <ErrorBanner error={error} />
       {children}
-      <TextArea label={reasonLabel} value={reason} onChange={setReason} required={reasonRequired} maxLength={500}
-                hint={reasonRequired ? "Kept with the signature and in the audit trail." : "Optional. Kept with the signature."} />
+      {askReason && <TextArea label={reasonLabel} value={reason} onChange={setReason} required={reasonRequired} maxLength={500}
+                hint={reasonRequired ? "Kept with the signature and in the audit trail." : "Optional. Kept with the signature."} />}
       <TextField label="Password" type="password" autoComplete="current-password" value={password}
                  onChange={setPassword} required />
       {needsCode && (

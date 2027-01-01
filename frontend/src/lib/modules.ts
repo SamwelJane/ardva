@@ -42,14 +42,24 @@ export const MODULES: ModuleClass[] = [
       { label: "Site documents", screens: [
         { to: "/modules/documents?group=site", label: "Quality manual and site master file", subs: ["1.9"] }] },
       { label: "SOPs and batch records", screens: [
-        { to: "/modules/documents", label: "SOPs and controlled documents", subs: ["1.1", "1.6", "1.7", "1.8"], match: ["/documents/"] },
+        { to: "/modules/documents", label: "SOPs and controlled documents", subs: ["1.1", "1.7", "1.8"], match: ["/documents/"] },
+        { to: "/modules/documents/coverage", label: "SOP coverage register", subs: ["1.11"] },
+        { to: "/modules/documents/reviews", label: "Periodic reviews", subs: ["1.8"] },
+        { to: "/modules/documents/copies", label: "Controlled copies", subs: ["1.6"] },
+        { to: "/modules/documents/index", label: "Index of documents", subs: ["1.1"], match: ["/index-reviews/"] },
+        { to: "/modules/documents/specimens", label: "Signatures and initials", subs: ["1.1"] },
         { to: "/modules/production/mbrs", label: "Master batch records", subs: ["1.5"], data: "production", permission: "production.read", match: ["/production/mbrs/"] }] },
       { label: "Protocols and specifications", screens: [
         { to: "/modules/documents?group=protocols", label: "Protocols and test procedures", subs: ["1.1"] },
         { to: "/modules/production/specs", label: "Specifications", subs: ["1.1"], data: "production", permission: "production.read", match: ["/production/specs/"] }] },
       { label: "Logbooks and records", screens: [
         { to: "/modules/documents/logbooks", label: "Logbooks", subs: ["1.3", "1.4"], match: ["/logbooks/", "/paper-pages/"] },
-        { to: "/modules/documents/templates", label: "Logbook templates", subs: ["1.2"] },
+        { to: "/modules/documents/templates", label: "Logbook templates", subs: ["1.2"], match: ["/logbook-formats/"] },
+        { to: "/modules/documents/requests", label: "Requests to Ardva", subs: ["1.2"], permission: ["logbook.request", "logbook.design"], match: ["/logbook-requests/", "/logbook-adaptations/"] },
+        { to: "/modules/documents/scans", label: "Scanned pages set aside", subs: ["1.4"], permission: "logbook.convert" },
+        { to: "/modules/documents/format-reviews", label: "Formats to review", subs: ["1.2"], permission: "logbook.design" },
+        { to: "/modules/documents/layouts", label: "Document templates", subs: ["1.2"], permission: ["config.read", "config.propose", "settings.manage"] },
+        { to: "/modules/documents/forms", label: "Standard forms", subs: ["1.2"] },
         { to: "/modules/documents?group=records", label: "Records and forms", subs: ["1.2"] }] },
     ],
   },
@@ -68,6 +78,7 @@ export const MODULES: ModuleClass[] = [
         { to: "/modules/quality", label: "Deviations", subs: ["2.1"], permission: ["deviation.report", "quality.read"], match: ["/deviations/"] },
         { to: "/modules/quality/capas", label: "CAPAs", subs: ["2.3"], match: ["/capas/"] },
         { to: "/modules/quality/changes", label: "Change control", subs: ["2.4"], permission: ["quality.read", "change.propose"], match: ["/quality/changes/"] },
+        { to: "/modules/quality/risks", label: "Risk assessments", subs: ["2.5"], permission: "quality.read", match: ["/quality-risk/"] },
         { to: "/modules/quality/audits", label: "Audits and inspections", subs: ["2.6"], permission: "quality.read", match: ["/quality/audits/"] }] },
       { label: "Market and product", screens: [
         { to: "/modules/quality/complaints", label: "Complaints", subs: ["2.7"], permission: "quality.read", match: ["/quality/complaints/"] },

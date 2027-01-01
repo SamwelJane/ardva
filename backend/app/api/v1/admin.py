@@ -225,13 +225,13 @@ def preview_numbering(pattern: str, request: Request, svc: Services = Depends(se
 def create_numbering(body: s.NumberingIn, request: Request, svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):
         return svc.numbering.create(db, st.principal, key=body.key, pattern=body.pattern,
-                                    reset_yearly=body.reset_yearly)
+                                    reset_yearly=body.reset_yearly, counter_scope=body.counter_scope)
 
 
 @router.patch("/numbering/{key}")
 def update_numbering(key: str, body: s.NumberingUpdateIn, request: Request, svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):
-        return svc.numbering.update(db, st.principal, key, pattern=body.pattern, reset_yearly=body.reset_yearly,
+        return svc.numbering.update(db, st.principal, key, pattern=body.pattern, reset_yearly=body.reset_yearly, counter_scope=body.counter_scope,
                                     row_version=body.row_version, reason=body.reason)
 
 

@@ -34,6 +34,7 @@ EVENT_TEXT = {
     "asset.breakdown": "GMP-critical asset {asset} broke down ({number})",
     "calibration.failed": "GMP-critical asset {asset} was found out of tolerance ({number})",
     "training.overdue": "{number} training assignments are overdue",
+    "approval.overdue": "{number} is waiting for a signature past its date",
     "training.need_raised": "Training need {number} was raised and waits for a decision",
     "report.approved": "Report {number} was approved",
     "test": "Test message",

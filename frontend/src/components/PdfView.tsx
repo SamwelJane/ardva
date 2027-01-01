@@ -6,7 +6,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 declare const __PDF_VERSION__: string;
 const LIBRARY = `/assets/pdf.js?v=${__PDF_VERSION__}`;
 
-export function PdfView({ url, zoom, page, onPage, onPages }: { url: string; zoom: number; page: number; onPage: (n: number) => void; onPages: (n: number) => void }) {
+export function PdfView({ url, data, zoom, page, onPage, onPages }: { url?: string; data?: ArrayBuffer; zoom: number; page: number; onPage: (n: number) => void; onPages: (n: number) => void }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -18,16 +18,20 @@ export function PdfView({ url, zoom, page, onPage, onPages }: { url: string; zoo
     (async () => {
       const lib = await (import(LIBRARY) as Promise<typeof import("pdfjs-dist")>);
       lib.GlobalWorkerOptions.workerSrc = `/assets/pdf.worker.js?v=${__PDF_VERSION__}`;
-      const answer = await fetch(url, { credentials: "same-origin" });
-      if (!answer.ok) throw new Error(String(answer.status));
-      const task = lib.getDocument({ data: await answer.arrayBuffer(), useWasm: false });
+      let bytes = data?.slice(0);  // the reader takes the buffer away, so it gets a copy
+      if (!bytes) {
+        const answer = await fetch(url!, { credentials: "same-origin" });
+        if (!answer.ok) throw new Error(String(answer.status));
+        bytes = await answer.arrayBuffer();
+      }
+      const task = lib.getDocument({ data: bytes, useWasm: false });
       close = () => void task.destroy();
       const doc = await task.promise;
       if (!live) { close(); return; }
       setPdf(doc); onPages(doc.numPages);
     })().catch(() => { if (live) setFailed(true); });
     return () => { live = false; close?.(); onPages(0); };
-  }, [url]);
+  }, [url, data]);
   // A page chosen in the toolbar is scrolled to; scrolling tells the toolbar which page is in view.
   useEffect(() => {
     if (!pdf || page === seen.current) return;

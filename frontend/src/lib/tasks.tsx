@@ -132,10 +132,21 @@ const C_TASKS: [string, (r: Rec) => string, (r: Rec) => string][] = [
   ["protocols_to_approve", (r) => `/validation/protocols/${r.id}`, (r) => `Approve protocol ${r.number} ${r.title} for execution`],
   ["test_deviations_to_close", (r) => `/validation/test_deviations/${r.id}`, (r) => `Close test deviation ${r.number}: ${r.description}`],
   ["runs_in_progress", (r) => `/validation/runs/${r.id}`, (r) => `Finish ${r.number}: ${r.title}`],
+  ["configuration_to_sign", (r) => `/admin/company/changes/${r.id}`, (r) => `Sign ${r.number} ${r.title}: ${r.label}`],
+  ["adaptations_to_decide", (r) => `/logbook-adaptations/${r.id}`, (r) => `Decide on the logbook Ardva prepared: ${r.name}`],
+  ["requests_to_answer", (r) => `/logbook-requests/${r.id}`, (r) => `Ardva has a question on ${r.number} ${r.title}`],
+  ["pages_set_aside", () => "/modules/documents/scans", (r) => `Compare the scan of page ${r.page_no} of ${r.logbook_number}`],
+  ["conversions_to_decide", (r) => `/logbooks/${r.logbook_id}`, (r) => `Decide whether ${r.logbook_number} goes electronic`],
+  ["formats_to_review", () => "/modules/documents/format-reviews", (r) => `Review ${r.subject_name} after the change of ${r.document_number}`],
+  ["copies_requested", () => "/modules/documents/copies", (r) => `Issue ${r.copies} ${Number(r.copies) === 1 ? "copy" : "copies"} of ${r.document_number} for ${r.location}`],
+  ["reviews_due", (r) => `/documents/${r.id}`, (r) => `Periodic review of ${r.number} ${r.title}`],
+  ["extensions_to_decide", () => "/modules/documents/reviews", (r) => `Decide on more time for ${r.document_number}`],
+  ["risks_to_approve", (r) => `/quality-risk/assessments/${r.id}`, (r) => `Approve risk assessment ${r.number} ${r.title}`],
+  ["risks_to_finish", (r) => `/quality-risk/assessments/${r.id}`, (r) => `Finish risk assessment ${r.number} ${r.title}`],
   ["waste_to_close", (r) => `/engineering/waste/${r.id}`, (r) => `Record the certificate for ${r.number} ${r.description}`],
 ];
 
-const DECIDE = /_to_(inspect|release|witness|resolve|approve|review|close|verify|check|decide|issue)$|^training_to_(assess|authorise|mark)$/;
+const DECIDE = /_to_(inspect|release|witness|resolve|approve|review|close|verify|check|decide|issue|sign)$|^(pages_set_aside|copies_requested)$|^training_to_(assess|authorise|mark)$/;
 
 export function taskList(data: unknown, timeZone: string): Task[] {
   const t = (data && typeof data === "object" ? data : {}) as Partial<Tasks>;
@@ -167,7 +178,7 @@ export function taskList(data: unknown, timeZone: string): Task[] {
     ...(t.capas_to_verify ?? []).map((c) => make("decide", c.id, `/capas/${c.id}`, `Check whether ${c.number} worked`, null, c.effectiveness_due)),
     ...(t.pages_to_check ?? []).map((p) => make("decide", p.id, `/paper-pages/${p.id}`,
       `Check paper page ${p.book_ref ? `${p.book_ref} ` : ""}p.${p.page_no} of ${p.logbook_number} ${p.title}`, `typed by ${p.transcribed_by_name}`)),
-    ...(t.templates_to_approve ?? []).map((x) => make("decide", x.id, "/modules/documents/templates", `Approve logbook template ${x.code} v${x.version_no}`)),
+    ...(t.templates_to_approve ?? []).map((x) => make("decide", x.id, `/logbook-formats/${x.id}`, `Approve logbook template ${x.code} v${x.version_no}`)),
     ...(t.copies_to_retrieve ?? []).map((c) => make("work", c.id, `/documents/${c.document_id}`, `Retrieve ${c.number} v${c.version_no} copy ${c.copy_no}`, `from ${c.holder}`)),
     ...(t.qualifications_expiring ?? []).map((q) => make("notice", q.id, "/modules/training/qualifications",
       `Your ${q.type_name} qualification ${q.expired ? "has expired" : "expires soon"}`, "ask an assessor to requalify you", q.valid_until, q.expired)),

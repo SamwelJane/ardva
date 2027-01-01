@@ -17,6 +17,8 @@ import { Link, useRouter } from "../lib/router";
 import { useCan, useSession } from "../lib/session";
 import { formatDateTime, useApi } from "../lib/useApi";
 import { FileChoice, UploadBar, sendFile } from "./NewDocument";
+import { AccessPanel, ChainSteps, CopyRequest, CopyRequests, type DocExtra, ReviewPanel, type VersionExtra } from "./DocumentPanels";
+import { AnnexureList, type Laid } from "./DocumentWriter";
 import { QuestionsPanel } from "./Training";
 
 /** Why the server would refuse this person's signature, by its own rule: every step of a version has another signer. */
@@ -55,6 +57,7 @@ export function DocumentPage({ id }: { id: string }) {
   const [retrieving, setRetrieving] = useState<string | null>(null);
   const [effectiveFrom, setEffectiveFrom] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const [compareNo, setCompareNo] = useState<number | null>(null);
 
   const versions = detail.data?.versions ?? [];
@@ -138,17 +141,19 @@ export function DocumentPage({ id }: { id: string }) {
       <section className="card flow" aria-label={`Steps of version ${v.version_no}`}>
         <Stepper label={`Steps of version ${v.version_no}`} steps={steps(v, zone)} />
         {v.returned && <Banner tone="warning"><strong>Sent back for changes</strong> by {v.returned.actor} on {formatDate(v.returned.occurred_at, zone)}<br />{v.returned.reason}</Banner>}
+        <ChainSteps v={v as VersionExtra} zone={zone} />
         <div className="flow-foot">
           <div className="flow-say">
             {OPEN_STATES.includes(v.status) && v.status !== "draft" && !acts.some((x) => !x.no) && <p>{v.status === "released" ? `This version comes into use on ${formatDate(v.effective_from)}.` : `Waiting for ${role}.`}</p>}
             {refused.map((r) => <p key={r}>{r}</p>)}
           </div>
           <div className="action-row">
-            {v.editable && <Button icon="pencil" onClick={() => setEditing(v.id)}>Edit draft</Button>}
-            {v.status === "draft" && can("docs.author") && <a className="btn btn-secondary" href={`/api/v1/document-versions/${v.id}/docx`}><Icon name="download" size={18} />Word</a>}
+            {v.editable && ((v as VersionExtra).template_code ? <Link className="btn btn-secondary" to={`/documents/${id}/write`}><Icon name="pencil" size={18} />Write</Link> : <Button icon="pencil" onClick={() => setEditing(v.id)}>Edit draft</Button>)}
+            {(v.status === "draft" || (v as VersionExtra).template_code) && can("docs.author") && <a className="btn btn-secondary" href={`/api/v1/document-versions/${v.id}/docx`}><Icon name="download" size={18} />Word</a>}
             {canPdf && <a className="btn btn-secondary" href={`/api/v1/document-versions/${v.id}/pdf`} title="Prints are recorded in the audit trail"><Icon name="download" size={18} />PDF</a>}
             {v.status === "effective" && can("docs.copies") && <Button icon="copies" onClick={() => setIssuing(v)}>Issue a copy</Button>}
-            {[...acts].sort((x, y) => Number(back(y.a)) - Number(back(x.a))).filter((x) => !x.no).map(({ a }) => <Button key={a.name} variant={back(a) ? "secondary" : "primary"} onClick={() => setAction({ version: v, action: a })}>{actionLabel(a)}</Button>)}
+            {v.status === "effective" && !can("docs.copies") && <Button icon="copies" onClick={() => setAsking(true)}>Ask for copies</Button>}
+            {[...acts].sort((x, y) => Number(back(y.a)) - Number(back(x.a))).filter((x) => !x.no).map(({ a }) => <Button key={a.name} variant={back(a) ? "secondary" : "primary"} onClick={() => setAction({ version: v, action: a })}>{actionLabel(a, (v as VersionExtra).steps?.length ? a.label : undefined)}</Button>)}
           </div>
         </div>
       </section>
@@ -163,7 +168,9 @@ export function DocumentPage({ id }: { id: string }) {
           <section className="card"><h2>About this version</h2><dl className="facts">
             <dt>Number</dt><dd>{doc.number}</dd>
             <dt>Version</dt><dd>{v.version_no}{before && <span className="hint"> replaces version {before.version_no}</span>}</dd>
+            {(v as VersionExtra).edition && <><dt>Edition</dt><dd>{(v as VersionExtra).edition}</dd></>}
             <dt>Type</dt><dd>{type}</dd>
+            {(v as VersionExtra).template_code && <><dt>Template</dt><dd>{(shown as Laid | undefined)?.template?.name ?? (v as VersionExtra).template_code}, version {(v as VersionExtra).template_version}</dd></>}
             <dt>Department</dt><dd>{doc.department_name ?? "All departments"}</dd>
             <dt>Author</dt><dd>{v.author_name}</dd>
             <dt>What changed</dt><dd>{v.change_summary}</dd>
@@ -173,12 +180,15 @@ export function DocumentPage({ id }: { id: string }) {
             {shown?.file_id && <><dt>Attached file</dt><dd className="wrap">{canPdf ? <a href={`/api/v1/files/${shown.file_id}`}>{shown.file_name ?? "Download"}</a> : shown.file_name}
               {shown.file_sha256 && <div className="hint" title={shown.file_sha256}>SHA-256 {shown.file_sha256.slice(0, 12)}…</div>}</dd></>}
           </dl></section>
+          {((shown as Laid | undefined)?.annexures ?? []).length > 0 && <section className="card"><h2>Annexures</h2><AnnexureList rows={(shown as Laid).annexures} may={canPdf} /></section>}
           <section className="card"><h2>Signatures</h2>
             {v.signatures.length === 0 ? <p className="hint">{v.status === "draft" ? "None yet." : "This version has no electronic signature in this system."}</p>
               : <ul className="plain sig-list">{v.signatures.map((s, i) => <li key={i}><Icon name="check" size={16} /><div><strong>{MEANING[s.meaning] ?? s.meaning}</strong> by {s.signer_name}
                   <div className="hint">{formatDateTime(s.signed_at, zone)}</div>{s.reason && <div className="hint">“{s.reason}”</div>}</div></li>)}</ul>}
             {can("audit.read") && <p className="card-more"><Link to={`/audit?table=docs.document_version&record=${v.id}`}>Audit trail of this version</Link></p>}
           </section>
+          <ReviewPanel doc={doc as DocExtra} effective={effective} reload={detail.reload} />
+          <AccessPanel id={id} />
         </aside>
       </div>
 
@@ -190,9 +200,11 @@ export function DocumentPage({ id }: { id: string }) {
 
       <h2>Controlled copies</h2>
       {copies.length === 0 ? <p className="hint">No controlled copies issued.</p> : <DataTable label="Controlled copies" rows={copies} columns={copyColumns} rowKey={(c) => c.id} />}
+      <CopyRequests key={notice ?? ""} id={id} zone={zone} />
+      {asking && <CopyRequest doc={doc as DocExtra} copies={copies} onClose={() => setAsking(false)} onDone={(n) => { setAsking(false); setNotice(`${n}: the documentation office decides on it.`); }} />}
 
       {action && action.action.signature && (
-        <SignatureDialog open title={`${actionLabel(action.action)}: ${doc.number} version ${action.version.version_no}`}
+        <SignatureDialog open title={`${actionLabel(action.action, (action.version as VersionExtra).steps?.length ? action.action.label : undefined)}: ${doc.number} version ${action.version.version_no}`}
                          meaning={MEANING[action.action.signature] ?? action.action.signature} signerName={me.user.full_name}
                          needsCode={me.signature_needs_code} reasonRequired={action.action.needs_reason}
                          reasonLabel={action.action.needs_reason ? "Reason" : "Comment"}
@@ -204,7 +216,7 @@ export function DocumentPage({ id }: { id: string }) {
         </SignatureDialog>
       )}
       {action && !action.action.signature && (
-        <ReasonDialog open title={`${actionLabel(action.action)}: version ${action.version.version_no}`} action={actionLabel(action.action)}
+        <ReasonDialog open title={`${actionLabel(action.action, (action.version as VersionExtra).steps?.length ? action.action.label : undefined)}: version ${action.version.version_no}`} action={actionLabel(action.action, (action.version as VersionExtra).steps?.length ? action.action.label : undefined)}
                       onClose={() => setAction(null)} onConfirm={(reason) => run({ reason })}>
           <p>The version goes back to its author as a draft. Say what needs to change: the author sees this reason on the document.</p>
         </ReasonDialog>
@@ -239,7 +251,8 @@ const back = (a: VersionAction) => a.name.startsWith("return") || a.name === "re
 
 const MEANING: Record<string, string> = { authored: "Prepared", reviewed: "Reviewed", approved: "Approved", released: "Released" };
 
-function actionLabel(a: VersionAction): string {
+function actionLabel(a: VersionAction, step?: string): string {
+  if (step && (a.name === "review" || a.name === "approve")) return step;  // the name the company gave this step
   return ({ submit: "Submit for review", review: "Review", approve: "Approve", release: "Release",
     return_review: "Return to author", return_approval: "Return to author", return_release: "Return to author",
     retire: "Retire" } as Record<string, string>)[a.name] ?? a.label;

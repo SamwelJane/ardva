@@ -126,7 +126,7 @@ export type Template = {
 export type LogbookRow = {
   id: string; number: string; title: string; status: "open" | "closed"; location: string | null;
   department_id: string | null; department_name: string | null; template_code: string; template_version: number;
-  template_name: string; opened_at: string; row_version: number; awaiting: number;
+  template_name: string; opened_at: string; row_version: number; awaiting: number; format_no?: string | null; book_no?: number | null; keeping?: string;
 };
 
 export type Entry = {
@@ -140,7 +140,7 @@ export type Entry = {
 };
 
 export type LogbookDetail = { logbook: LogbookRow & { columns: Column[]; verify_all: boolean;
-  header: { key: string; label: string }[]; header_values: Record<string, string> }; entries: Entry[] };
+  header: { key: string; label: string }[]; header_values: Record<string, string>; template_id: string; site_name?: string | null; asset_number?: string | null; asset_name?: string | null; continues_number?: string | null; continued_by_number?: string | null; continued_by_id?: string | null }; entries: Entry[] };
 
 // ---- logbook library and training ---------------------------------------------------
 export type HeaderField = { key: string; label: string };
@@ -176,12 +176,12 @@ export type EffectivenessCheck = { id: string; assignment_id: string | null; enr
   row_version: number; due: boolean };
 
 // ---- paper logbook pages ----------------------------------------------------------------
-export type PaperPageStatus = "queued" | "read" | "transcribed" | "checked";
+export type PaperPageStatus = "queued" | "read" | "transcribed" | "checked" | "set_aside" | "rejected";
 export type PaperPageRow = { id: string; book_ref: string; page_no: number; status: PaperPageStatus; uploaded_at: string;
   uploaded_by_name: string; read_at: string | null; read_error: string | null; read_confidence: number | null;
   transcribed_at: string | null; transcribed_by_name: string | null; returned_reason: string | null;
   checked_at: string | null; checked_by_name: string | null; row_version: number; lines_proposed: number;
-  lines_transcribed: number };
+  lines_transcribed: number; verdict?: string; match_score?: number | null; review_note?: string | null };
 export type PaperLine = { line_no: number; raw_text: string; proposed: Record<string, unknown>;
   confidence: Record<string, number>; unsure: string[] };
 export type PaperEntry = { id: string; seq_no: number; paper_line: number; values: Record<string, unknown>;

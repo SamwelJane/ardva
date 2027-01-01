@@ -274,21 +274,17 @@ def run(viewport, label, shots: Path):
         # ---- calculated column in the template designer
         page.goto(f"{BASE}/modules/documents/templates")
         page.get_by_role("button", name="New template").click()
-        dlg = page.get_by_role("dialog")
-        dlg.get_by_label("Label").fill("Gross weight")
-        dlg.get_by_label("Type").select_option("number")
-        dlg.get_by_role("button", name="Add a column").click()
-        dlg.get_by_label("Label").nth(1).fill("Tare")
-        dlg.get_by_label("Type").nth(1).select_option("number")
-        dlg.get_by_role("button", name="Add a column").click()
-        dlg.get_by_label("Label").nth(2).fill("Net")
-        dlg.get_by_label("Type").nth(2).select_option("calc")
-        dlg.get_by_label("From").select_option("gross_weight")
-        dlg.get_by_label("Take away").select_option("tare")
-        check(f"{label}: designer preview shows the calculated column's formula",
-              "= Gross weight − Tare" in dlg.locator(".paper").inner_text())
-        check(f"{label}: a calculated column cannot be marked required", dlg.locator("fieldset.column-editor").nth(2)
-              .get_by_label("Required").count() == 0)
+        page.get_by_label("Name of the column").fill("Gross weight")
+        page.get_by_label("What is written in it").select_option("number")
+        for name, kind in (("Tare", "number"), ("Net", "calc")):
+            page.get_by_role("button", name="Add a column").click()
+            page.get_by_label("Name of the column").fill(name)
+            page.get_by_label("What is written in it").select_option(kind)
+        page.get_by_label("From", exact=True).select_option(label="Gross weight")
+        page.get_by_label("Take away").select_option(label="Tare")
+        check(f"{label}: the page shows the calculated column's formula while it is drawn",
+              "= Gross weight − Tare" in page.locator(".sheet").first.inner_text())
+        check(f"{label}: a calculated column cannot be marked required", page.get_by_label("Must be filled in").count() == 0)
         page.screenshot(path=str(shots / f"{label}-calc-designer.png"), full_page=True)
 
         check(f"{label}: every state-changing request carried X-Ardva-Client", api.missing_header == [], str(api.missing_header))

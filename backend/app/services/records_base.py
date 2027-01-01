@@ -47,10 +47,10 @@ class RecordsBase:
             raise NotFound("The record was not found.")
         return row
 
-    def _number(self, db: Db, kind: str) -> str:
+    def _number(self, db: Db, kind: str, department_id: Any = None) -> str:
         _, _, _, key, pattern = self._kind(kind)
         db.run("ensure_numbering", key=key, pattern=pattern)
-        return str(db.scalar("next_number", key=key))
+        return str(db.scalar("issue_number", key=key, department_id=department_id, site_id=None))
 
     def _person(self, db: Db, user_id: Any, role: str) -> None:
         if user_id is None or db.one("active_user", user_id=user_id) is None:

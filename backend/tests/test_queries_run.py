@@ -15,7 +15,9 @@ from tests.pgutil import migrate, psql, quote, requires_pg
 pytestmark = requires_pg
 DB = "ardva_querytest"
 
-PLATFORM_QUERIES = {name for name in SQL if name.startswith("staff") or name in {
+SERVICES = Path(__file__).parents[1] / "app/services"
+CONSOLE_SIDE = {n for f in ("platform.py", "platform_console.py") for n in re.findall(r'db\.(?:one|all|must|scalar|run)\(\s*"(\w+)"', (SERVICES / f).read_text(encoding="utf-8")) if n in SQL}  # asked for by Ardva's side
+PLATFORM_QUERIES = {name for name in SQL if name.startswith("staff") or name in CONSOLE_SIDE or name in {
     "platform_event", "list_tenants", "provision_tenant", "set_tenant_status", "list_catalogue"}}
 
 SETUP = """
@@ -141,6 +143,7 @@ EXPLAIN_ONLY = {"add_movement", "create_lot", "create_batch", "copy_batch_steps"
                 "create_authorisation", "create_waiver", "save_version_impact", "create_sourced_assignment", "create_course", "create_activity", "add_course_item", "add_course_question",
                 "copy_course_items", "copy_course_questions", "copy_activity_needs", "add_activity_need", "add_curriculum_audience", "add_curriculum_course", "add_curriculum_activity",
                 "save_training_profile", "create_training_need", "update_curriculum", "create_retraining_enrolment",
+                "decide_set_aside",  # run for real in tests/test_logbook_formats.py
                 # signed: run for real in tests/test_intelligence.py
                 "agree_kpi_definition"}
 
@@ -150,6 +153,11 @@ ENG_OPTIONAL = set("""agent area_id assessment asset_id assigned_to blocks_use c
     contractor_id criterion critical criticality criticality_basis due_on event_on every_hours evidence_ref grade hazards hold_hours installed_on intended_use interval_days isolations
     kind method_ref next_due outside parent_id permit_needed person_id plan_note planned_hours precautions provider_id range_text remark replace_on report_ref requirement_id result role
     serial_no service_ref sop_ref specification standard_id starts_at task traceable_to uncertainty warranty_until work_order_id worked_on""".split())
+
+
+# Company configuration, SOP management, forms, risk assessments, the console: planned here (names, types, privileges), and
+# run for real in tests/test_configuration.py, test_logbook_formats.py, test_sop.py and test_console.py.
+DOCUMENTATION_QUERIES = {name for f in ("configuration.sql", "sop.sql", "forms.sql", "risk.sql", "console.sql") for name in re.findall(r"^-- name: (\w+)", (QUERIES_DIR / f).read_text(encoding="utf-8"), re.M)}
 
 
 TRAINING_QUERIES = {name for f in ("training_records.sql", "training_insight.sql") for name in re.findall(r"^-- name: (\w+)", (QUERIES_DIR / f).read_text(encoding="utf-8"), re.M)}
@@ -310,12 +318,18 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
         "terms": "30 days", "licence_no": "L-1", "licence_expiry": None, "payment_days": "30", "approval_basis": "Licence seen", "batch_ref": "B-1", "customer_ref": "",
         "deliver_to": "Plot 1", "packages": "2", "pack_note": None, "delivered_on": "2026-01-02", "delivered_to": "Store keeper", "delivery_ok": "true",
         "tax_pct": "16", "amount": "10", "paid_on": "2026-01-02", "count_id": None, "gtin": "09506000134352",
+        # formats, templates, approval chains and the move from paper to electronic
+        "change_id": str(uuid.uuid4()), "content": None, "conversion_id": str(uuid.uuid4()), "counter_scope": "company", "edition": None, "first_page": "1", "last_page": "20", "replaces": None,
+        "keeping": "both", "continues_id": None, "layout": "{}", "instructions": "", "format_no": None, "governing_document_id": None, "form_no": None, "change_reason": None, "quality_change_id": None, "origin": None,
+        "moved_to_id": None, "paper_book_ref": "Book 1", "last_paper_page": "20", "last_paper_on": "2026-12-31", "review_id": str(uuid.uuid4()), "site_wide": "false", "step_round": "0",
+        "verdict": "match", "match_score": "96", "match_detail": "{}", "match_engine": "layout 1", "template_version": None,
     }
     if name in ("date_from", "date_to") and query.startswith("report_"):
         return "2026-01-01" if name == "date_from" else "2026-12-31"
     if name == "status" and query == "set_tenant_status":
         return "suspended"
     overrides = {
+        ("template_id", "create_version"): None, ("origin", "create_template"): "{}",
         ("id", "agree_kpi_definition"): str(uuid.uuid4()), ("id", "drop_view"): str(uuid.uuid4()),
         ("target", "save_view"): "KPI-19", ("kind", "save_view"): "kpi", ("label", "save_view"): "On-time closure", ("source", "record_data_source"): "quality",
         ("max_age_days", "record_data_source"): "7", ("tables", "ex_last_changes"): "{quality.deviation}", ("warning_value", "agree_kpi_definition"): "95",
@@ -350,7 +364,7 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
         ("status", "oos_phase"): "phase2", ("status", "resolve_count"): "adjusted", ("source_kind", "create_sample"): "lot",
         ("code", "create_material"): "QT-MAT", ("code", "create_mbr"): "QT-MBR", ("code", "create_spec"): "QT-SPEC",
         ("product", "create_mbr"): "Product A", ("unit", "create_mbr"): "packs", ("name", "create_material"): "Material",
-        ("page_id", "add_paper_line"): ids.get("page_queued"), ("page_id", "mark_page_read"): ids.get("page_queued"),
+        ("page_id", "add_paper_line"): ids.get("page_queued"), ("page_id", "mark_page_read"): ids.get("page_queued"), ("status", "mark_page_read"): "read",
         ("file_id", "create_paper_page"): ids.get("page_file"), ("seq_no", "add_paper_entry"): "2",
         ("version_id", "add_question"): ids.get("draft_version"), ("version_id", "next_question_sort"): ids.get("draft_version"),
         ("assignment_id", "add_attempt"): ids.get("training_assignment"),
@@ -531,7 +545,8 @@ def test_reporting_store_reads(query, ids):
 def run_as(query: str, ids: dict, role: str) -> None:
     sql = SQL[query]
     names = params_of(sql)
-    values = [value_for(n, query, ids) for n in names]
+    plan_only = query in EXPLAIN_ONLY or query in DOCUMENTATION_QUERIES
+    values = [None if query in DOCUMENTATION_QUERIES else value_for(n, query, ids) for n in names]
     # psql's \bind cannot send NULL, so NULL parameters are written into the statement instead.
     numbered = to_psql(sql, names)
     for i, v in enumerate(values, start=1):
@@ -552,7 +567,7 @@ SET LOCAL ROLE {role};
 SELECT set_config('app.tenant_id', {quote(ids['tenant'])}, true);
 SELECT set_config('app.user_id', {quote(ids['user'])}, true);
 SELECT set_config('app.reason', 'query test', true);
-{"EXPLAIN " if query in EXPLAIN_ONLY else ""}{numbered} \\bind {bind} \\g
+{"EXPLAIN " if plan_only else ""}{numbered} \\bind {bind} \\g
 ROLLBACK;
 """
     psql(DB, script)

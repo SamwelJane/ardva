@@ -35,7 +35,7 @@ SELECT r.id, r.number || ' ' || m.code || ' ' || trim_scale(r.quantity) || ' ' |
 
 -- name: choose_documents
 SELECT d.id, d.number || ' ' || d.title AS label, d.id::text AS value, d.department_id FROM docs.document d
- WHERE EXISTS (SELECT 1 FROM docs.document_version v WHERE v.document_id = d.id AND v.status = 'effective') ORDER BY d.number
+ WHERE EXISTS (SELECT 1 FROM docs.document_version v WHERE v.document_id = d.id AND v.status = 'effective') AND docs.may_read(d.id, core.current_user_id(), NULL) ORDER BY d.number
 
 -- ---- locations ----------------------------------------------------------------------------------------------
 -- name: list_locations
@@ -112,7 +112,7 @@ SELECT unit_price FROM stock.price WHERE material_id = :material_id AND valid_fr
 
 -- name: linked_documents
 SELECT k.id, k.document_id, k.subject, d.number, d.title, d.status, d.department_id, v.version_no, v.effective_at, d.review_due
-  FROM stock.document_link k JOIN docs.document d ON d.id = k.document_id
+  FROM stock.document_link k JOIN docs.document d ON d.id = k.document_id AND docs.may_read(d.id, core.current_user_id(), NULL)
   LEFT JOIN docs.document_version v ON v.document_id = d.id AND v.status = 'effective'
  WHERE k.active AND (CAST(:record_id AS uuid) IS NULL AND k.subject_id IS NULL OR k.subject_id = :record_id) ORDER BY k.subject, d.number
 

@@ -58,6 +58,7 @@ class TaskService:
             out.update(self.quality.tasks(db, p))
         if "quality" in enabled and self.records is not None:
             out.update(self.records.tasks(db, p))
+        out["configuration_to_sign"] = db.all("config_tasks") if can(p, "config.review") or can(p, "config.approve") else []
         for svc in self.modules:
             if svc.MODULE in enabled:
                 out.update(svc.tasks(db, p))

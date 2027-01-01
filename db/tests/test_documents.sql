@@ -15,7 +15,7 @@ SET ROLE ardva_app;
 SELECT set_config('app.tenant_id', tst.v('t'), false);
 INSERT INTO tst.var VALUES ('admin', (SELECT id::text FROM core.app_user WHERE username = 'admin.alpha'));
 SELECT set_config('app.user_id', tst.v('admin'), false);
-SELECT tst.ok((SELECT count(*) FROM core.role) = 4, 'a new company has only the foundation roles');
+SELECT tst.ok((SELECT count(*) FROM core.role) = 5, 'a new company has only the foundation roles');
 SELECT tst.ok(core.add_module_roles('documents') = 11, 'switching documents on adds its eleven standard roles');
 SELECT tst.ok(core.add_module_roles('documents') = 0, 'adding module roles twice adds nothing');
 INSERT INTO core.app_user (username, full_name, password_hash) VALUES

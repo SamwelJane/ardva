@@ -1,202 +1,18 @@
-// E-logbooks: templates (designed, then approved by someone else), logbooks,
+// E-logbooks: the books
 // and the logbook page laid out like the paper book, with entry, second-person
 // verification and corrections that keep the original line.
 import { useState } from "react";
 import { ApiError, api } from "../api/client";
-import type { Column, Department, Entry, HeaderField, Library, LogbookDetail, LogbookRow, Template } from "../api/types";
+import type { Column, Department, Entry, LogbookDetail, LogbookRow, Template } from "../api/types";
 import { ReasonDialog } from "../components/ReasonDialog";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
-import { Banner, Button, Checkbox, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
+import { Banner, Button, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
 import { Link, useRouter } from "../lib/router";
 import { useCan, useSession } from "../lib/session";
-import { CALC_OPS, calcText, calcValue, typedOnly } from "../lib/calc";
+import { calcText, calcValue, typedOnly } from "../lib/calc";
+import { KEEPING, KeepingPanel } from "./LogbookKeeping";
 import { PaperPagesPanel } from "./PaperPages";
 import { formatDateTime, useApi } from "../lib/useApi";
-
-// ---- templates -------------------------------------------------------------------
-export function LogbookTemplates() {
-  const can = useCan();
-  const { me } = useSession();
-  const list = useApi<Template[]>("/api/v1/logbook-templates");
-  const [designing, setDesigning] = useState<Template | "new" | null>(null);
-  const [approving, setApproving] = useState<Template | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [browsing, setBrowsing] = useState(false);
-  const approve = async (input: SignatureInput) => {
-    if (!approving) return;
-    await api.post(`/api/v1/logbook-templates/${approving.id}/approve`,
-      { row_version: approving.row_version, comment: input.reason || null, signature: input.signature });
-    setNotice(`${approving.code} version ${approving.version_no} approved. New logbooks use it from now on.`);
-    setApproving(null);
-    void list.reload();
-  };
-  return (
-    <>
-      <PageHeader title="Logbook templates" intro="A template sets the columns of a logbook. It is approved by someone other than its designer before use."
-                  actions={can("logbook.design") && <>
-                    <Button onClick={() => setBrowsing(true)}>Standard library</Button>
-                    <Button variant="primary" onClick={() => setDesigning("new")}>New template</Button></>} />
-      {notice && <Banner tone="success">{notice}</Banner>}
-      <ErrorBanner error={list.error} />
-      {!list.data ? <Loading /> : list.data.length === 0 ? <Empty title="No templates yet" /> : (
-        <table className="table">
-          <thead><tr><th>Code</th><th>Name</th><th>Version</th><th>Columns</th><th>Status</th><th></th></tr></thead>
-          <tbody>{list.data.map((t) => (
-            <tr key={t.id}>
-              <td>{t.code}</td><td>{t.name}<div className="hint">{t.purpose}</div></td><td>{t.version_no}</td>
-              <td>{t.columns.map((c) => c.label).join(", ")}</td>
-              <td><Chip tone={t.status === "effective" ? "good" : t.status === "draft" ? "info" : "neutral"}>{t.status === "effective" ? "approved" : t.status}</Chip></td>
-              <td className="actions-cell">
-                {t.status === "draft" && can("logbook.design") && <Button onClick={() => setDesigning(t)}>Edit</Button>}
-                {t.status === "draft" && can("logbook.approve") && t.created_by !== me.user.id &&
-                  <Button variant="primary" onClick={() => setApproving(t)}>Approve</Button>}
-                {t.status === "effective" && can("logbook.design") && !list.data!.some((x) => x.code === t.code && x.status === "draft") &&
-                  <Button onClick={async () => { await api.post(`/api/v1/logbook-templates/${t.id}/new-version`); void list.reload(); }}>New version</Button>}
-              </td>
-            </tr>))}
-          </tbody>
-        </table>
-      )}
-      {browsing && <LibraryDialog onClose={() => setBrowsing(false)} onImported={(code) => {
-        setBrowsing(false); setNotice(`${code} added as a draft. Check it, then have it approved.`); void list.reload(); }} />}
-      {designing && <TemplateDesigner template={designing === "new" ? null : designing} onClose={() => setDesigning(null)}
-                                      onSaved={() => { setDesigning(null); void list.reload(); }} />}
-      <SignatureDialog open={approving !== null} title={approving ? `Approve ${approving.code} version ${approving.version_no}` : ""}
-                       meaning="Approved" signerName={me.user.full_name} needsCode={me.signature_needs_code}
-                       reasonRequired={false} reasonLabel="Comment"
-                       summary={approving && <PaperPreview columns={approving.columns} />}
-                       onSign={approve} onClose={() => setApproving(null)} />
-    </>
-  );
-}
-
-const EMPTY_COLUMN: Column = { key: "", label: "", type: "text", required: false, critical: false };
-
-function TemplateDesigner({ template, onClose, onSaved }: { template: Template | null; onClose: () => void; onSaved: () => void }) {
-  const [code, setCode] = useState(template?.code ?? "");
-  const [name, setName] = useState(template?.name ?? "");
-  const [purpose, setPurpose] = useState(template?.purpose ?? "");
-  const [verifyAll, setVerifyAll] = useState(template?.verify_all ?? false);
-  const [columns, setColumns] = useState<Column[]>(template?.columns ?? [{ ...EMPTY_COLUMN }]);
-  const [header, setHeader] = useState<HeaderField[]>(template?.header ?? []);
-  const [confirm, setConfirm] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  const setCol = (i: number, patch: Partial<Column>) => setColumns(columns.map((c, j) => (j === i ? { ...c, ...patch } : c)));
-  const body = { name, purpose, verify_all: verifyAll, columns: columns.map(clean),
-    header: header.filter((h) => h.label.trim()).map((h) => ({ key: h.key || slug(h.label), label: h.label })) };
-  const create = async () => {
-    try { await api.post("/api/v1/logbook-templates", { code, ...body }); onSaved(); } catch (e) { setError(e as ApiError); }
-  };
-  const problems = (error?.details.problems as string[] | undefined) ?? [];
-  return (
-    <>
-      <Dialog open={!confirm} title={template ? `Edit ${template.code} version ${template.version_no}` : "New logbook template"}
-              onClose={onClose} wide footer={<><Button onClick={onClose}>Cancel</Button>
-                <Button variant="primary" onClick={() => (template ? setConfirm(true) : void create())}>{template ? "Save" : "Create draft"}</Button></>}>
-        <ErrorBanner error={error} />
-        {problems.length > 0 && <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-        {!template && <TextField label="Code" value={code} onChange={(v) => setCode(v.toUpperCase())} hint="e.g. TEMP-HUM" />}
-        <TextField label="Name" value={name} onChange={setName} />
-        <TextField label="Purpose" value={purpose} onChange={setPurpose} />
-        <Checkbox label="Every entry is verified by a second person" checked={verifyAll} onChange={setVerifyAll}
-                  hint="Otherwise only entries with a critical column or a value outside its limits are." />
-        <h3>Header fields</h3>
-        <p className="hint">Filled in once when a logbook is opened, e.g. the equipment name and ID.</p>
-        {header.map((h, i) => (
-          <div key={i} className="inline-form">
-            <TextField label={`Header field ${i + 1}`} value={h.label} onChange={(v) => setHeader(header.map((x, j) => (j === i ? { key: x.key || "", label: v } : x)))} />
-            <Button variant="ghost" onClick={() => setHeader(header.filter((_, j) => j !== i))}>Remove</Button>
-          </div>
-        ))}
-        <Button onClick={() => setHeader([...header, { key: "", label: "" }])}>Add a header field</Button>
-        <h3>Columns</h3>
-        {columns.map((c, i) => (
-          <fieldset key={i} className="column-editor">
-            <legend>Column {i + 1}</legend>
-            <TextField label="Label" value={c.label} onChange={(v) => setCol(i, { label: v, key: c.key || slug(v) })} />
-            <TextField label="Key" value={c.key} onChange={(v) => setCol(i, { key: v.toLowerCase() })} />
-            <SelectField label="Type" value={c.type}
-                         onChange={(v) => setCol(i, v === "calc" ? { type: "calc", calc: c.calc ?? { op: "difference" } } : { type: v as Column["type"] })}
-                         options={["text", "number", "date", "time", "select", "boolean", "calc"].map((t) => ({ value: t, label: t === "calc" ? "calculated" : t }))} />
-            {c.type === "calc" && <CalcEditor column={c} columns={columns} onChange={(calc) => setCol(i, { calc })} />}
-            {(c.type === "number" || c.type === "calc") && <>
-              <TextField label="Unit" value={c.unit ?? ""} onChange={(v) => setCol(i, { unit: v })} />
-              <TextField label="Lower limit" type="number" value={c.min?.toString() ?? ""} onChange={(v) => setCol(i, { min: v === "" ? undefined : Number(v) })} />
-              <TextField label="Upper limit" type="number" value={c.max?.toString() ?? ""} onChange={(v) => setCol(i, { max: v === "" ? undefined : Number(v) })} />
-            </>}
-            {c.type === "select" && <TextField label="Options (comma separated)" value={(c.options ?? []).join(", ")}
-                                               onChange={(v) => setCol(i, { options: v.split(",").map((o) => o.trim()).filter(Boolean) })} />}
-            {c.type !== "calc" && <Checkbox label="Required" checked={!!c.required} onChange={(v) => setCol(i, { required: v })} />}
-            <Checkbox label="Critical (needs verification)" checked={!!c.critical} onChange={(v) => setCol(i, { critical: v })} />
-            {columns.length > 1 && <Button variant="ghost" onClick={() => setColumns(columns.filter((_, j) => j !== i))}>Remove column</Button>}
-          </fieldset>
-        ))}
-        <Button onClick={() => setColumns([...columns, { ...EMPTY_COLUMN }])}>Add a column</Button>
-        <h3>Preview</h3>
-        <PaperPreview columns={columns} />
-      </Dialog>
-      {template && <ReasonDialog open={confirm} title="Save template" onClose={() => setConfirm(false)} onConfirm={async (reason) => {
-        await api.patch(`/api/v1/logbook-templates/${template.id}`, { ...body, row_version: template.row_version, reason });
-        onSaved();
-      }} />}
-    </>
-  );
-}
-
-function clean(c: Column): Column {
-  const out: Column = { key: c.key, label: c.label, type: c.type, required: !!c.required, critical: !!c.critical };
-  if (c.type === "number" || c.type === "calc") {
-    if (c.unit) out.unit = c.unit; if (c.min !== undefined) out.min = c.min; if (c.max !== undefined) out.max = c.max;
-    if (c.decimals !== undefined) out.decimals = c.decimals;
-  }
-  if (c.type === "select") out.options = c.options ?? [];
-  if (c.type === "calc") { out.calc = c.calc; out.required = false; }
-  return out;
-}
-
-function CalcEditor({ column, columns, onChange }: { column: Column; columns: Column[]; onChange: (c: NonNullable<Column["calc"]>) => void }) {
-  const calc = column.calc ?? { op: "difference" as const };
-  const wanted = calc.op === "duration" ? "time" : "number";
-  const choices = [{ value: "", label: "Choose a column" },
-    ...columns.filter((x) => x.type === wanted && x.key && x.key !== column.key).map((x) => ({ value: x.key, label: x.label || x.key }))];
-  return (
-    <div className="calc-editor">
-      <SelectField label="Calculation" value={calc.op} onChange={(op) => onChange({ op: op as typeof calc.op })} options={CALC_OPS} />
-      {calc.op === "duration" && <>
-        <SelectField label="Start time" value={calc.from ?? ""} onChange={(v) => onChange({ ...calc, from: v })} options={choices} />
-        <SelectField label="End time" value={calc.to ?? ""} onChange={(v) => onChange({ ...calc, to: v })} options={choices} />
-      </>}
-      {calc.op === "difference" && <>
-        <SelectField label="From" value={calc.a ?? ""} onChange={(v) => onChange({ ...calc, a: v })} options={choices} />
-        <SelectField label="Take away" value={calc.b ?? ""} onChange={(v) => onChange({ ...calc, b: v })} options={choices} />
-      </>}
-      {(calc.op === "sum" || calc.op === "average") && <fieldset className="calc-of"><legend>Columns</legend>
-        {choices.slice(1).map((o) => <Checkbox key={o.value} label={o.label} checked={(calc.of ?? []).includes(o.value)}
-          onChange={(on) => onChange({ ...calc, of: on ? [...(calc.of ?? []), o.value] : (calc.of ?? []).filter((k) => k !== o.value) })} />)}
-      </fieldset>}
-      <p className="hint">{calc.op === "duration" ? "Needs two time columns. An end before the start counts as past midnight." :
-        "Needs number columns."} The system works the value out; nobody types it. {calcText(column, columns)}</p>
-    </div>
-  );
-}
-
-function slug(label: string): string {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").replace(/^(\d)/, "c_$1").slice(0, 30);
-}
-
-function PaperPreview({ columns }: { columns: Column[] }) {
-  return (
-    <div className="paper">
-      <table className="paper-table">
-        <thead><tr><th>No.</th>{columns.map((c, i) => <th key={i} className={c.type === "calc" ? "calc-col" : undefined}>{c.label || "…"}{c.unit && ` (${c.unit})`}
-          {c.type === "calc" && <div className="formula">{calcText(c, columns)}</div>}
-          {(c.min !== undefined || c.max !== undefined) && <div className="limits">{limitText(c)}</div>}</th>)}
-          <th>Entered by</th><th>Verified by</th></tr></thead>
-        <tbody><tr><td>1</td>{columns.map((c, i) => <td key={i} className={c.type === "calc" ? "calc-col" : undefined}>{c.type === "calc" ? "auto" : "\u00a0"}</td>)}<td></td><td></td></tr></tbody>
-      </table>
-    </div>
-  );
-}
 
 // ---- logbooks ---------------------------------------------------------------------
 export function Logbooks() {
@@ -206,28 +22,32 @@ export function Logbooks() {
   const templates = useApi<Template[]>("/api/v1/logbook-templates?status=effective");
   const departments = useApi<Department[]>("/api/v1/departments");
   const [opening, setOpening] = useState(false);
-  const [form, setForm] = useState({ template_code: "", title: "", department_id: "", location: "" });
+  const [form, setForm] = useState({ template_code: "", title: "", department_id: "", location: "", site_id: "", keeping: "both", asset_id: "", continues_id: "" });
+  const sites = useApi<{ id: string; name: string }[]>("/api/v1/sites");
+  const { me } = useSession();
+  const assets = useApi<{ id: string; label: string }[]>(opening && me.modules.some((m) => m.code === "engineering") && can("eng.read") ? "/api/v1/engineering/lookups/assets" : null);
+  const closed = (books.data ?? []).filter((b) => b.status === "closed" && b.template_code === form.template_code);
   const [headerValues, setHeaderValues] = useState<Record<string, string>>({});
   const chosen = templates.data?.find((t) => t.code === form.template_code);
   const [error, setError] = useState<ApiError | null>(null);
   const open = async () => {
     try {
       const out = await api.post<{ id: string }>("/api/v1/logbooks", { ...form, department_id: form.department_id || null,
-        location: form.location || null, header_values: headerValues });
+        location: form.location || null, site_id: form.site_id || null, asset_id: form.asset_id || null, continues_id: form.continues_id || null, header_values: headerValues });
       navigate(`/logbooks/${out.id}`);
     } catch (e) { setError(e as ApiError); }
   };
   return (
     <>
-      <PageHeader title="Logbooks" intro="Electronic logbooks. Each uses one approved template version."
+      <PageHeader title="Logbooks" intro="Logbooks kept on screen or on paper. Each keeps the approved format it was opened with."
                   actions={can("logbook.manage") && <Button variant="primary" onClick={() => setOpening(true)}>Open a logbook</Button>} />
       <ErrorBanner error={books.error} />
       {!books.data ? <Loading /> : books.data.length === 0 ? <Empty title="No logbooks yet" /> : (
         <table className="table">
-          <thead><tr><th>Number</th><th>Title</th><th>Template</th><th>Location</th><th>Status</th><th>Awaiting verification</th></tr></thead>
+          <thead><tr><th>Number</th><th>Title</th><th>Format</th><th>Location</th><th>Status</th><th>Awaiting verification</th></tr></thead>
           <tbody>{books.data.map((b) => (
             <tr key={b.id}><td><Link to={`/logbooks/${b.id}`}>{b.number}</Link></td><td>{b.title}</td>
-              <td>{b.template_code} v{b.template_version}</td><td>{b.location ?? "—"}</td>
+              <td>{b.format_no ?? b.template_code} v{b.template_version}</td><td>{b.location ?? "—"}</td>
               <td><Chip tone={b.status === "open" ? "good" : "neutral"}>{b.status}</Chip></td>
               <td>{b.awaiting > 0 ? <Chip tone="warn">{b.awaiting}</Chip> : "—"}</td></tr>))}
           </tbody>
@@ -242,6 +62,10 @@ export function Logbooks() {
         <SelectField label="Department" value={form.department_id} onChange={(v) => setForm({ ...form, department_id: v })}
                      options={[{ value: "", label: "All departments" }, ...(departments.data ?? []).map((d) => ({ value: d.id, label: d.name }))]} />
         <TextField label="Location" value={form.location} onChange={(v) => setForm({ ...form, location: v })} />
+        {(sites.data ?? []).length > 1 && <SelectField label="Site" value={form.site_id} onChange={(v) => setForm({ ...form, site_id: v })} options={[{ value: "", label: "The site of the department" }, ...sites.data!.map((s) => ({ value: s.id, label: s.name }))]} />}
+        <SelectField label="How it is kept" value={form.keeping} onChange={(v) => setForm({ ...form, keeping: v })} options={Object.entries(KEEPING).map(([value, label]) => ({ value, label }))} />
+        {(assets.data ?? []).length > 0 && <SelectField find label="Equipment" value={form.asset_id} onChange={(v) => setForm({ ...form, asset_id: v })} options={[{ value: "", label: "None" }, ...assets.data!.map((a) => ({ value: a.id, label: a.label }))]} />}
+        {closed.length > 0 && <SelectField find label="Goes on from the full book" value={form.continues_id} onChange={(v) => setForm({ ...form, continues_id: v })} options={[{ value: "", label: "None: a new book" }, ...closed.map((b) => ({ value: b.id, label: `${b.number} ${b.title}` }))]} />}
         {(chosen?.header ?? []).map((h) => <TextField key={h.key} label={h.label} value={headerValues[h.key] ?? ""}
                                               onChange={(v) => setHeaderValues({ ...headerValues, [h.key]: v })} />)}
       </Dialog>
@@ -288,11 +112,12 @@ export function LogbookPage({ id }: { id: string }) {
 
   return (
     <>
-      <PageHeader title={`${lb.number} ${lb.title}`} intro={`${lb.template_name} (${lb.template_code} version ${lb.template_version})${lb.location ? ` · ${lb.location}` : ""}`}
+      <PageHeader title={`${lb.number} ${lb.title}`} intro={`${lb.template_name} (${lb.format_no ?? lb.template_code} version ${lb.template_version})${lb.location ? ` · ${lb.location}` : ""}`}
                   actions={<>
                     <Link to="/modules/documents/logbooks" className="btn btn-secondary">All logbooks</Link>
                     {lb.status === "open" && can("logbook.manage") && <Button onClick={() => setClosing(true)}>Close logbook</Button>}
                   </>} />
+      {(lb.site_name || lb.asset_number || lb.continues_number || lb.continued_by_number) && <p className="hint">{[lb.site_name, lb.asset_number && `equipment ${lb.asset_number} ${lb.asset_name}`, lb.continues_number && `goes on from ${lb.continues_number}`].filter(Boolean).join(" · ")}{lb.continued_by_id && <> · goes on in <Link to={`/logbooks/${lb.continued_by_id}`}>{lb.continued_by_number}</Link></>}</p>}
       {(lb.header ?? []).length > 0 && <dl className="facts paper-head">{(lb.header ?? []).flatMap((h) => [
         <dt key={`${h.key}-l`}>{h.label}</dt>, <dd key={`${h.key}-v`}>{lb.header_values?.[h.key]}</dd>])}</dl>}
       {lb.status === "closed" && <Banner tone="info">This logbook is closed. No more entries can be made.</Banner>}
@@ -326,7 +151,7 @@ export function LogbookPage({ id }: { id: string }) {
                 </td>
               </tr>
             ))}
-            {lb.status === "open" && can("logbook.enter") && (
+            {lb.status === "open" && lb.keeping !== "paper" && can("logbook.enter") && (
               <tr className="entry-row">
                 <td>{correcting ? `fix ${correcting.seq_no}` : "new"}</td>
                 {lb.columns.map((c) => <td key={c.key} className={c.type === "calc" ? "calc-col" : undefined}>{c.type === "calc"
@@ -347,6 +172,7 @@ export function LogbookPage({ id }: { id: string }) {
         </table>
       </div>
       <ErrorBanner error={error} />
+      <KeepingPanel id={id} number={lb.number} open={lb.status === "open"} onChanged={detail.reload} />
       <PaperPagesPanel logbookId={id} open={lb.status === "open"} />
       <SignatureDialog open={verifying !== null} title={verifying ? `Verify entry ${verifying.seq_no}` : ""} meaning="Verified"
                        signerName={me.user.full_name} needsCode={me.signature_needs_code} reasonRequired={false} reasonLabel="Comment"
@@ -397,35 +223,4 @@ export function show(v: unknown): string {
   if (v === false) return "No";
   if (v === null || v === undefined) return "";
   return String(v);
-}
-
-function LibraryDialog({ onClose, onImported }: { onClose: () => void; onImported: (code: string) => void }) {
-  const [category, setCategory] = useState("1");
-  const lib = useApi<Library>(`/api/v1/logbook-library?category=${category}`);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const take = async (id: string) => {
-    try { await api.post(`/api/v1/logbook-library/${id}/import`); onImported(`STD-${id.replace(".", "-")}`); }
-    catch (e) { setError(e as ApiError); }
-  };
-  return (
-    <Dialog open title="Standard logbook library" onClose={onClose} wide>
-      <p className="hint">120 standard logbooks. Adding one makes a draft template in your company that you can change before approval.</p>
-      <ErrorBanner error={error} />
-      <SelectField label="Category" value={category} onChange={(v) => { setCategory(v); setPreview(null); }}
-                   options={(lib.data?.categories ?? []).map((c) => ({ value: c.code, label: `${c.name} (${c.logbooks})` }))} />
-      {!lib.data ? <Loading /> : (
-        <table className="table">
-          <thead><tr><th>No.</th><th>Logbook</th><th>Columns</th><th></th></tr></thead>
-          <tbody>{lib.data.logbooks.map((l) => (
-            <tr key={l.id}><td>{l.id}</td>
-              <td><button className="link-btn" onClick={() => setPreview(preview === l.id ? null : l.id)}>{l.name}</button>
-                {preview === l.id && <PaperPreview columns={l.columns} />}</td>
-              <td>{l.columns.length}</td>
-              <td>{l.imported_as ? <Chip tone="info">in use as {l.imported_as}</Chip> : <Button onClick={() => void take(l.id)}>Add</Button>}</td></tr>))}
-          </tbody>
-        </table>
-      )}
-    </Dialog>
-  );
 }

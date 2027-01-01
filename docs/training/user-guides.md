@@ -48,10 +48,66 @@ in the system, and the rules the system holds you to. Words in bold are the name
 
 ## Documents
 
-1. Draft a procedure in the company template; submit; review and approval by two other people; set the
-   effective date. The previous version is withdrawn on that date.
-2. Training is assigned to the roles that use the procedure; trainees sign **read and understood**.
-3. **Controlled copies** are numbered and retrieved when superseded.
+### Writing and approving
+
+1. **SOPs and controlled documents → New document**: title, type, owning department, layout, and who may read it. On the next page you
+   write section by section, with the printed page beside you. Add annexures: a text, a file, a standard form or a logbook format.
+2. **Submit for review**. The steps and the people come from your company's approval chain. You sign none of them, and nobody signs two.
+3. After the last signature the document is released, and the previous version is withdrawn on that day. The version in use is
+   read and printed as PDF. Word is offered for a draft only.
+4. Training is assigned to the roles that use the procedure; trainees sign **read and understood**.
+
+### Who may read it
+
+On the document's page, **Who may read it**: by role and department, everybody on the site, or only its department. **Share** gives
+one department, site, role or person the right to read, with the reason. It never lets them change, sign or copy.
+
+### Copies, reviews and the index
+
+1. **Ask for copies** on the document's page. Document control issues them by number and holder in **Controlled copies**, and records
+   receipt, return and destruction. A lost copy needs the number of its deviation.
+2. **Periodic reviews** lists what is due. Record what you checked and found, and sign. Until the review window opens, a review can only end
+   in a new edition or a retirement. More time is asked for once, or as often as your QMS settings say, and an approver decides.
+3. **Index of documents**: open the review for the period, mark each line, write the conclusion and sign.
+4. **Signatures and initials**: give your specimen; somebody else confirms it.
+5. **SOP coverage register**: take the titles that apply to you from the catalogue, name an owner and a date, and write the SOP from the line. The
+   figures show what is written, not that you comply with GMP.
+
+## Logbooks
+
+1. **Logbook templates → New template**: draw the page, its columns and header; choose the SOP it belongs to and its form number. Somebody
+   else approves it. The format number comes from the SOP.
+2. **Logbooks → Open a logbook**: choose the template, the department and how it is kept: on screen, on paper, or both.
+3. A book on paper: **Print blank pages** prints numbered pages. Printing one again needs the reason.
+4. **Upload a page** when it is full. The system compares it with the approved format. A page that is another form, an old revision, changed, cut or
+   unreadable goes to **Scanned pages set aside**, where somebody other than the person who uploaded it compares and decides. Until then it cannot be typed in.
+5. **Move to electronic**: give the last paper page and how you compared the two. Quality assurance decides with a signature. The pages go on
+   without a gap, and the paper book and its scans are kept.
+6. When a new version of the SOP comes into use, its formats appear under **Formats to review**. Nothing changes by itself.
+7. **Requests to Ardva**: ask for a new or changed logbook and follow the steps. What Ardva prepares becomes a draft in your register when you
+   take it over. It is used only after your own approval.
+
+## Company identity and QMS settings
+
+1. **Administration → Company identity**: propose a change of name, address, licence, logo, site or department, with its reason and impact. One person
+   reviews and one approves, both with a signature; then it is put into effect. Pages and documents already issued keep the old identity.
+2. **Administration → QMS settings**: numbering, classes and target times, approval chains, the risk scale, reviews and copy marks, in one version that is
+   approved as a whole. The first proposal is a starting point, not a recommendation for your company.
+3. **Document management → Document templates**: the layout of your SOPs and reports. It is approved in the steps your settings name, and the PDF and the Word
+   file are both made from it.
+4. **Administration → Deputies**: name who signs while you are away, for which rights and which days. They have to accept.
+5. **Administration → Refused attempts**: who tried to open or do what they may not.
+
+## Ardva staff: the console
+
+The console is at `/console`, with its own accounts and an authenticator. It shows no controlled record of a company.
+
+1. **Companies**: the set-up, sites, modules, agreements and activity of each company, in numbers. Consultants see only the companies they are assigned to.
+2. **Logbook requests**: confirm receipt, review, ask for more, accept, and start the work. An internal note is not shown to the company.
+3. **Prepare the logbook**: start from the library or from the company's format, change it, and **Send to the company**. You cannot change it while the company has it, and you
+   cannot approve it.
+4. **Logbook library**: a new version is published by somebody other than its author. Companies that took an earlier version keep it.
+5. **People** (super administrators): accounts and roles. Nobody changes their own role.
 
 ## Training and competence
 

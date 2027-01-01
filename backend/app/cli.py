@@ -53,9 +53,9 @@ def create_staff(args: argparse.Namespace) -> int:
     secret = totp.new_secret()
     engine = create_engine(settings.platform_database_url)
     with engine.begin() as conn:
-        staff_id = conn.execute(text("INSERT INTO platform.staff (email, full_name, password_hash) "
-                                     "VALUES (lower(:e), :n, :h) RETURNING id"),
-                                {"e": args.email, "n": args.name, "h": passwords.hash_password(password)}).scalar()
+        staff_id = conn.execute(text("INSERT INTO platform.staff (email, full_name, password_hash, role) "
+                                     "VALUES (lower(:e), :n, :h, :r) RETURNING id"),
+                                {"e": args.email, "n": args.name, "h": passwords.hash_password(password), "r": args.role}).scalar()
         conn.execute(text("UPDATE platform.staff SET mfa_secret_enc = :s, mfa_enabled = true WHERE id = :i"),
                      {"s": box.seal(secret, context=f"staff:{staff_id}"), "i": staff_id})
         conn.execute(text("INSERT INTO platform.platform_event (actor, action, target) "
@@ -185,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     staff = sub.add_parser("create-staff")
     staff.add_argument("--email", required=True)
     staff.add_argument("--name", required=True)
+    staff.add_argument("--role", default="super_admin", choices=["super_admin", "operations", "templates", "support", "consultant"])
     staff.set_defaults(run=create_staff)
     trainees = sub.add_parser("training-accounts")
     trainees.add_argument("--tenant", required=True)

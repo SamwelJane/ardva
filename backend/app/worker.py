@@ -5,7 +5,7 @@ transaction per company, under row-level security.
   python -m app.worker --every 300   run them every 5 minutes
 
 Jobs: effective-date activation of released document versions (which also
-assigns the training), reading scanned pages of paper logbooks, saving last
+assigns the training), a message once for each approval step past its date, reading scanned pages of paper logbooks, saving last
 month's month-end KPI positions once (they never change afterwards), assigning
 training that a role, a department or a refresher asks for (once an hour), and
 delivering the integration outbox (webhooks, email, SMS) with retries.
@@ -38,12 +38,13 @@ def run_once(tx: TxFactory, documents: DocumentService, paper: PaperPageService 
              training: TrainingRecordsService | None = None) -> dict:
     with tx(Context(actor=ACTOR)) as db:
         tenants = [r["id"] for r in db.all("worker_tenants")]
-    done = {"companies": len(tenants), "activated": 0, "pages_read": 0, "kpi_saved": 0, "assigned": 0, "sent": 0, "failed": 0}
+    done = {"companies": len(tenants), "activated": 0, "pages_read": 0, "kpi_saved": 0, "assigned": 0, "escalated": 0, "sent": 0, "failed": 0}
     for tenant in tenants:
         try:
             with tx(Context(tenant_id=tenant, actor=ACTOR)) as db:
                 if db.scalar("module_enabled", code="documents"):
                     done["activated"] += documents.activate_due(db)
+                    done["escalated"] += documents.escalate_late_steps(db)
             if paper is not None and storage is not None and reader is not None:
                 with tx(Context(tenant_id=tenant, actor="System (page reader)")) as db:
                     if db.scalar("module_enabled", code="documents"):

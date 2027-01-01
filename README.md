@@ -53,7 +53,7 @@ controller, reader; logbook designer, template approver, user, verifier).
 | --- | --- |
 | PDF output | Every page carries the company name, document number, version, title, effective date, page n of m and the status of the copy: controlled copy number and holder, "uncontrolled when printed, valid on <date> only", or "DRAFT - NOT FOR USE" across the page for any version not effective; the last page has the signature block (meaning, name, user name, date and time in the company's time zone and UTC, reason); every print is in the audit trail |
 | Word output | A draft can be exported to Word by its author to work on offline; it is marked as a draft and never a controlled copy |
-| Document layout | Company name, address and footer text for all documents, changed with a reason |
+| Document layout | Footer text for all documents, changed with a reason. Name and address come from the approved company identity as soon as there is one |
 | Training record | A PDF record of completed training with the read-and-understood signature |
 | Waiting for you | One list on Home: training to do, versions waiting for the person's step, entries to verify, templates to approve, out-of-date copies to retrieve, own drafts |
 | Scheduled worker | `python -m app.worker` runs company jobs for every active company under row-level security, as the `ardva_worker` role (cluster file `db/sql/cluster_0002_worker_role.sql`); in P2 it makes released versions effective on their date, which also assigns the training |
@@ -291,6 +291,18 @@ Assessment and result: `docs/ux/12-training-assessment.md`, `docs/ux/13-training
 | Training company | A demo company provisioned in the platform console; `python -m app.cli training-accounts` makes one trainee per standard role in the administrator's name; `demo-history` loads the year. Guides and the training plan in `docs/training` |
 | Pilot runbook | `docs/pilot/runbook.md`: before the visit, installation and IQ, migration, training, the client's PQ, and the exit criteria of P4; `docs/validation/client-pack.md` lists what each client receives |
 
+## Documentation, SOPs, logbooks and the Ardva console
+
+| Part | What it does |
+| --- | --- |
+| Company identity, QMS settings, document templates | Versions under control: proposed with a reason and an impact assessment, approved in signed steps by different people, in effect from a date. Records and prints made before keep the identity they were made under. Numbers follow the company's pattern, by company, site or department |
+| SOP management | Writing in the browser on the company's template, with PDF and Word from one definition; annexures; approval chains from the settings; editions; copy requests, receipt, retrieval and lost copies; periodic review; index review; specimen signatures; restricted documents and sharing; risk assessments; the 23 standard forms; the SOP coverage register |
+| Logbook formats | A format takes its number from the SOP that governs it; books print blank or filled, with numbered print runs; a paper book becomes electronic by a signed decision; a scanned page is compared with the approved format, and set aside when it is not clearly that page |
+| Ardva console (`/console`) | Five staff roles, companies and agreements, the logbook library in versions, requests, and adaptation on a paper preview. Ardva staff see counts, the approved identity and the names of formats, not records; the company approves what they prepare |
+
+`docs/api.md` lists every address of the API, made by `python -m app.api.listing ../docs/api.md` in `backend/`.
+`frontend/e2e/live_journeys.py` carries nine journeys through the real server and database.
+
 ## Finding your way on screen
 
 | Part | What it does |
@@ -319,13 +331,13 @@ belong to another module (master batch records and specifications under Document
 Warehouse, management reviews and process trends under Data analytics); if that module is off they are listed under
 their own module. Master batch records, specifications and process trends are listed in both places and open under
 Production and QC laboratory. `docs/modules.md` lists every sub-module with its screens, made by
-`node --experimental-strip-types scripts/module-map.mjs ../docs/modules.md` in `frontend/`: 80 of the 101
-sub-modules have a screen; the other 21 say "No screen yet".
+`node --experimental-strip-types scripts/module-map.mjs ../docs/modules.md` in `frontend/`: 82 of the 101
+sub-modules have a screen; the other 19 say "No screen yet".
 
 ## Layout
 
 ```
-db/sql/            reviewed SQL migrations (0001 roles ... 0035 training) and cluster files
+db/sql/            reviewed SQL migrations (0001 roles ... 0039 Ardva console) and cluster files
 db/tests/          database tests (run.sh)
 backend/app/       domain (pure rules), security, db (named queries), services, api
 backend/tests/     unit tests, cross-checks against PostgreSQL, service and API tests
@@ -367,10 +379,9 @@ docker compose -f deploy/docker-compose.yml run --rm api python -m app.cli creat
   --email you@ardva.example --name "Your Name"
 ```
 
-The platform console has its API (`/platform/v1`) in P1; its screens come in
-P2. Provision a company with `POST /platform/v1/tenants` (sign in and enter the
-authenticator code first), then open http://localhost:8080 and sign in with the
-company code, the administrator's user name and the temporary password returned.
+Ardva staff work at `/console`: companies, agreements, modules, the logbook library, requests and adaptations. Create a
+company there, then open http://localhost:8080 and sign in with the company code, the administrator's user name and the
+temporary password shown.
 
 ## What was verified where
 
@@ -391,7 +402,8 @@ company code, the administrator's user name and the temporary password returned.
 | Volume run and k6 | a laptop | 16 of 17 volume targets met; load targets met at 2 people a second, not at 10 (`docs/performance.md`) |
 | trivy (both images), ZAP baseline | the built images and the running stack | no fixable high or critical finding; ZAP 61 passed, 0 failed, 1 informational warning |
 
-These ran on 31 December 2026 on a developer's computer, before the changes were committed. The validation package in
+These ran on 31 December 2026 on a developer's computer, before the changes were committed. What was run on
+1 January 2027 for the documentation, logbooks and Ardva console is in `docs/ux/15-documentation-result.md`. The validation package in
 `docs/validation/generated` is still that of release 1.4.0: run the OQ on the committed release candidate and build
 it again (`docs/pilot/runbook.md`, section 1).
 

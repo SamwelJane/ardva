@@ -126,6 +126,35 @@ jobs:
         if: always()
         with: { name: ui-screens, path: frontend/e2e/screens }
 
+  journeys:
+    # The acceptance journeys in a real browser against the real application, database and page reader.
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    env: { PGHOST: localhost, PGPORT: "5432", PGUSER: postgres }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get install -y postgresql-client tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
+      - run: cd frontend && npm install --no-audit --no-fund && npm run build
+      - run: pip install -r backend/requirements-dev.txt playwright pillow pypdfium2 && python -m playwright install --with-deps chromium
+      - name: start the application on a fresh database
+        run: |
+          cd backend && (python -m tests.live_server 58080 > /tmp/live.log 2>&1 &)
+          for i in $(seq 90); do curl -sf http://127.0.0.1:58080/live.json > /dev/null && exit 0; sleep 2; done
+          cat /tmp/live.log; exit 1
+      - run: python frontend/e2e/live_journeys.py http://127.0.0.1:58080
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: journeys, path: /tmp/ardva-journeys }
+
   dependencies:
     runs-on: ubuntu-24.04
     steps:

@@ -91,7 +91,21 @@ function uploadFile<T>(path: string, form: FormData, onProgress: (part: number) 
   });
 }
 
+/** A page the server draws (a PDF or Word file) from what is on the screen. Nothing is stored. */
+async function bytes(path: string, body: unknown): Promise<ArrayBuffer> {
+  let r: Response;
+  try {
+    r = await fetch(path, { method: "POST", credentials: "same-origin", body: JSON.stringify(body), headers: { "Content-Type": "application/json", "X-Ardva-Client": "web", Accept: "application/json, */*" } });
+  } catch { throw unreachable("GET"); }
+  if (r.ok) return r.arrayBuffer();
+  let data; try { data = await r.json(); } catch { throw unreachable("GET", r.status); }
+  const error = new ApiError(r.status, data?.error ?? { code: "error", message: r.statusText });
+  if (r.status === 401) signedOutListeners.forEach((l) => l(error));
+  throw error;
+}
+
 export const api = {
+  bytes,
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
   put: <T>(path: string, body: unknown) => request<T>("PUT", path, body),

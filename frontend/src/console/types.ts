@@ -1,0 +1,17 @@
+import type { Change } from "../components/PaperEditor";
+import type { Format, Identity } from "../lib/paper";
+export type CompanyRow = { id: string; code: string; name: string; status: "active" | "suspended" | "closed"; hosting: string; industry: string; time_zone: string; is_demo: boolean; created_at: string; row_version: number;
+  people: number; modules: number; formats: number; books: number; sites: number; last_sign_in: string | null };
+export type Event = { id: number; occurred_at: string; actor: string; action: string; target: string | null; company: string | null; tenant_id: string | null };
+export type ReqStatus = "draft" | "submitted" | "received" | "under_review" | "info_requested" | "accepted" | "in_development" | "ready_for_company" | "awaiting_change_control" | "approved" | "rejected" | "completed";
+export type ReqRow = { id: string; number: string; kind: string; title: string; status: ReqStatus; priority: string; site: string; department: string; template_code: string | null; library_id: string | null; needed_by: string | null;
+  due_on: string | null; submitted_at: string | null; updated_at: string; requested_by_name: string; row_version: number; tenant_id: string; company: string; assigned_to: string | null; assigned_to_name: string | null; company_wrote_at: string | null };
+export type ReqEvent = { at: string; side: "company" | "ardva"; actor: string; action: string; from_status: ReqStatus | null; to_status: ReqStatus | null; message: string | null; internal: boolean };
+export type AdaptRow = { id: string; tenant_id: string; company: string; request_id: string | null; request_number: string | null; library_id: string | null; library_version: number | null; template_code: string | null; round: number; name: string;
+  status: "draft" | "submitted" | "taken_over" | "approved" | "rejected" | "replaced"; created_by_name: string; created_at: string; submitted_by_name: string | null; submitted_at: string | null; decided_by_name: string | null;
+  decided_at: string | null; decided_reason: string | null; template_id: string | null; approved_version: string | null; note: string; row_version: number };
+export type Adaptation = AdaptRow & Format & { original: Format & { from?: string }; identity: Identity; changes: Change[]; may_work: boolean };
+export type Req = ReqRow & { description: string; reason: string; proposed: string; justification: string; procedure: string; keeping: string; decided_reason: string | null; template_version: string | null;
+  files: { id: string; name?: string; original_name?: string }[]; events: ReqEvent[]; adaptations: AdaptRow[]; may_work: boolean };
+export type Role = "super_admin" | "operations" | "templates" | "support" | "consultant";
+export const ROLE: Record<Role, string> = { super_admin: "Super administrator", operations: "Operations administrator", templates: "Logbook and template administrator", support: "Support", consultant: "Consultant" };

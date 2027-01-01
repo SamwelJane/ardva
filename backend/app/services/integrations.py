@@ -26,7 +26,7 @@ from .common import log, need_reason, require_module, updated
 
 SCOPES = ("kpis.read", "batches.read", "deviations.read", "lots.read")
 EVENTS = ("deviation.reported", "deviation.critical", "deviation.closed", "batch.released", "batch.rejected", "excursion.action", "asset.breakdown", "calibration.failed",
-          "report.approved", "training.overdue", "training.need_raised")
+          "report.approved", "training.overdue", "training.need_raised", "approval.overdue")
 KEY_ALPHABET = string.ascii_lowercase + string.digits
 
 

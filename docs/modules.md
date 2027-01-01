@@ -8,7 +8,7 @@ under Administration and Audit trail in the menu.
 A screen whose records belong to another module needs that module on too; if the module it is listed in is off,
 it appears under its own module (Other screens).
 
-Sub-modules with a screen: 80 of 101. The others are listed as "No screen yet" below.
+Sub-modules with a screen: 82 of 101. The others are listed as "No screen yet" below.
 
 ## 1. Document management
 
@@ -16,19 +16,19 @@ Controlled documents, templates, e-logbooks, batch record masters, issuance and 
 
 | Sub-module | Menu group: screen |
 | --- | --- |
-| 1.1 SOPs and controlled documents | SOPs and batch records: SOPs and controlled documents; Protocols and specifications: Protocols and test procedures; Protocols and specifications: Specifications (records in Production and QC laboratory) |
-| 1.2 Templates and forms library | Logbooks and records: Logbook templates; Logbooks and records: Records and forms |
+| 1.1 SOPs and controlled documents | SOPs and batch records: SOPs and controlled documents; SOPs and batch records: Index of documents; SOPs and batch records: Signatures and initials; Protocols and specifications: Protocols and test procedures; Protocols and specifications: Specifications (records in Production and QC laboratory) |
+| 1.2 Templates and forms library | Logbooks and records: Logbook templates; Logbooks and records: Requests to Ardva; Logbooks and records: Formats to review; Logbooks and records: Document templates; Logbooks and records: Standard forms; Logbooks and records: Records and forms |
 | 1.3 eLogbooks | Logbooks and records: Logbooks |
-| 1.4 Historical paper logbooks | Logbooks and records: Logbooks |
+| 1.4 Historical paper logbooks | Logbooks and records: Logbooks; Logbooks and records: Scanned pages set aside |
 | 1.5 Master batch records | SOPs and batch records: Master batch records (records in Production and QC laboratory) |
-| 1.6 Issuance and reconciliation | SOPs and batch records: SOPs and controlled documents |
+| 1.6 Issuance and reconciliation | SOPs and batch records: Controlled copies |
 | 1.7 Distribution and read-and-understood | SOPs and batch records: SOPs and controlled documents |
-| 1.8 Revision history | SOPs and batch records: SOPs and controlled documents |
+| 1.8 Revision history | SOPs and batch records: SOPs and controlled documents; SOPs and batch records: Periodic reviews |
 | 1.9 Quality manual and site master file | Site documents: Quality manual and site master file |
 | 1.10 Artwork and labels | No screen yet |
-| 1.11 SOP coverage register | No screen yet |
+| 1.11 SOP coverage register | SOPs and batch records: SOP coverage register |
 
-Menu: **Site documents** (Quality manual and site master file); **SOPs and batch records** (SOPs and controlled documents, Master batch records); **Protocols and specifications** (Protocols and test procedures, Specifications); **Logbooks and records** (Logbooks, Logbook templates, Records and forms).
+Menu: **Site documents** (Quality manual and site master file); **SOPs and batch records** (SOPs and controlled documents, SOP coverage register, Periodic reviews, Controlled copies, Index of documents, Signatures and initials, Master batch records); **Protocols and specifications** (Protocols and test procedures, Specifications); **Logbooks and records** (Logbooks, Logbook templates, Requests to Ardva, Scanned pages set aside, Formats to review, Document templates, Standard forms, Records and forms).
 
 ## 2. Quality management
 
@@ -40,7 +40,7 @@ Deviations, CAPA, change control, risk, audits, market complaints, returns, reca
 | 2.2 Data integrity incidents | No screen yet |
 | 2.3 CAPA | Events and change: CAPAs |
 | 2.4 Change control | Events and change: Change control |
-| 2.5 Risk assessment | No screen yet |
+| 2.5 Risk assessment | Events and change: Risk assessments |
 | 2.6 Audits and inspections | Events and change: Audits and inspections |
 | 2.7 Market complaints | Market and product: Complaints |
 | 2.8 Product returns | Market and product: Returned product |
@@ -50,7 +50,7 @@ Deviations, CAPA, change control, risk, audits, market complaints, returns, reca
 | 2.12 Product registrations and variations | No screen yet |
 | 2.13 Pharmacovigilance | No screen yet |
 
-Menu: **Events and change** (Deviations, CAPAs, Change control, Audits and inspections); **Market and product** (Complaints, Returned product, Recalls).
+Menu: **Events and change** (Deviations, CAPAs, Change control, Risk assessments, Audits and inspections); **Market and product** (Complaints, Returned product, Recalls).
 
 ## 3. Warehouse, materials and sales
 

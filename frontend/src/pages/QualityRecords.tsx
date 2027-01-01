@@ -30,6 +30,7 @@ type Detail = { record: Rec; children: Record<string, Rec[]>; capas: Rec[]; sign
 
 // Lists to choose from: the warehouse's under their own name, those of other modules with their address.
 const LOOKUPS: Record<string, string> = {
+  "risk/capas": "/api/v1/capas?open_only=false",
   ...Object.fromEntries(["materials", "products", "locations", "customers", "vendors", "points", "purchase_requests", "documents"].map((x) => [x, `/api/v1/warehouse/lookups/${x}`])),
   ...Object.fromEntries(["assets", "areas", "standards", "contractors", "work_orders", "technicians", "documents", "materials"].map((x) => [`eng_${x}`, `/api/v1/engineering/lookups/${x}`])),
   ...Object.fromEntries(["mbrs", "specs", "orders", "bulk", "batches", "reagents", "lines", "equipment", "instruments", "documents"].map((x) => [`production/${x}`, `/api/v1/production/lookups/${x}`])),
@@ -94,7 +95,7 @@ function choices(f: FieldSpec, lookups: ReturnType<typeof useLookups>): [string,
     : f.type === "person" ? lookups.people.map((p) => [p.id, p.full_name + (p.job_title ? ` (${p.job_title})` : "")])
     : f.type === "department" ? lookups.departments.map((d) => [d.id, d.name])
     : f.type === "supplier" ? lookups.suppliers.map((s) => [String(s.id), `${s.number} ${s.name}`])
-    : f.type === "lookup" ? (lookups.lists[f.lookup ?? ""] ?? []).map((x) => [String(f.byId ? x.id : x.value), String(x.label)]) : f.options ?? [];
+    : f.type === "lookup" ? (lookups.lists[f.lookup ?? ""] ?? []).map((x) => [String(f.byId ? x.id : x.value), String(x.label ?? `${x.number} ${x.action}`)]) : f.options ?? [];
 }
 /** Typed as before until the company has registered what there is to choose from. */
 const typedFreely = (f: FieldSpec, lookups: ReturnType<typeof useLookups>) => f.type === "lookup" && f.free === true && lookups.lists[f.lookup ?? ""]?.length === 0;

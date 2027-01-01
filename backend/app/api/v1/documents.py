@@ -63,7 +63,7 @@ def get_document(document_id: uuid.UUID, request: Request, svc: Services = Depen
 @router.post("/documents/{document_id}/versions", status_code=201)
 def new_version(document_id: uuid.UUID, body: s.NewVersionIn, request: Request, svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):
-        return svc.documents.new_version(db, st.principal, document_id, change_summary=body.change_summary)
+        return svc.documents.new_version(db, st.principal, document_id, **body.model_dump())
 
 
 @router.get("/document-versions/{version_id}")
@@ -77,7 +77,8 @@ def update_draft(version_id: uuid.UUID, body: s.DraftUpdateIn, request: Request,
     with svc.auth.request(token(request)) as (db, st):
         return svc.documents.update_draft(db, st.principal, version_id, title=body.title, body=body.body,
                                           file_id=body.file_id, change_summary=body.change_summary,
-                                          row_version=body.row_version, reason=body.reason)
+                                          row_version=body.row_version, reason=body.reason, content=body.content,
+                                          template_code=body.template_code, quality_change_id=body.quality_change_id)
 
 
 @router.post("/document-versions/{version_id}/transition")
@@ -122,9 +123,9 @@ def create_template(body: s.TemplateCreateIn, request: Request, svc: Services = 
 
 
 @router.post("/logbook-templates/{template_id}/new-version", status_code=201)
-def new_template_version(template_id: uuid.UUID, request: Request, svc: Services = Depends(services)):
+def new_template_version(template_id: uuid.UUID, request: Request, body: s.FormatVersionIn | None = None, svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):
-        return svc.logbooks.new_template_version(db, st.principal, template_id)
+        return svc.logbooks.new_template_version(db, st.principal, template_id, **(body or s.FormatVersionIn()).model_dump())
 
 
 @router.patch("/logbook-templates/{template_id}")

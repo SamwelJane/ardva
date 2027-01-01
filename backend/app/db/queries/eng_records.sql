@@ -119,7 +119,7 @@ UPDATE eng.pm_plan SET task = :task, interval_days = :interval_days, next_due = 
 
 -- ---- linked documents ----------------------------------------------------------------------------------------------
 -- name: eng_documents
-SELECT k.id, k.document_id, k.subject, k.role, d.number, d.title, d.department_id, v.version_no, v.effective_at FROM eng.document_link k JOIN docs.document d ON d.id = k.document_id
+SELECT k.id, k.document_id, k.subject, k.role, d.number, d.title, d.department_id, v.version_no, v.effective_at FROM eng.document_link k JOIN docs.document d ON d.id = k.document_id AND docs.may_read(d.id, core.current_user_id(), NULL)
   LEFT JOIN docs.document_version v ON v.document_id = d.id AND v.status = 'effective'
  WHERE k.active AND (CAST(:record_id AS uuid) IS NULL AND k.subject_id IS NULL OR k.subject_id = CAST(:record_id AS uuid)) ORDER BY k.subject, d.number
 -- name: eng_link_document

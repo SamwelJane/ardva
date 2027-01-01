@@ -52,19 +52,13 @@ authenticator app choose "enter a set-up key" and type the value after `secret=`
 
 ## 5. Create a demo company
 
-The platform console's screens are not built yet, so use its API page in the browser:
+1. Open **http://localhost:8080/console** and sign in with your staff email, your password and the code from your app.
+   The first member of staff is a super administrator.
+2. **Companies → Set up a company**: code `DEMO`, name `Demo Company (demo)`, tick that it is a demo company, and give the
+   administrator's user name (`admin.demo`), name and email.
+3. The administrator's temporary password is shown once. Copy it.
 
-1. Open **http://localhost:8080/api/docs** and find the **platform** section.
-2. `POST /platform/v1/sign-in`: "Try it out", body `{"email": "you@example.com", "password": "…"}`, Execute.
-3. `POST /platform/v1/mfa`: body `{"code": "123456"}` with the 6-digit code from your app.
-4. `POST /platform/v1/tenants`: body
-
-   ```json
-   {"code": "DEMO", "name": "Demo Company (demo)", "is_demo": true,
-    "admin_username": "admin.demo", "admin_full_name": "Admin, Demo (demo)", "admin_email": "admin@example.com"}
-   ```
-
-   The answer shows `admin_temporary_password` once. Copy it.
+The same can be done through the API: `POST /platform/v1/tenants`, described at **http://localhost:8080/api/docs**.
 
 ## 6. Sign in to the company
 

@@ -13,7 +13,7 @@ UPDATE docs.layout SET display_name = :display_name, address = :address, footer_
 RETURNING row_version
 
 -- name: copy_for_print
-SELECT c.id, c.version_id, c.copy_no, c.holder, c.status FROM docs.controlled_copy c WHERE c.id = :copy_id
+SELECT c.id, c.version_id, c.copy_no, c.holder, c.location, c.status FROM docs.controlled_copy c WHERE c.id = :copy_id
 
 -- name: user_names
 SELECT full_name, username FROM core.app_user WHERE id = :user_id
@@ -26,9 +26,12 @@ SELECT id, meaning, signer_user_id, signer_name, signer_username, signed_at, rea
 SELECT id FROM core.worker_tenants() AS id
 
 -- name: tasks_versions
-SELECT v.id AS version_id, d.id AS document_id, d.number, d.title, v.version_no, v.status, v.updated_at
+SELECT v.id AS version_id, d.id AS document_id, d.number, d.title, v.version_no, v.edition, v.status, v.updated_at, s.label AS step, s.due_date,
+       coalesce(s.due_date < current_date, false) AS overdue
   FROM docs.document_version v JOIN docs.document d ON d.id = v.document_id
- WHERE ((v.status = 'in_review' AND CAST(:can_review AS boolean))
+  LEFT JOIN LATERAL (SELECT x.* FROM docs.version_step x WHERE x.version_id = v.id AND x.round = v.step_round AND x.status = 'waiting' ORDER BY x.seq LIMIT 1) s ON true
+ WHERE (s.id IS NULL OR core.may_sign_step(CAST(:user_id AS uuid), s.meaning, s.role_code, s.user_id, 'docs.review', 'docs.approve'))
+   AND ((v.status = 'in_review' AND CAST(:can_review AS boolean))
      OR (v.status = 'in_approval' AND CAST(:can_approve AS boolean))
      OR (v.status = 'approved' AND CAST(:can_release AS boolean)))
    AND NOT EXISTS (SELECT 1 FROM core.e_signature s
