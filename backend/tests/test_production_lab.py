@@ -409,7 +409,7 @@ def test_13_switches_reports_and_figures(w):
     assert {x["number"]: x["fit"] for x in ask(w, w.boss, "instruments")} == {"BAL-1": True, "BAL-2": False}
     assert ask(w, w.boss, "stability_schedule", None, None)["pulls"] == []
     with w.auth.request(w.boss) as (db, st):
-        for words, kind in ((w.batch["number"], "batches"), ("MO-2026", "production_orders"), ("B7", "reagents")):
+        for words, kind in ((w.batch["number"], "batches"), (w.order["number"], "production_orders"), ("B7", "reagents")):
             assert kind in [x["kind"] for x in OverviewService().find(db, st.principal, words)], words
 
 

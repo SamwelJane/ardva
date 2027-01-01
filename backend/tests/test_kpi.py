@@ -39,8 +39,10 @@ def w():
     x.viewer, _ = person(x, "viewer.one", "Director One", ["dashboard_viewer"])
     x.head, _ = person(x, "head.qa", "Head of QA One", ["kpi_owner"])
     with x.auth.request(x.viewer) as (db, _st):
-        local = NOW.astimezone(KpiEngine().time_zone(db))
+        tz = KpiEngine().time_zone(db)
+    local = NOW.astimezone(tz)
     x.month = Month(local.year, local.month)  # the current, partial month: the records below are made now
+    x.month_start = x.month.bounds(tz)[0]
     return x
 
 
@@ -78,8 +80,10 @@ def test_02_engineering_figures_by_hand(w):
     assert (v["value"], v["numerator"], v["denominator"], v["state"]) == (50.0, 1, 2, "not_met")
     assert sorted(r["ref"] for r in v["records"]) == ["TP-01", "TP-02"] and sum(r["in_num"] for r in v["records"]) == 1
     # work orders: three requested, one urgent, one done -> KPI-31 1 of 3, KPI-34 1 of 3, KPI-32 backlog 2 (month position)
+    now = dt.datetime.now(dt.timezone.utc)  # not NOW: in a slow run that is many minutes ago
+    month_hours = (now - w.month_start).total_seconds() / 3600
     b = create(w, w.planner, w.eng, "work_orders", asset_number="TP-01", kind="breakdown", description="Feeder stopped",
-               priority="urgent", failed_at=NOW - dt.timedelta(hours=4), change_ref=None)
+               priority="urgent", failed_at=now - dt.timedelta(hours=4), change_ref=None)
     for d in ("Replace the guard", "Check the belt"):
         create(w, w.planner, w.eng, "work_orders", asset_number="TP-02", kind="corrective", description=d, priority="normal",
                failed_at=None, change_ref=None)
@@ -94,9 +98,13 @@ def test_02_engineering_figures_by_hand(w):
     d22 = value(w, "KPI-22")
     assert 3.9 < d22["value"] < 4.2 and d22["records"][0]["ref"] == b["number"]
     assert value(w, "KPI-33")["value"] == d22["value"]
-    # KPI-17: two presses for the hours of the month so far, less about 4 breakdown hours
+    # KPI-17: two presses for the hours of the month so far, less the breakdown hours that fall in this month (about 4,
+    # fewer in the first hours of a month). The percentage itself depends on the day of the month the test runs.
     v17 = value(w, "KPI-17")
-    assert 99 < v17["value"] < 100 and v17["denominator"] > 2 * 4
+    required, available = v17["denominator"], v17["numerator"]
+    assert required == pytest.approx(2 * month_hours, abs=0.5)
+    assert required - available == pytest.approx(min(4, month_hours), abs=0.3)
+    assert v17["value"] == pytest.approx(100 * available / required, abs=10 / required + 0.01), "the parts are rounded to 0.1 h"
 
 
 def test_03_monitoring_alarms(w):
