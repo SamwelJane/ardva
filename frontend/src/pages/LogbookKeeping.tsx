@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import type { LogbookRow } from "../api/types";
 import { DataTable } from "../components/DataTable";
 import { PdfPreview } from "../components/PdfPreview";
+import { saveFile } from "../lib/downloads";
 import { SignatureDialog } from "../components/SignatureDialog";
 import { Banner, Button, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
 import { formatDate, todayIn } from "../lib/dates";
@@ -25,7 +26,7 @@ export function KeepingPanel({ id, number, open, onChanged }: { id: string; numb
   const d = r.data, paper = d.keeping !== "electronic", manage = can("logbook.manage"), last = Math.max(0, ...d.print_runs.map((x) => x.last_page)), again = Number(p.first) <= last, waiting = d.conversions.find((x) => x.status === "proposed");
   const print = async () => {
     const data = await api.bytes(`/api/v1/logbooks/${id}/blank-pages`, { first_page: Number(p.first), last_page: Number(p.last), replaces: again ? p.replaces.trim() || null : null });
-    const url = URL.createObjectURL(new Blob([data], { type: "application/pdf" })), a = document.createElement("a"); a.href = url; a.download = `${number.replaceAll("/", "-")}-pages-${p.first}-${p.last}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000); setPrinting(false);
+    saveFile(data, `${number.replaceAll("/", "-")}-pages-${p.first}-${p.last}.pdf`, "application/pdf"); setPrinting(false);
   };
   return <section className="card"><div className="card-head"><h2>How this book is kept</h2><div className="action-row"><a className="btn btn-secondary" href={`/api/v1/logbooks/${id}/pdf`}>Print the book</a>
       {open && paper && manage && <Button onClick={() => { setP({ first: String(last + 1), last: String(last + 20), replaces: "" }); setPrinting(true); }}>Print blank pages</Button>}{open && paper && manage && !waiting && <Button onClick={() => setMoving(true)}>Move to electronic</Button>}</div></div><p>{KEEPING[d.keeping]}</p>

@@ -17,6 +17,7 @@ from pydantic import Field
 
 from app.api import schemas as s
 from app.api.deps import Services, services, token
+from app.api.download import file_response
 from app.api.v1 import supply_models as m
 from app.api.v1.admin import spreadsheet_safe
 from app.api.v1.records_router import make_router
@@ -229,7 +230,7 @@ def _fixed_routes(router: APIRouter) -> None:
     def label(record_id: uuid.UUID, request: Request, svc: Services = Depends(services)):
         with svc.auth.request(token(request)) as (db, st):
             name, data = svc.warehouse.label(db, st.principal, record_id)
-        return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+        return file_response(name, data)
 
 
 router = make_router("/api/v1/warehouse", "warehouse", "warehouse", CREATE, STEPS, before=_fixed_routes)

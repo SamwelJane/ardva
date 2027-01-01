@@ -7,11 +7,11 @@ import uuid
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import Response
 from pydantic import EmailStr, Field
 
 from app.api import schemas as s
 from app.api.deps import Services, platform_token, services
+from app.api.download import file_response
 
 router = APIRouter(prefix="/platform/v1", tags=["platform console"])
 Role = Literal["super_admin", "operations", "templates", "support", "consultant"]
@@ -302,8 +302,7 @@ def plan(request_id: uuid.UUID, body: PlanIn, request: Request, svc: Services = 
 def request_file(request_id: uuid.UUID, file_id: uuid.UUID, request: Request, svc: Services = Depends(services)):
     with _open(request, svc) as (db, staff):
         meta, data = svc.console.file(db, staff, request_id, file_id)
-    name = "".join(c if c.isascii() and (c.isalnum() or c in "._- ") else "_" for c in meta["original_name"])
-    return Response(data, media_type=meta["content_type"], headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return file_response(meta["original_name"], data, meta["content_type"])
 
 
 @router.get("/adaptations")
@@ -346,7 +345,7 @@ def take_back(adaptation_id: uuid.UUID, body: DropIn, request: Request, svc: Ser
 def preview(body: PreviewIn, request: Request, svc: Services = Depends(services)):
     with _open(request, svc) as (db, staff):
         data = svc.console.preview(db, staff, body.model_dump())
-    return Response(data, media_type="application/pdf", headers={"Content-Disposition": 'inline; filename="preview.pdf"'})
+    return file_response("preview.pdf", data, inline=True)
 
 
 @router.get("/reports")

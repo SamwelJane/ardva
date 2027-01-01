@@ -14,6 +14,7 @@ from pydantic import Field
 
 from app.api import schemas as s
 from app.api.deps import Services, services, token
+from app.api.download import file_response
 from app.services.common import Pending
 
 router = APIRouter(prefix="/api/v1", tags=["administration"])
@@ -324,6 +325,4 @@ def download_file(file_id: uuid.UUID, request: Request, svc: Services = Depends(
     with svc.auth.request(token(request)) as (db, st):
         meta, data = svc.files.download(db, st, file_id, pending)
     pending.raise_if_any()
-    return Response(data, media_type=meta["content_type"], headers={
-        "Content-Disposition": f'attachment; filename="{meta["original_name"]}"',
-        "X-Content-SHA256": meta["sha256"]})
+    return file_response(meta["original_name"], data or b"", meta["content_type"], headers={"X-Content-SHA256": meta["sha256"]})

@@ -69,7 +69,7 @@ export function FormatPage({ id }: { id: string }) {
         {t!.status === "draft" && r.data!.can.approve && <Button variant="primary" disabled={dirty} title={dirty ? "Save first" : undefined} onClick={() => setApproving(true)}>Approve</Button>}
         {t!.status === "effective" && r.data!.can.design && !open && <Button onClick={() => setNext(true)}>New version</Button>}
         {t!.status === "effective" && me.permissions.includes("logbook.request") && <Link className="btn btn-secondary" to={`/logbook-requests/new?template=${encodeURIComponent(t!.code)}`}>Ask Ardva to change it</Link>}
-        <a className="btn btn-secondary" href={`/api/v1/logbook-templates/${id}/pdf`} target="_blank" rel="noreferrer">PDF</a></>} />
+        <a className="btn btn-secondary" href={`/api/v1/logbook-templates/${id}/pdf`}>PDF</a></>} />
     {notice && <Banner tone="success">{notice}</Banner>}<ErrorBanner error={go.error} />{list.length > 0 && <ul>{list.map((x) => <li key={x}>{x}</li>)}</ul>}
     {t?.status === "effective" && open && <Banner tone="info">A newer version is being worked on. <Link to={`/logbook-formats/${open.id}`}>Show version {open.version_no}</Link></Banner>}
     {t?.status === "draft" && !r.data!.can.design && !r.data!.can.approve && <Banner tone="info">This draft waits for the approval of somebody other than {t.created_by_name}.</Banner>}

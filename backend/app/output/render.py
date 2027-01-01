@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import logging
 import os
+import threading
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 from xml.sax.saxutils import escape
@@ -24,30 +26,42 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as pdfcanvas
 from reportlab.pdfbase.pdfmetrics import registerFontFamily
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
+from app.domain.errors import PrintFailed
 from app.domain.signatures import MEANING_TEXT, manifestation
 
 from .pdfa import to_pdfa
+from .safe import PageTable as Table, SafeFont, for_word
+
+log = logging.getLogger("ardva")
 
 # PDF/A needs every font embedded, so the standard PDF fonts (Helvetica) are
 # not used: DejaVu Sans is embedded instead (Debian package fonts-dejavu-core).
 FONT_DIR = os.environ.get("ARDVA_PDF_FONT_DIR", "/usr/share/fonts/truetype/dejavu")
 FONT, FONT_BOLD = "Body", "Body-Bold"
+_FONTS = threading.Lock()  # two first prints at the same moment
+
+
+def register_family(name: str, regular_file: str, bold_file: str) -> None:
+    bold_name = f"{name}-Bold"
+    with _FONTS:
+        if bold_name in pdfmetrics.getRegisteredFontNames():  # the last one registered
+            return
+        regular, bold = os.path.join(FONT_DIR, regular_file), os.path.join(FONT_DIR, bold_file)
+        if not (os.path.isfile(regular) and os.path.isfile(bold)):
+            log.error("The PDF fonts are missing from %s. Install fonts-dejavu-core or set ARDVA_PDF_FONT_DIR.", FONT_DIR)
+            raise PrintFailed("The print could not be made: the fonts for PDF are not installed on the server. Tell your administrator.",
+                              code="print_fonts_missing")
+        pdfmetrics.registerFont(SafeFont(name, regular))
+        registerFontFamily(name, normal=name, bold=bold_name, italic=name, boldItalic=bold_name)
+        pdfmetrics.registerFont(SafeFont(bold_name, bold))
 
 
 def _register_fonts() -> None:
-    if FONT in pdfmetrics.getRegisteredFontNames():
-        return
-    regular, bold = os.path.join(FONT_DIR, "DejaVuSans.ttf"), os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")
-    if not (os.path.isfile(regular) and os.path.isfile(bold)):
-        raise RuntimeError(f"The PDF fonts are missing from {FONT_DIR}. Install fonts-dejavu-core or set ARDVA_PDF_FONT_DIR.")
-    pdfmetrics.registerFont(TTFont(FONT, regular))
-    pdfmetrics.registerFont(TTFont(FONT_BOLD, bold))
-    registerFontFamily(FONT, normal=FONT, bold=FONT_BOLD, italic=FONT, boldItalic=FONT_BOLD)
+    register_family(FONT, "DejaVuSans.ttf", "DejaVuSans-Bold.ttf")
 
 
 @dataclass(frozen=True)
@@ -231,6 +245,7 @@ def version_docx(*, layout: Layout, version: dict[str, Any], exported_by: str, e
     from docx import Document
     from docx.shared import Pt
 
+    version = for_word(version)
     d = Document()
     section = d.sections[0]
     section.header.paragraphs[0].text = (f"{layout.display_name} | {version['number']} version {version['version_no']} | "

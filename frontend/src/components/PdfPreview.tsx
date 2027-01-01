@@ -11,7 +11,7 @@ export function PdfPreview({ make, url, label = "Show the printed page" }: { mak
   const [error, setError] = useState<ApiError | null>(null);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(0);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(100);  // percent, as PdfView takes it
   const draw = async () => {
     setBusy(true); setError(null);
     try { setData(await make!()); setPage(1); setOpen(true); } catch (e) { setError(e as ApiError); setOpen(false); } finally { setBusy(false); }
@@ -20,7 +20,7 @@ export function PdfPreview({ make, url, label = "Show the printed page" }: { mak
     <div className="pdf-preview">
       <div className="action-row">
         {make && <Button icon="documents" busy={busy} onClick={() => void draw()}>{open ? "Draw again" : label}</Button>}
-        {open && <><Button variant="ghost" icon="zoomout" aria-label="Smaller" disabled={zoom <= 0.6} onClick={() => setZoom((z) => z - 0.2)} /><Button variant="ghost" icon="zoomin" aria-label="Larger" disabled={zoom >= 2.4} onClick={() => setZoom((z) => z + 0.2)} />
+        {open && <><Button variant="ghost" icon="zoomout" aria-label="Smaller" disabled={zoom <= 60} onClick={() => setZoom((z) => z - 20)} /><Button variant="ghost" icon="zoomin" aria-label="Larger" disabled={zoom >= 240} onClick={() => setZoom((z) => z + 20)} />
           {pages > 0 && <span className="hint">Page {page} of {pages}</span>}{make && <Button variant="ghost" onClick={() => setOpen(false)}>Hide</Button>}</>}
       </div>
       <ErrorBanner error={error} />

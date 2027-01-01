@@ -9,6 +9,7 @@ import { useSession } from "../lib/session";
 import { useApi } from "../lib/useApi";
 import { Icon } from "./icons";
 import { Choices, moved } from "./Lists";
+import { saveFile } from "../lib/downloads";
 import { PdfPreview } from "./PdfPreview";
 import { typeOptions } from "./SettingsEditor";
 import { Banner, Button, Checkbox, ErrorBanner, SelectField, TextArea, TextField } from "./ui";
@@ -44,7 +45,7 @@ export function DocTemplateEditor({ value: t, onChange, layouts, headerFields, f
   const sample: Record<string, string> = { company: me.tenant.name, site: "Site", address: "Address of the site", department: "Department", title: "Title of the document", number: "SOP-0001", edition: "001", effective: "01 Jan 2027", review: "01 Jan 2029", supersedes: "000", page: "1 of 5", type: "SOP", template: t.name };
   const toWord = async () => {
     setWord({ busy: true, error: null });
-    try { const url = URL.createObjectURL(new Blob([await api.bytes("/api/v1/sop/template-preview", { content: t, word: true })], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })); const a = document.createElement("a"); a.href = url; a.download = "template-preview.docx"; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 10_000); setWord({ busy: false, error: null }); }
+    try { saveFile(await api.bytes("/api/v1/sop/template-preview", { content: t, word: true }), "template-preview.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); setWord({ busy: false, error: null }); }
     catch (e) { setWord({ busy: false, error: e as ApiError }); }
   };
   const signatures = t.signature_rows.length > 0 && <table className="sheet-table sign-table"><tbody><tr>{t.signature_rows.map((r, i) => <th key={i} scope="col">{r.label || "Signature"}</th>)}</tr><tr>{t.signature_rows.map((_, i) => <td key={i}>Name<br />Signature<br />Date</td>)}</tr></tbody></table>;

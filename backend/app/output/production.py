@@ -12,11 +12,12 @@ from zoneinfo import ZoneInfo
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
 from app.domain.signatures import MEANING_TEXT
 
 from .pdfa import to_pdfa
+from .safe import PageTable as Table
 from .render import FONT, CopyStatus, Layout, _NumberedCanvas, _signature_table, _styles
 
 BATCH_WORD = {"planned": "NOT STARTED", "in_progress": "IN PROGRESS - NOT COMPLETE", "completed": "COMPLETED - NOT RELEASED", "released": "RELEASED", "rejected": "REJECTED"}

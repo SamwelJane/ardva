@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import datetime as dt
 import io
-import os
 import re
 from dataclasses import dataclass, field
 from typing import Any, Sequence
@@ -23,18 +22,16 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.pdfmetrics import registerFontFamily
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as pdfcanvas
-from reportlab.platypus import CondPageBreak, Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import CondPageBreak, Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
 from app.domain.company_config import HEADER_FIELDS, Mark, Template
 from app.domain.document_content import Line, Part
 from app.domain.signatures import MEANING_TEXT
 
 from .pdfa import to_pdfa
-from .render import FONT_DIR, _register_fonts
+from .render import _register_fonts, register_family
+from .safe import PageTable as Table, for_word
 
 INK, GREY, SHADE, RULE = colors.HexColor("#111827"), colors.HexColor("#4B5563"), colors.HexColor("#EEF1F5"), colors.HexColor("#6B7280")
 SIZE = {"A3": (297, 420), "A4": (210, 297), "A5": (148, 210), "Letter": (215.9, 279.4)}
@@ -86,10 +83,7 @@ def _fonts(family: str) -> tuple[str, str]:
     _register_fonts()
     if family == "sans":
         return "Body", "Body-Bold"
-    if "Serif" not in pdfmetrics.getRegisteredFontNames():
-        pdfmetrics.registerFont(TTFont("Serif", os.path.join(FONT_DIR, "DejaVuSerif.ttf")))
-        pdfmetrics.registerFont(TTFont("Serif-Bold", os.path.join(FONT_DIR, "DejaVuSerif-Bold.ttf")))
-        registerFontFamily("Serif", normal="Serif", bold="Serif-Bold", italic="Serif", boldItalic="Serif-Bold")
+    register_family("Serif", "DejaVuSerif.ttf", "DejaVuSerif-Bold.ttf")
     return "Serif", "Serif-Bold"
 
 
@@ -411,6 +405,7 @@ def document_docx(doc: Doc) -> bytes:
     from docx.oxml.ns import qn
     from docx.shared import Mm, Pt, RGBColor
 
+    doc = for_word(doc)
     t, d = doc.template, Document()
     fam, s = WORD_FONT[t.font.family], t.font.size
     for name, size, bold in (("Normal", s, None), ("Heading 1", t.font.heading_size, True), ("Heading 2", s, True)):

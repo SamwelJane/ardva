@@ -1,12 +1,17 @@
 // Builds the single-page app into dist/ with esbuild: one script, one style sheet, and the PDF reader as files of its
 // own that are fetched only when a PDF is opened. The names stay the same from one release to the next.
 import * as esbuild from "esbuild";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync } from "node:fs";
 
 const watch = process.argv.includes("--watch");
 mkdirSync("dist/assets", { recursive: true });
 copyFileSync("index.html", "dist/index.html");
-copyFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "dist/assets/pdf.worker.js");
+const reader = "node_modules/pdfjs-dist";
+copyFileSync(`${reader}/legacy/build/pdf.worker.min.mjs`, "dist/assets/pdf.worker.js");
+// What the reader fetches when a file needs it: fonts that are not in the file, Asian character tables, scan formats.
+for (const folder of ["cmaps", "standard_fonts"]) cpSync(`${reader}/${folder}`, `dist/assets/pdfjs/${folder}`, { recursive: true });
+mkdirSync("dist/assets/pdfjs/wasm", { recursive: true });
+for (const name of ["jbig2_nowasm_fallback.js", "openjpeg_nowasm_fallback.js", "LICENSE_JBIG2", "LICENSE_OPENJPEG", "LICENSE_PDFJS_JBIG2", "LICENSE_PDFJS_OPENJPEG"]) copyFileSync(`${reader}/wasm/${name}`, `dist/assets/pdfjs/wasm/${name}`);
 const pdfVersion = JSON.parse(readFileSync("node_modules/pdfjs-dist/package.json", "utf8")).version;
 const options = {
   entryPoints: { app: "src/main.tsx", pdf: "src/pdf.ts" },

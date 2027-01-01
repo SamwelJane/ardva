@@ -12,6 +12,7 @@ from pydantic import Field
 
 from app.api import schemas as s
 from app.api.deps import Services, services, token
+from app.api.download import file_response
 from app.services.common import Pending
 
 router = APIRouter(prefix="/api/v1", tags=["logbook formats"])
@@ -63,7 +64,7 @@ class SetAsideIn(s.Model):
 
 
 def pdf(name: str, data: bytes, *, inline: bool = False) -> Response:
-    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'{"inline" if inline else "attachment"}; filename="{name}"'})
+    return file_response(name, data, inline=inline)
 
 
 @router.post("/logbook-templates/preview")

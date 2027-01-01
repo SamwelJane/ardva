@@ -9,7 +9,7 @@ then the header fields. The column table repeats its heads on every page."""
 from __future__ import annotations
 
 import io
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Sequence
 from xml.sax.saxutils import escape
 
@@ -250,6 +250,34 @@ class _Draw:
                 self.foot()
                 self.c.showPage()
 
+    def _start(self, text: str, style: ParagraphStyle, w: float, room: float) -> int:
+        """How much of the text fits in a cell of this height; it ends after a word where it can."""
+        low, high = 1, len(text)
+        while low < high:
+            mid = (low + high + 1) // 2
+            low, high = (mid, high) if self.height(escape(text[:mid]), style, w) <= room else (low, mid - 1)
+        space = text.rfind(" ", 0, low + 1)
+        return space if low < len(text) and space > 0 else low
+
+    def _whole(self, r: Row, heads: list[tuple[list[tuple[str, str]], list[float]]], full: float) -> list[Row]:
+        """The line as it is, or, when it is taller than a page, in pieces: the next page goes on with the same number."""
+        head = max(max(7.0, *(self.height(escape(t), self.head, w) for (_, t), w in zip(cols, widths))) for cols, widths in heads)
+        fields = (len(self.lay.header_fields) + self.lay.per_row - 1) // self.lay.per_row
+        room = self.bottom() - (self.lay.margin + 29 + 5.4 * fields + 4) - head - (self.height(escape(r.note), self.small, full) if r.note else 0)
+        size = {c: w for cols, widths in heads for (c, _), w in zip(cols, widths) if c in r.cells}
+        if room < 10 or all(self.height(escape(r.cells[c]), self.cell, w) <= room for c, w in size.items()):
+            return [r]
+        out: list[Row] = []
+        left = {c: r.cells[c] for c in size}
+        while any(left.values()):
+            cut = {c: self._start(t, self.cell, size[c], room) if t else 0 for c, t in left.items()}
+            first = not out
+            out.append(replace(r, cells={c: t[:cut[c]] for c, t in left.items()}, note="", number=r.number if first else f"{r.number} …",
+                               entered=r.entered if first else "", verified=r.verified if first else ""))
+            left = {c: t[cut[c]:].lstrip() for c, t in left.items()}
+        out[-1].note = r.note
+        return out
+
     def filled(self, rows: Sequence[Row]) -> int:
         """The lines of an electronic book. A page ends when it is full, or when the identity of the company changed."""
         def text(r: Row, k: str) -> str:
@@ -262,6 +290,7 @@ class _Draw:
 
         heads = [self.heads(p, i == len(self.parts) - 1) for i, p in enumerate(self.parts)]
         full = sum(heads[0][1])
+        rows = [piece for r in rows for piece in self._whole(r, heads, full)]
         page, at = 0, 0
         while at < len(rows) or page == 0:
             page += 1

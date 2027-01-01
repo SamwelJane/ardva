@@ -7,11 +7,11 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import Response
 from pydantic import Field
 
 from app.api import schemas as s
 from app.api.deps import Services, services, token
+from app.api.download import file_response
 
 router = APIRouter(prefix="/api/v1", tags=["logbook requests"])
 
@@ -108,7 +108,7 @@ def adaptation(adaptation_id: uuid.UUID, request: Request, svc: Services = Depen
 def page(adaptation_id: uuid.UUID, request: Request, svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):
         data = svc.logbook_requests.page(db, st.principal, adaptation_id)
-    return Response(data, media_type="application/pdf", headers={"Content-Disposition": 'inline; filename="adaptation.pdf"'})
+    return file_response("adaptation.pdf", data, inline=True)
 
 
 @router.post("/logbook-adaptations/{adaptation_id}/take-over")

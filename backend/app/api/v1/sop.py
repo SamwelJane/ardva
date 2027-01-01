@@ -12,6 +12,7 @@ from pydantic import Field
 
 from app.api import schemas as s
 from app.api.deps import Services, services, token
+from app.api.download import PDF, file_response
 from app.services.common import Pending
 
 router = APIRouter(prefix="/api/v1/sop", tags=["SOP management"])
@@ -20,7 +21,7 @@ WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 def sent(name: str, data: bytes, *, inline: bool = False) -> Response:
-    return Response(data, media_type=WORD if name.endswith(".docx") else "application/pdf", headers={"Content-Disposition": f'{"inline" if inline else "attachment"}; filename="{name}"'})
+    return file_response(name, data, WORD if name.endswith(".docx") else PDF, inline=inline)
 
 
 class Signed(s.Model):

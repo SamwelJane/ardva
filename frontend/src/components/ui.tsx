@@ -1,4 +1,4 @@
-// The component library for the foundation screens. Light and dark themes come
+// The component library for the foundation screens. The colours come
 // from the CSS variables in styles/app.css.
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../api/client";

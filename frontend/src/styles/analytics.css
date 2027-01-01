@@ -33,8 +33,6 @@
 .heat-scroll { overflow-x: auto; } .heat { border-collapse: separate; border-spacing: 2px; width: 100%; font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .heat th { font-weight: 500; color: var(--muted); padding: .15rem .3rem; white-space: nowrap; } .heat tbody th { text-align: left; color: var(--text); } .heat td { text-align: center; padding: .35rem .3rem; border-radius: 3px; min-width: 2rem; }
 .heat-0 { background: var(--surface-2); color: var(--muted); } .heat-1 { background: #cce3fd; color: #0f1e2f; } .heat-2 { background: #84b9f3; color: #0f1e2f; } .heat-3 { background: #338ced; color: #0c1826; } .heat-4 { background: #1b64be; color: #ffffff; }
-@media (prefers-color-scheme: dark) { .spark path { stroke: #338ced; } .spark circle { fill: #338ced; } .area-table progress { accent-color: #338ced; }
-  .heat-1 { background: #123f78; color: #ffffff; } .heat-2 { background: #1b64be; color: #ffffff; } .heat-3 { background: #84b9f3; color: #0c1826; } .heat-4 { background: #cce3fd; color: #0c1826; } }
 
 .calendar-strip { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6rem; }
 .calendar-strip li { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .7rem; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; } .calendar-strip a { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; } .cal-month { font-weight: 600; }

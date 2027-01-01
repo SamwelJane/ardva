@@ -10,12 +10,13 @@ from fastapi.responses import Response
 
 from app.api import schemas as s
 from app.api.deps import Services, services, token
+from app.api.download import file_response
 
 router = APIRouter(prefix="/api/v1", tags=["output"])
 
 
 def _file(name: str, data: bytes, media: str) -> Response:
-    return Response(data, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return file_response(name, data, media)
 
 
 @router.get("/tasks")

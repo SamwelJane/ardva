@@ -128,7 +128,7 @@ npm --prefix frontend run dev
 ```
 
 Open **http://localhost:3000**. The database answers on `127.0.0.1:55432`, from this computer only. The worker does
-not run in this set-up, and making PDFs needs the folder of the DejaVu Sans fonts in `ARDVA_PDF_FONT_DIR`.
+not run in this set-up. PDFs need the DejaVu fonts: put their `.ttf` files in `.devdata/fonts`, or set `ARDVA_PDF_FONT_DIR`.
 
 ## Developing without Docker
 

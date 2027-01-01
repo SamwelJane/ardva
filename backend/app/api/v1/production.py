@@ -12,6 +12,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.deps import Services, services, token
+from app.api.download import file_response
 from app.api.v1 import production_models as m
 from app.api.v1.records_router import make_router
 from app.api.v1.warehouse import _csv
@@ -19,7 +20,7 @@ from app.services.common import log
 
 
 def _pdf(name: str, data: bytes) -> Response:
-    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return file_response(name, data)
 
 
 def _fixed_routes(router: APIRouter) -> None:
