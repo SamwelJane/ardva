@@ -15,6 +15,9 @@
               order says which packs went where. Anyone may check a GTIN and
               serial with warehouse read access. (No link to national
               verification systems yet.)
+
+The second part (locations, receipts, requisitions, stocktakes, buying, selling, reports) is in supply_stores.py,
+supply_trade.py and supply_insight.py; WarehouseService joins them, so there is one service and one address.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 import secrets
+import uuid
 from decimal import Decimal
 from typing import Any
 
@@ -30,7 +34,7 @@ from app.domain.errors import Conflict, Invalid, SegregationOfDuties
 from app.domain.policy import Principal, can, require
 
 from .common import require_module
-from .records_base import RecordsBase
+from .supply_insight import InsightMixin, texts, without_money
 
 CODE = re.compile(r"[A-Z0-9][A-Z0-9-]{1,29}")
 SERIAL_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I, which are misread on packs
@@ -53,18 +57,36 @@ def new_serials(n: int) -> list[str]:
     return sorted(out)
 
 
-class WarehouseService(RecordsBase):
+class WarehouseService(InsightMixin):
     MODULE = "warehouse"
     READ = "stock.read"
     KINDS = {
         "materials": ("stock.material", "get_material", "list_materials", "stock.material", "MAT-{SEQ:5}"),
         "lots": ("stock.lot", "get_lot", "list_lots", "stock.lot", "LOT-{YYYY}-{SEQ:5}"),
         "dispatches": ("stock.dispatch", "get_dispatch", "list_dispatches", "stock.dispatch", "DSP-{YYYY}-{SEQ:5}"),
+        "locations": ("stock.location", "get_location", "list_locations", "stock.location", "LOC-{SEQ:4}"),  # the code is its number
+        "receipts": ("stock.goods_receipt", "get_receipt", "list_receipts", "stock.receipt", "GRN-{YYYY}-{SEQ:5}"),
+        "requisitions": ("stock.requisition", "get_requisition", "list_requisitions", "stock.requisition", "MRQ-{YYYY}-{SEQ:5}"),
+        "stocktakes": ("stock.stocktake", "get_stocktake", "list_stocktakes", "stock.stocktake", "STK-{YYYY}-{SEQ:5}"),
+        "purchase_requests": ("stock.purchase_request", "get_purchase_request", "list_purchase_requests", "stock.purchase_request", "PRQ-{YYYY}-{SEQ:5}"),
+        "purchase_orders": ("stock.purchase_order", "get_purchase_order", "list_purchase_orders", "stock.purchase_order", "PO-{YYYY}-{SEQ:5}"),
+        "customers": ("stock.customer", "get_customer", "list_customers", "stock.customer", "CUS-{SEQ:4}"),
+        "quotations": ("stock.quotation", "get_quotation", "list_quotations", "stock.quotation", "QUO-{YYYY}-{SEQ:5}"),
+        "orders": ("stock.sales_order", "get_sales_order", "list_sales_orders", "stock.sales_order", "SO-{YYYY}-{SEQ:5}"),
+        "invoices": ("stock.invoice", "get_invoice", "list_invoices", "stock.invoice", "INV-{YYYY}-{SEQ:5}"),
     }
-    CREATE_PERMISSION = {"materials": "material.manage", "lots": "stock.receive", "dispatches": "dispatch.manage"}
+    CREATE_PERMISSION = {"materials": "material.manage", "lots": "stock.receive", "dispatches": "dispatch.manage", "locations": "location.manage",
+                         "receipts": "stock.receive", "requisitions": "requisition.create", "stocktakes": "stock.count", "purchase_requests": "purchase.request",
+                         "purchase_orders": "purchase.manage", "customers": "customer.manage", "quotations": "sales.manage", "orders": "sales.manage",
+                         "invoices": "invoice.manage"}
+    MONEY_KINDS = ("quotations", "invoices")  # nothing but prices and amounts: only with trade.read
 
     def setup(self) -> None:
-        self._creators = {"materials": self._create_material, "lots": self._receive, "dispatches": self._create_dispatch}
+        self._creators = {"materials": self._create_material, "lots": self._receive, "dispatches": self._create_dispatch,
+                          "locations": self._create_location, "receipts": self._create_receipt, "requisitions": self._create_requisition,
+                          "stocktakes": self._create_stocktake, "purchase_requests": self._create_purchase_request,
+                          "purchase_orders": self._create_purchase_order, "customers": self._create_customer, "quotations": self._create_quotation,
+                          "orders": self._create_order, "invoices": self._create_invoice}
         self._actions = {
             ("materials", "update"): self._material_update,
             ("lots", "release"): self._lot_release, ("lots", "reject"): self._lot_reject, ("lots", "block"): self._lot_block,
@@ -74,19 +96,74 @@ class WarehouseService(RecordsBase):
             ("dispatches", "pick"): self._dispatch_pick, ("dispatches", "ship"): self._dispatch_ship,
             ("dispatches", "cancel"): self._dispatch_cancel,
             ("lots", "commission"): self._lot_commission, ("lots", "decommission"): self._lot_decommission,
+            ("lots", "retest"): self._lot_retest,
+            ("materials", "planning"): self._material_planning, ("materials", "propose_source"): self._source_propose,
+            ("materials", "approve_source"): self._source_approve, ("materials", "withdraw_source"): self._source_withdraw,
+            ("materials", "set_price"): self._material_price, ("materials", "link_document"): self._link_step("material"),
+            ("materials", "unlink_document"): self._unlink_step,
+            ("locations", "update"): self._location_update, ("locations", "link_document"): self._link_step("location"),
+            ("locations", "unlink_document"): self._unlink_step,
+            ("receipts", "inspect"): self._receipt_inspect,
+            ("requisitions", "approve"): self._requisition_approve, ("requisitions", "reject"): self._requisition_reject,
+            ("requisitions", "cancel"): self._requisition_cancel, ("requisitions", "reserve"): self._requisition_reserve,
+            ("requisitions", "issue"): self._requisition_issue, ("requisitions", "give_back"): self._requisition_give_back,
+            ("requisitions", "return"): self._requisition_return, ("requisitions", "close"): self._requisition_close,
+            ("stocktakes", "count"): self._stocktake_count, ("stocktakes", "resolve"): self._stocktake_resolve,
+            ("stocktakes", "close"): self._stocktake_close, ("stocktakes", "cancel"): self._stocktake_cancel,
+            ("purchase_requests", "approve"): self._request_decide("approved"), ("purchase_requests", "reject"): self._request_decide("rejected"),
+            ("purchase_requests", "cancel"): self._request_cancel,
+            ("purchase_orders", "update"): self._purchase_change, ("purchase_orders", "submit"): self._purchase_submit,
+            ("purchase_orders", "return"): self._purchase_return, ("purchase_orders", "approve"): self._purchase_approve,
+            ("purchase_orders", "receive"): self._purchase_receive, ("purchase_orders", "close"): self._purchase_end("closed"),
+            ("purchase_orders", "cancel"): self._purchase_end("cancelled"),
+            ("customers", "update"): self._customer_update, ("customers", "approve"): self._customer_approve, ("customers", "suspend"): self._customer_suspend,
+            ("quotations", "accept"): self._quotation_accept, ("quotations", "decline"): self._quotation_decline,
+            ("orders", "approve"): self._order_approve, ("orders", "reject"): self._order_end("rejected"), ("orders", "cancel"): self._order_end("cancelled"),
+            ("orders", "complete"): self._order_end("completed"), ("orders", "dispatch"): self._order_dispatch,
+            ("dispatches", "pack"): self._dispatch_pack, ("dispatches", "deliver"): self._dispatch_deliver,
+            ("invoices", "pay"): self._invoice_pay, ("invoices", "void"): self._invoice_void,
         }
+
+    # ---- reading: amounts only with trade.read --------------------------------------------------------
+    def records(self, db: Db, p: Principal, kind: str, *, open_only: bool = False, search: str | None = None) -> list[dict]:
+        if kind in self.MONEY_KINDS:
+            require(p, "trade.read")
+        rows = super().records(db, p, kind, open_only=open_only, search=search)
+        return rows if can(p, "trade.read") else without_money(rows)
+
+    def get(self, db: Db, p: Principal, kind: str, record_id: uuid.UUID) -> dict:
+        if kind in self.MONEY_KINDS:
+            require(p, "trade.read")
+        out = super().get(db, p, kind, record_id)
+        if kind == "lots" and db.scalar("module_enabled", code="quality") and can(p, "quality.read"):
+            rec = out["record"]
+            out["children"]["quality"] = db.all("lot_quality_records", refs=texts({rec["number"], rec["supplier_lot"]} - {""}))
+        if kind in ("materials", "locations"):
+            out["children"]["documents"] = self.documents(db, p, record_id)
+        if can(p, "trade.read"):
+            return out
+        out["children"].pop("prices", None)
+        return without_money(out)
 
     def children(self, db: Db, kind: str, rec: dict) -> dict[str, list]:
         if kind == "materials":
-            return {"lots": db.all("lots_of_material", record_id=rec["id"])}
+            return {"lots": db.all("lots_of_material", record_id=rec["id"]), "sources": db.all("material_sources", record_id=rec["id"]),
+                    "prices": db.all("material_prices", record_id=rec["id"]) if rec["kind"] == "finished" else []}
         if kind == "lots":
             out = {"movements": db.all("lot_movements", record_id=rec["id"]), "counts": db.all("lot_counts", record_id=rec["id"]),
-                   "dispatched": db.all("dispatches_of_lot", record_id=rec["id"])}
+                   "dispatched": db.all("dispatches_of_lot", record_id=rec["id"]), "reservations": db.all("lot_reservations", record_id=rec["id"])}
             if rec.get("gtin"):
                 out["serial_counts"] = [db.must("serial_counts", record_id=rec["id"])]
                 out["serials"] = db.all("lot_serials", record_id=rec["id"])
             return out
-        return {"lines": db.all("dispatch_lines", record_id=rec["id"]), "serials": db.all("dispatch_serials", record_id=rec["id"])}
+        if kind == "dispatches":
+            return {"lines": db.all("dispatch_lines", record_id=rec["id"]), "serials": db.all("dispatch_serials", record_id=rec["id"])}
+        tables = {"locations": {"lots": "lots_in_location", "readings": "location_readings"}, "receipts": {"lots": "lots_of_receipt"},
+                  "requisitions": {"lines": "requisition_lines", "reservations": "requisition_reservations", "issued": "requisition_issued_lots"},
+                  "stocktakes": {"lines": "stocktake_lines"}, "purchase_orders": {"lines": "purchase_lines", "receipts": "receipts_of_order"},
+                  "customers": {"orders": "orders_of_customer", "dispatches": "dispatches_of_customer"}, "quotations": {"lines": "quotation_lines"},
+                  "orders": {"lines": "sales_lines", "dispatches": "dispatches_of_order"}, "invoices": {"payments": "invoice_payments"}}
+        return {name: db.all(query, record_id=rec["id"]) for name, query in tables.get(kind, {}).items()}
 
     # ---- materials ----------------------------------------------------------------------------
     def _create_material(self, db: Db, p: Principal, data: dict) -> dict:
@@ -126,17 +203,19 @@ class WarehouseService(RecordsBase):
         m = db.one("material_by_code", code=data["material_code"].strip().upper())
         if m is None or not m["active"]:
             raise self._bad("material_code", "No material in use has this code.")
-        received = dt.date.today()
-        expiry = data.get("expiry_date") or (received + dt.timedelta(days=int(m["shelf_life_months"]) * 30))
-        if expiry <= received:
-            raise self._bad("expiry_date", "The lot has already expired.")
-        number = self._number(db, "lots")
+        x = {**data, "location": self._text(data, "location", "The location", 1), "reference": (data.get("delivery_note") or "").strip() or None}
+        back = (data.get("return_number") or "").strip().upper()
         db.set_reason("Delivery received into quarantine")
-        lot = db.must("create_lot", number=number, material_id=m["id"], supplier_name=(data.get("supplier_name") or "").strip(),
-                      supplier_lot=(data.get("supplier_lot") or "").strip(), received_qty=data["received_qty"],
-                      received_by=p.user_id, expiry_date=expiry, location=self._text(data, "location", "The location", 1))
-        db.must("add_movement", lot_id=lot["id"], kind="receipt", quantity=data["received_qty"], location=data["location"],
-                reference=(data.get("delivery_note") or "").strip() or None, reason=None, by_id=p.user_id)
+        if back:  # product a customer sent back: a lot of its own, in quarantine, with the expiry date it left with
+            r = db.one("return_by_number", number=back)
+            if r is None or r["disposition"] != "return_to_stock":
+                raise self._bad("return_number", "No customer return that QA decided to put back in stock has this number.", "return_not_decided")
+            sold = db.one("lot_of_batch", batch=r["batch"], material_id=m["id"])
+            if sold is None:
+                raise self._bad("material_code", f"No lot of batch {r['batch']} of this product was ever here.")
+            lot = self._new_lot(db, p, m, {**x, "supplier_lot": r["batch"], "expiry_date": sold["expiry_date"], "reference": back}, return_id=r["id"])
+        else:
+            lot = self._new_lot(db, p, m, x, containers=data.get("containers"), retest_date=data.get("retest_date"), manufactured_on=data.get("manufactured_on"))
         db.set_reason(None)
         return lot
 
@@ -174,6 +253,10 @@ class WarehouseService(RecordsBase):
             raise SegregationOfDuties("A lot is released by someone other than the person who received it.")
         if rec["expired"]:
             raise Conflict("The lot has expired.", code="expired")
+        if rec["receipt_status"] == "received":
+            raise Conflict(f"Inspect the delivery {rec['receipt_number']} first.", code="inspection_needed")
+        if rec["retest_due"]:
+            raise Conflict("The lot is past its retest date. Extend it on a new test first.", code="retest_due")
         qc = self._qc_basis(db, rec)
         note = (data.get("note") or "").strip()
         basis = "; ".join(x for x in (qc, note) if x)
@@ -193,10 +276,35 @@ class WarehouseService(RecordsBase):
         reason = self._text(data, "reason", "The reason")
         return self._decide(db, state, rec, data, pending, "blocked", "rejected", f"Lot blocked: {reason}", None, reason)
 
+    def _lot_retest(self, db, state, rec, data, pending):
+        """QA extends the retest date; with the laboratory on, on a sample approved since the last decision."""
+        p = state.principal
+        require(p, "lot.release")
+        if rec["retest_date"] is None or rec["status"] not in ("released", "quarantine"):
+            raise Conflict("Only a lot with a retest date, released or in quarantine, is extended.", code="record_locked")
+        if rec["received_by"] == p.user_id:
+            raise SegregationOfDuties("A lot is extended by someone other than the person who received it.")
+        new = data["retest_date"]
+        if not dt.date.today() < new <= rec["expiry_date"]:
+            raise self._bad("retest_date", "After today and not after the expiry date.")
+        basis = self._text(data, "note", "The basis of the extension")
+        if db.scalar("module_enabled", code="production"):
+            sample = db.scalar("sample_approved_since", number=rec["number"], since=rec["retested_at"] or rec["decided_at"] or rec["received_at"])
+            if sample is None:
+                raise Conflict("Extend the retest date on a QC sample approved since the last decision.", code="qc_needed")
+            basis = f"{sample} approved; {basis}"
+        self._version(rec, data)
+        sig = self._sign(db, state, "stock.lot", rec["id"], rec["row_version"], "released",
+                         {"number": rec["number"], "material": rec["material_code"], "retest_date": str(new), "basis": basis}, basis, data, pending)
+        if sig is None:
+            return None
+        return self._step(db, "retest_lot", f"Retest date extended to {new}: {basis}", record_id=rec["id"], row_version=rec["row_version"], retest_date=new, signature_id=sig["id"])
+
     def _move(self, db: Db, p: Principal, rec: dict, kind: str, quantity: Decimal, why: str, **extra: Any) -> dict:
         db.set_reason(why)
         out = db.must("add_movement", lot_id=rec["id"], kind=kind, quantity=quantity, location=extra.get("location"),
-                      reference=extra.get("reference"), reason=extra.get("reason"), by_id=p.user_id)
+                      reference=extra.get("reference"), reason=extra.get("reason"), by_id=p.user_id,
+                      requisition_line_id=extra.get("requisition_line_id"))
         db.set_reason(None)
         return {"movement_id": out["id"], "needs_witness": out["needs_witness"]}
 
@@ -210,23 +318,39 @@ class WarehouseService(RecordsBase):
         if q > Decimal(str(rec["balance"])):
             raise Conflict(f"Only {rec['balance']} {rec['unit']} are in stock.", code="insufficient_stock")
 
+    def _first_expiry(self, db: Db, rec: dict, data: dict) -> str | None:
+        """Another lot expires sooner: taking this one instead needs a reason, which is kept with the movement."""
+        sooner = next((x for x in db.all("fefo_lots", material_id=rec["material_id"]) if x["expiry_date"] < rec["expiry_date"]), None)
+        reason = (data.get("reason") or "").strip()
+        if sooner is not None and len(reason) < 3:
+            raise self._bad("reason", f"{sooner['number']} expires sooner ({sooner['expiry_date']}). Take that lot, or say why not.", "not_first_expiry")
+        return reason or None
+
     def _lot_issue(self, db, state, rec, data, pending):
         require(state.principal, "stock.move")
         if rec["status"] != "released" or rec["expired"]:
             raise Conflict("Only released lots within their expiry date are issued.", code="lot_not_released")
         q = self._qty(data)
         self._available(rec, q)
-        return self._move(db, state.principal, rec, "issue", -q, "Issued", reference=self._text(data, "reference", "The batch or order"))
+        if rec["retest_due"]:
+            raise Conflict("The lot is past its retest date.", code="retest_due")
+        if self._setting(db)["require_requisition"]:
+            raise Conflict("Your company issues material on an approved requisition.", code="requisition_needed")
+        if q > Decimal(str(rec["available"])):
+            raise Conflict(f"Only {rec['available']} {rec['unit']} are available; the rest is reserved.", code="stock_reserved")
+        return self._move(db, state.principal, rec, "issue", -q, "Issued", reason=self._first_expiry(db, rec, data), reference=self._text(data, "reference", "The batch or order"))
 
     def _lot_return(self, db, state, rec, data, pending):
         require(state.principal, "stock.move")
         q = self._qty(data)
+        if q > Decimal(str(rec["still_out"])):
+            raise self._bad("quantity", f"{rec['still_out']} {rec['unit']} of this lot are out. No more comes back than was issued.", "more_than_issued")
         return self._move(db, state.principal, rec, "return", q, "Returned to stock", reason=self._text(data, "reason", "The reason"),
                           reference=(data.get("reference") or "").strip() or None)
 
     def _lot_transfer(self, db, state, rec, data, pending):
         require(state.principal, "stock.move")
-        location = self._text(data, "location", "The new location", 1)
+        location = self._place(db, self._text(data, "location", "The new location", 1))
         out = self._move(db, state.principal, rec, "transfer", Decimal(0), f"Moved to {location}", location=location)
         self._step(db, "move_lot", f"Moved to {location}", record_id=rec["id"], row_version=self._version(rec, data), location=location)
         return out
@@ -291,7 +415,7 @@ class WarehouseService(RecordsBase):
             raise self._bad("material_code", "Only finished product is dispatched.")
         return db.must("create_dispatch", number=self._number(db, "dispatches"), customer=data["customer"].strip(),
                        order_ref=(data.get("order_ref") or "").strip(), material_id=m["id"], quantity=data["quantity"],
-                       created_by=p.user_id)
+                       created_by=p.user_id, customer_id=None, sales_line_id=None)
 
     def _dispatch_pick(self, db, state, rec, data, pending):
         """Picks first-expiry-first from released lots for what is still to pick."""
@@ -325,6 +449,8 @@ class WarehouseService(RecordsBase):
         lines = db.all("dispatch_lines", record_id=rec["id"])
         if sum(Decimal(str(x["quantity"])) for x in lines) != Decimal(str(rec["quantity"])):
             raise Conflict("Pick the whole order first.", code="pick_incomplete")
+        if rec["sales_line_id"] and rec["packed_by"] is None:
+            raise Conflict("Pack the order first.", code="not_packed")
         db.set_reason(f"Shipped to {rec['customer']}")
         if rec.get("gtin"):
             for x in lines:
@@ -337,11 +463,14 @@ class WarehouseService(RecordsBase):
                                    "commission serial numbers first.", code="serials_missing")
         for x in lines:
             mv = db.must("add_movement", lot_id=x["lot_id"], kind="dispatch", quantity=-Decimal(str(x["quantity"])), location=None,
-                         reference=f"{rec['number']} {rec['customer']}", reason=None, by_id=p.user_id)
+                         reference=f"{rec['number']} {rec['customer']}", reason=None, by_id=p.user_id, requisition_line_id=None)
             db.scalar("set_line_movement", child_id=x["id"], movement_id=mv["id"])
         db.set_reason(None)
-        return self._step(db, "ship_dispatch", "Order shipped", record_id=rec["id"], row_version=self._version(rec, data),
-                          user_id=p.user_id)
+        words = {k: (data.get(k) or "").strip() or None for k in ("carrier", "vehicle", "transport_note")}
+        out = self._step(db, "ship_dispatch", "Order shipped", record_id=rec["id"], row_version=self._version(rec, data), user_id=p.user_id, **words)
+        if rec["sales_order_id"]:
+            self._order_shipped(db, p, rec["sales_order_id"])
+        return out
 
     def _dispatch_cancel(self, db, state, rec, data, pending):
         require(state.principal, "dispatch.manage")
@@ -403,4 +532,14 @@ class WarehouseService(RecordsBase):
             out["movements_to_witness"] = db.all("movements_to_witness", user_id=p.user_id)
         if can(p, "stock.count"):
             out["counts_to_resolve"] = db.all("counts_to_resolve", user_id=p.user_id)
+        mine = [("receipts_to_inspect", ("stock.receive", "lot.release")), ("requisitions_to_approve", ("requisition.approve",)),
+                ("purchase_requests_to_decide", ("purchase.approve",)), ("purchase_orders_to_approve", ("purchase.approve",)),
+                ("customers_to_approve", ("customer.approve",)), ("sources_to_approve", ("source.approve",)), ("sales_orders_to_approve", ("sales.approve",))]
+        for query, permissions in mine:
+            if any(can(p, x) for x in permissions):
+                out[query] = db.all(query, user_id=p.user_id)
+        if can(p, "stock.move"):
+            out["requisitions_to_issue"] = db.all("requisitions_to_issue")
+        if can(p, "invoice.manage"):
+            out["dispatches_to_invoice"] = db.all("dispatches_to_invoice")
         return out

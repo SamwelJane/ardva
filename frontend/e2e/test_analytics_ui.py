@@ -135,9 +135,15 @@ class Api:
             self.history.insert(0, {"id": "t1", "kind": body["kind"], "value": body["value"], "reason": body["reason"],
                                     "set_at": "2026-12-30T10:00:00Z", "set_by_name": name})
             return reply(200, {"kpi": "KPI-19"})
-        if path == "/api/v1/analytics/kpis":
-            return reply(200, {"month": "2026-11", "kpis": [{**k19, "available": True}, {**k46, "available": True}, {**k47, "available": False}],
-                               "dashboards": [{"code": "executive", "title": "Executive intelligence"}]})
+        if path == "/api/v1/analytics/kpis/KPI-19/governance":
+            return reply(200, {"kpi": "KPI-19", "versions": [], "thresholds_fit": True, "target_then": [], "fingerprint": "ab12", "people": [], "departments": [],
+                               "lineage": {"tables": ["quality.deviation"], "functions": [], "sources": [{"code": "quality", "name": "Quality records", "link": "/modules/quality"}]}})
+        if path == "/api/v1/analytics/scorecard":
+            def card(k, value, tier):
+                return {"variance": None, "area": "Quality", "available": value is not None, "higher_is_better": True, "value": value, "numerator": None, "denominator": None, "partial": False, "state": "", "tier": tier,
+                        "state_note": None, "previous": {"month": "2026-10", "value": None, "state": "", "tier": "no_data"}, "owner": None, "owner_department": None, "purpose": None, "version": None,
+                        "warning": None, "critical": None, "definition_changed": False, "thresholds_fit": True, "by_department": True, **k}
+            return reply(200, {"month": "2026-11", "areas": ["Quality"], "departments": [], "kpis": [card(k19, 95, "on_target"), card(k46, 5, "below_target"), card(k47, None, "no_data")]})
         return reply(404, {"error": {"code": "not_found", "message": f"no stand-in for {method} {path}", "details": {}}})
 
 
@@ -219,7 +225,7 @@ def run(viewport, label, shots: Path):
         page.get_by_text("19 of 20").first.wait_for()
         rate.get_by_role("button", name="Aug 26: 97%", exact=False).click()
         page.wait_for_url("**/analytics/kpis/KPI-19?month=2026-08")
-        page.get_by_role("heading", name="KPI-19 On-time deviation closure").wait_for()
+        page.get_by_role("heading", name="On-time deviation closure").wait_for()
         check(f"{label}: a month opens the KPI for that month", "97%" in page.locator(".kpi-summary").inner_text())
         check(f"{label}: the KPI page lists the records it counts", page.get_by_role("link", name="DEV-2026-0001").count() == 1
               and page.get_by_text("18 of 20 records counted.").count() == 1)
@@ -240,7 +246,7 @@ def run(viewport, label, shots: Path):
         check(f"{label}: the target history shows who changed it and why", page.get_by_text("Agreed at the management review of December").count() >= 1
               and "Met" in page.locator(".kpi-summary").inner_text() and "set by Head of QA One" in page.locator("section.card").nth(1).inner_text())
         as_user("dir", "/modules/analytics/kpis")
-        page.get_by_role("link", name="KPI-47 Equipment utilisation").wait_for()
+        page.get_by_role("link", name="Equipment utilisation").wait_for()
         check(f"{label}: the catalogue marks what is not measured yet", page.get_by_text("Not measured yet: A line status board").count() == 1)
         check(f"{label}: every state-changing request carried X-Ardva-Client", api.missing_header == [], str(api.missing_header))
         check(f"{label}: no script errors", errors == [], "; ".join(errors[:3]))

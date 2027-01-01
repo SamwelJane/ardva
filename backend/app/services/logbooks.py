@@ -9,7 +9,7 @@ import re
 import uuid
 
 from app.db.base import Db
-from app.domain import logbook_schema
+from app.domain import logbook_layout, logbook_schema
 from app.domain.errors import Conflict, Invalid, NotFound, SegregationOfDuties, StaleVersion
 from app.domain.policy import Principal, departments_for, require
 
@@ -32,7 +32,10 @@ class LogbookService:
         return db.all("list_templates", status=status)
 
     def create_template(self, db: Db, p: Principal, *, code: str, name: str, purpose: str, columns: list,
-                        verify_all: bool, header: list | None = None, library_id: str | None = None) -> dict:
+                        verify_all: bool, header: list | None = None, library_id: str | None = None, layout: dict | None = None,
+                        instructions: str = "", department_id: uuid.UUID | None = None, governing_document_id: uuid.UUID | None = None,
+                        form_no: str | None = None, change_reason: str | None = None, quality_change_id: uuid.UUID | None = None,
+                        origin: dict | None = None) -> dict:
         require_module(db, MODULE)
         require(p, "logbook.design")
         code = code.strip().upper()
@@ -44,7 +47,10 @@ class LogbookService:
         head = logbook_schema.validate_header(header)
         return db.must("create_template", code=code, version_no=1, name=name.strip(), purpose=purpose.strip(),
                        columns=json.dumps(clean), header=json.dumps(head), library_id=library_id,
-                       verify_all=verify_all, created_by=p.user_id)
+                       verify_all=verify_all, created_by=p.user_id, layout=json.dumps(logbook_layout.check(layout, clean, head)),
+                       instructions=instructions.strip(), department_id=department_id, governing_document_id=governing_document_id,
+                       form_no=(form_no or "").strip() or None, change_reason=change_reason, quality_change_id=quality_change_id,
+                       origin=json.dumps(origin or {}, default=str))
 
     def library(self, db: Db, p: Principal, *, category: str | None = None) -> dict:
         """The 120 standard logbooks, to start a company template from."""
@@ -61,31 +67,51 @@ class LogbookService:
         code = "STD-" + library_id.replace(".", "-")
         if db.scalar("template_max_version", code=code):
             raise Conflict("This library logbook is already a template in your company.", code="already_exists")
-        return self.create_template(db, p, code=code, name=entry["name"], purpose="From the standard library",
+        return self.create_template(db, p, code=code, name=entry["name"], purpose=entry["purpose"] or "From the standard library",
                                     columns=entry["columns"], verify_all=False, header=entry["header"],
-                                    library_id=library_id)
+                                    library_id=library_id, layout=entry["layout"] or None, instructions=entry["instructions"],
+                                    origin={"library_id": library_id, "library_version": entry["version_no"]})
 
-    def new_template_version(self, db: Db, p: Principal, template_id: uuid.UUID) -> dict:
+    def new_template_version(self, db: Db, p: Principal, template_id: uuid.UUID, *, change_reason: str | None = None,
+                             quality_change_id: uuid.UUID | None = None) -> dict:
         require_module(db, MODULE)
         require(p, "logbook.design")
         t = db.one("get_template", template_id=template_id)
         if t is None:
             raise NotFound("The template was not found.")
+        if db.scalar("template_draft_of", code=t["code"]):
+            raise Conflict("A draft of the next version exists already. Work on that one.", code="draft_exists")
         n = db.scalar("template_max_version", code=t["code"]) + 1
         return db.must("create_template", code=t["code"], version_no=n, name=t["name"], purpose=t["purpose"],
                        columns=json.dumps(t["columns"]), header=json.dumps(t["header"]), library_id=t["library_id"],
-                       verify_all=t["verify_all"], created_by=p.user_id)
+                       verify_all=t["verify_all"], created_by=p.user_id, layout=json.dumps(t["layout"]), instructions=t["instructions"],
+                       department_id=t["department_id"], governing_document_id=t["governing_document_id"], form_no=t["form_no"],
+                       change_reason=(change_reason or "").strip() or None, quality_change_id=quality_change_id, origin=json.dumps(t["origin"], default=str))
 
     def update_template(self, db: Db, p: Principal, template_id: uuid.UUID, *, name: str, purpose: str,
                         columns: list, verify_all: bool, row_version: int, reason: str,
-                        header: list | None = None) -> dict:
+                        header: list | None = None, layout: dict | None = None, instructions: str | None = None,
+                        department_id: uuid.UUID | None = None, governing_document_id: uuid.UUID | None = None, form_no: str | None = None,
+                        change_reason: str | None = None, quality_change_id: uuid.UUID | None = None) -> dict:
+        """A layout or instructions left out (None) stay as they are; an older client does not wipe them."""
         require_module(db, MODULE)
         require(p, "logbook.design")
         clean = logbook_schema.validate_columns(columns)
         head = logbook_schema.validate_header(header)
+        now = db.one("get_template", template_id=template_id)
+        if now is None:
+            raise NotFound("The template was not found.")
+        full = layout is not None
+        lay = logbook_layout.check(layout if full else now["layout"], clean, head)
         db.set_reason(need_reason(reason))
         out = db.one("update_template", template_id=template_id, name=name.strip(), purpose=purpose.strip(),
-                     columns=json.dumps(clean), header=json.dumps(head), verify_all=verify_all, row_version=row_version)
+                     columns=json.dumps(clean), header=json.dumps(head), verify_all=verify_all, row_version=row_version,
+                     layout=json.dumps(lay), instructions=now["instructions"] if instructions is None else instructions.strip(),
+                     department_id=department_id if full else now["department_id"],
+                     governing_document_id=governing_document_id if full else now["governing_document_id"],
+                     form_no=((form_no or "").strip() or None) if full else now["form_no"],
+                     change_reason=((change_reason or "").strip() or None) if full else now["change_reason"] or (need_reason(reason) if now["version_no"] > 1 else None),
+                     quality_change_id=quality_change_id if full else now["quality_change_id"])
         if out is None:
             if db.one("get_template", template_id=template_id) is None:
                 raise NotFound("The template was not found.")
@@ -108,11 +134,19 @@ class LogbookService:
         if method is None:
             return None
         content = {"record": "logbook.template", "code": t["code"], "version": t["version_no"], "name": t["name"],
-                   "columns": t["columns"], "verify_all": t["verify_all"]}
+                   "columns": t["columns"], "verify_all": t["verify_all"], "header": t["header"], "layout": t["layout"],
+                   "instructions": t["instructions"], "governing_document": t["governing_document_id"], "form_no": t["form_no"]}
         signature = self.signatures.sign(db, state, record_table="logbook.template", record_id=str(template_id),
                                          record_version=row_version, meaning="approved", content=content,
                                          reason=comment, auth_method=method)
         db.set_reason(reason_text(f"Template {t['code']} version {t['version_no']} approved", comment))
+        settings = db.one("config_current", kind="qms_settings", subject="qms")
+        if t["version_no"] > 1 and not (t["change_reason"] or "").strip():
+            raise Invalid("The draft does not say why the format changes. The person who made it adds the reason first.", code="change_reason_needed")
+        if t["version_no"] > 1 and settings and "form" in settings["content"].get("change_control_for", []):
+            change = db.one("quality_change_state", change_id=t["quality_change_id"]) if t["quality_change_id"] else None
+            if change is None or change["status"] not in ("implementation", "review", "closed"):
+                raise Invalid("Your QMS settings ask for an approved change control behind a new version of a format.", code="change_control_needed")
         db.run("retire_effective_template", code=t["code"], template_id=template_id)
         version = db.scalar("set_template_status", template_id=template_id, status="effective", row_version=row_version)
         db.set_reason(None)
@@ -127,7 +161,8 @@ class LogbookService:
         return db.all("list_logbooks", status=status, departments=None if scope is None else sorted(scope))
 
     def open(self, db: Db, p: Principal, *, template_code: str, title: str, department_id: uuid.UUID | None,
-             location: str | None, header_values: dict | None = None) -> dict:
+             location: str | None, header_values: dict | None = None, site_id: uuid.UUID | None = None, asset_id: uuid.UUID | None = None,
+             keeping: str = "both", continues_id: uuid.UUID | None = None) -> dict:
         require_module(db, MODULE)
         require(p, "logbook.manage", department_id)
         t = db.one("effective_template", code=template_code.strip().upper())
@@ -135,10 +170,10 @@ class LogbookService:
             raise Invalid("There is no approved template with this code.", code="no_template")
         head = logbook_schema.check_header_values(t["header"], header_values)
         db.run("ensure_numbering", key="logbook.logbook", pattern="LB-{SEQ:5}")
-        number = db.scalar("next_number", key="logbook.logbook")
+        number = db.scalar("issue_number", key="logbook.logbook", department_id=department_id, site_id=site_id)
         return db.must("open_logbook", number=number, title=title.strip(), template_id=t["id"],
                        department_id=department_id, location=location, header_values=json.dumps(head),
-                       opened_by=p.user_id)
+                       opened_by=p.user_id, site_id=site_id, asset_id=asset_id, keeping=keeping, continues_id=continues_id)
 
     def get(self, db: Db, p: Principal, logbook_id: uuid.UUID) -> dict:
         require_module(db, MODULE)

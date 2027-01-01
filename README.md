@@ -53,7 +53,7 @@ controller, reader; logbook designer, template approver, user, verifier).
 | --- | --- |
 | PDF output | Every page carries the company name, document number, version, title, effective date, page n of m and the status of the copy: controlled copy number and holder, "uncontrolled when printed, valid on <date> only", or "DRAFT - NOT FOR USE" across the page for any version not effective; the last page has the signature block (meaning, name, user name, date and time in the company's time zone and UTC, reason); every print is in the audit trail |
 | Word output | A draft can be exported to Word by its author to work on offline; it is marked as a draft and never a controlled copy |
-| Document layout | Company name, address and footer text for all documents, changed with a reason |
+| Document layout | Footer text for all documents, changed with a reason. Name and address come from the approved company identity as soon as there is one |
 | Training record | A PDF record of completed training with the read-and-understood signature |
 | Waiting for you | One list on Home: training to do, versions waiting for the person's step, entries to verify, templates to approve, out-of-date copies to retrieve, own drafts |
 | Scheduled worker | `python -m app.worker` runs company jobs for every active company under row-level security, as the `ardva_worker` role (cluster file `db/sql/cluster_0002_worker_role.sql`); in P2 it makes released versions effective on their date, which also assigns the training |
@@ -148,6 +148,62 @@ The screens use the same configurable record page as stream B, now with a base p
 
 Stream C is complete.
 
+### Warehouse, materials and sales: from the purchase to the customer
+
+Assessment before the change: `docs/ux/04-warehouse-assessment.md`. Result, tests and open points:
+`docs/ux/05-warehouse-result.md`. The rules are in the database (`db/sql/0031_supply_chain.sql`), so they hold for every screen,
+the API and integrations.
+
+| Record | Life cycle and rules |
+| --- | --- |
+| Locations | Zone, storage class, restricted access, capacity, monitoring point. Once one is registered, a lot is kept only where its status and storage conditions allow |
+| Approved sources | A material and a registered supplier, approved by QA with a signature; checked on purchase orders and receipts |
+| Purchase requests, purchase orders | Orders approved with a signature by someone other than the writer; received in parts, up to the accepted excess |
+| Goods receipts (GRN) | One delivery with its lots, inspected by a second person before any of them can be released |
+| Material requisitions (MRQ) | Approved with a signature by another person, reserved first expiry first, issued, returned, closed. Batch dispensing takes from the batch's reservation |
+| Stocktakes (STK) | An area or a material, counted blind; the existing second-person rule resolves each difference |
+| Customers, quotations, sales orders, invoices | Customers approved with a signature on a recorded check of their authorisation. Orders fulfilled by the existing dispatches, with packing and proof of delivery. Invoices with payments; not a ledger |
+| Overview, stock register, traceability, reports, scanning | Counted from the records when opened. Forecasts are marked as such. CSV files are recorded in the audit trail |
+| Rules a company may switch on | Purchase order, requisition and sales order required. Off at first |
+| Roles | New: Material requester, Purchasing officer, Sales officer, Invoicing officer, Supply manager. A company that already uses the warehouse takes them, and the changes to three roles, from Administration, Roles, "Updates to standard roles" |
+
+## Production and QC laboratory (third part)
+
+| Record | Life cycle and rules |
+| --- | --- |
+| Production orders (MO-YYYY-NNNN) | Written by the planner, approved by someone else; batches are added to it; closed when all are decided |
+| Batch plan | Line, days and responsible person; a change needs a reason, the first plan is kept, double booking of a line is shown |
+| Master record | Also stages, packaging records, tolerance, in-process readings with their interval, equipment to name, yield limits, items to reconcile and the specification for release |
+| Batch steps | Material quantities follow the planned quantity. Several lots with gross and tare; readings one by one, their mean worked out by the database; the equipment named must be fit for use (`eng.fit_for_use`) |
+| Corrections | Requested with a reason, decided and signed by a second person; both values are kept. An OOS result is never corrected |
+| Reconciliation, yield, hold | A second person verifies; outside the limits a deviation is needed. A hold stops all recording; QA lifts it |
+| Release | Refused by the database while a step, correction, reconciliation, sample, OOS or out-of-trend record is open, or without an approved sample tested to the batch's own specification |
+| Samples | Receipt, analysts with days, priority, label, retention and disposal |
+| Results | Replicates with mean and RSD; assay, titration and loss on drying worked out from raw figures (`lab.calculate`); instrument, reagents and method version |
+| Reagents and standards (LR-YYYY-NNNN) | Approved by a second person; use by the earlier of expiry and days once opened |
+| Overview, schedule, stability schedule, instruments, 13 reports, prints, procedures, three rules | Pages over the same records. Instruments are the engineering register, seen from the laboratory |
+| Roles | New: Production planner, Production manager, QC manager |
+
+Assessment and result: `docs/ux/10-production-lab-assessment.md`, `docs/ux/11-production-lab-result.md`.
+
+## Training and competency
+
+Five states are kept apart: assigned, completed, knowledge passed, competent, authorised. Each has its own record and its own
+person. Rules are in the database (`db/sql/0035_training_management.sql`).
+
+| Record | Life cycle and rules |
+| --- | --- |
+| Programmes (curricula) | Documents, courses and activities asked of a role, a department or a job title, with a refresher interval. A daily round assigns what is missing |
+| Courses | Versions with material and questions, approved with a signature by someone other than the author. Assessments with a pass mark, attempts and written answers marked by a named person; numbered certificates |
+| Sessions | Trainer, capacity, attendance signed by the trainer, feedback |
+| Practical training, authorisations | Supervised runs, the trainee's confirmation, the assessor's decision, then a signed authorisation for one activity with an end date; suspended at once, lifted only with a signature |
+| Effect on the work | An approved activity may be tied to one of six operations in production, the laboratory, engineering or the warehouse. The database then refuses the operation to people without the authorisation |
+| New document versions | QA decides, signed, whether people train again. Without a decision everybody does |
+| Exceptions, training needs | Asked for by one person, decided by another. A deviation never starts retraining by itself |
+| Roles | New: Trainer, Training approver. A company that already uses training takes them from Administration, Roles, "Updates to standard roles" |
+
+Assessment and result: `docs/ux/12-training-assessment.md`, `docs/ux/13-training-result.md`.
+
 ## Phase P2, stream D: Facility and engineering
 
 | Record | Life cycle and rules |
@@ -162,7 +218,15 @@ Stream C is complete.
 | Cleaning (CLN-YYYY-NNNNN) | Cleaning of equipment and rooms to its SOP (a change-over names the previous product), checked by a second person; the clean hold time runs from the check and its expiry is shown on the asset |
 | Pest control | Stations by zone (no poison bait inside GMP areas) and checks; high activity records the action taken; checks are never changed |
 | Waste (WST-YYYY-NNNN) | Stored -> handed to a licensed contractor (hazardous, pharmaceutical, biological and controlled-drug waste with its consignment note) -> closed with the destruction or disposal certificate |
-| Waiting for you | Calibrations due and to review, qualifications to approve, requalification due, maintenance to raise, work to do and to verify, readings due, excursions to assess and to close, cleaning to check, waste certificates to record |
+| Fit for use, and why not | One database function (`eng.blocks`) gives every reason that blocks an asset: out of service, calibration, qualification, breakdown, work in progress or not verified, impact not assessed. Lists, labels, overview and dashboards all use it |
+| Areas (their own code) | Site, building, floor, room; assets, monitoring points and pest stations stand in one. Moving a qualified asset opens an impact assessment |
+| Reference standards (STD-NNNN) | With every certificate. Once one is registered, a calibration names a standard whose certificate covered that day, or an approved provider with its certificate number |
+| Impact assessments (IMP-YYYY-NNNN) | Opened by the system after a failed calibration, work that affects GMP, a modification or a move; assessed by validation, closed by QA with a signature; may ask for recalibration or requalification, and the asset stays blocked until then |
+| Planning, checklists, hours, parts | Work is planned and assigned; the plan's checklist is copied to each order and answered before it is done; hours per person; on hold with the reason; parts are requisitions in the warehouse |
+| Permits to work (PTW-YYYY-NNNN) | Hazards, precautions and isolation points; issued with a signature by someone other than who asked, closed when the place is clear. Work that needs a permit cannot start without one or finish while it is open |
+| Requirements and tests | User requirements on the asset; qualification tests with criterion, result and evidence; a failed test names its deviation |
+| Overview, calendar, board, utilities, reports, scan, procedures | Pages over the same records. The figures open what they count; the reports give a file; a chance of breakdown is given only from five breakdowns, marked as an estimate |
+| Waiting for you | Work to plan, permits to issue and to close, impact assessments to write and to close, standards that expire, calibrations due and to review, qualifications to approve, requalification due, maintenance to raise, work to do and to verify, readings due, excursions to assess and to close, cleaning to check, waste certificates to record |
 | Roles | Maintenance technician, Engineering planner, Engineering supervisor, Validation engineer, QA engineering approver, Equipment user, Monitoring sampler, Monitoring reviewer, Cleaning operator |
 
 ## Phase P2, stream D: Data analytics
@@ -170,7 +234,7 @@ Stream C is complete.
 | Part | What is in it |
 | --- | --- |
 | KPI catalogue | The 63 KPIs of the Dashboards and KPIs plan, each with its one name, calculation, unit, period (month, month end or 12 months), standard target, dashboards and chart (`backend/app/kpi/catalogue.py`) |
-| KPI engine | One calculation per KPI (`backend/app/kpi/engine.py`): a named query returns the records behind the figure with their part in it (numerator, denominator, amount), and the figure is worked out from those rows, so "x of y" always opens y records. Months are whole calendar months in the company's time zone; the current month is labelled "to date". 60 of the 63 are measured from records; KPI-28 (engineering inspections), KPI-35 (labour hours) and KPI-47 (line status board) show "Not measured yet" with the reason, because those records are not kept yet. Where the plan's data is not kept, the KPI says how it is measured instead (for example availability on calendar hours) |
+| KPI engine | One calculation per KPI (`backend/app/kpi/engine.py`): a named query returns the records behind the figure with their part in it (numerator, denominator, amount), and the figure is worked out from those rows, so "x of y" always opens y records. Months are whole calendar months in the company's time zone; the current month is labelled "to date". 60 of the 63 are measured from records; Equipment inspection compliance (engineering inspections), Planned maintenance ratio (labour hours) and Equipment utilisation (line status board) show "Not measured yet" with the reason, because those records are not kept yet. Where the plan's data is not kept, the KPI says how it is measured instead (for example availability on calendar hours) |
 | States | Met, Not met, Nothing due, Not measured yet, or Nothing to compare yet; a falling or rising target compares with the average of the previous six months. Always an icon and a word |
 | Targets | The head of QA (KPI target owner) changes a target with a reason and a signature; every change is kept, and the KPI page shows who changed it and why |
 | Month-end values | Positions that depend on today's state (for example PM plans not overdue) are saved by the scheduled worker once a month has ended and never change; past months read them back, and a month without a saved value says so. Positions that can be worked out for any date from the records (backlog, stock near expiry, overdue actions) are worked out again |
@@ -178,7 +242,7 @@ Stream C is complete.
 | Chart standards | One month chart (`frontend/src/components/MonthChart.tsx`): counts and bars from zero in whole steps, percentages 0 to 100%, steps of 1, 2 or 5 × 10^n with 4 to 6 lines, titled axes with units, months with the year and a line at the year change, gaps marked "No data", the partial month hollow, hover and keyboard values with "x of y", a table view, and a month opening its records |
 | Computerised systems and data integrity | Register with GAMP category and GxP; periodic reviews and ALCOA+ assessments (nine principles; actions for any not fully met) approved by QA with a signature, not by the reviewer; audit trail reviews planned per period and signed by the reviewer, issues naming their deviation; the next periodic review worked out by the database |
 | Validation master plan | Items planned, in progress, validated (with the report) or withdrawn; revalidation due from the validation date |
-| AI and model register | Intended use, GMP use, fixed or learning, human review, generative or not, hosting, the measure and its threshold. A model used in a GMP decision must be fixed, reviewed by a person and not generative (draft EU GMP Annex 22), and validated before QA approves its use with a signature; a change is a new version. Monthly monitoring: the database decides a drift alert; QA closes it with an assessment, not the owner. KPI-63 compares what the page reader proposed for paper logbook lines with what people saved |
+| AI and model register | Intended use, GMP use, fixed or learning, human review, generative or not, hosting, the measure and its threshold. A model used in a GMP decision must be fixed, reviewed by a person and not generative (draft EU GMP Annex 22), and validated before QA approves its use with a signature; a change is a new version. Monthly monitoring: the database decides a drift alert; QA closes it with an assessment, not the owner. “Model outputs overridden by people” compares what the page reader proposed for paper logbook lines with what people saved |
 | Imports | CSV files from building management or SCADA (readings into monitoring points, which then count as alarms and excursions like typed readings) and ERP (customer orders into dispatches). The SHA-256 of each file is kept; the same file is never imported twice; each rejected row is kept with its line and reason |
 | Roles | Dashboard viewer, KPI target owner, Validation lead, QA governance approver (also approves migration loads), Model owner, Integration operator (also manages API keys, webhooks and notification rules), Report author, Report reviewer, Report approver, Migration lead |
 
@@ -191,6 +255,10 @@ Stream C is complete.
 | Department filter | KPIs whose records carry a department are limited to it, including month-end values saved with their records; the rest say "Site figure" |
 | Numbered reports | RPT-512 Monthly QMS performance report, RPT-513 Annual quality report, RPT-514 Inspection readiness package (with the open records of the quality, validation, engineering and laboratory dashboards), RPT-515 Management review KPI pack. Numbered `<code>-<period>-R<revision>`; the figures are the engine's, copied once and kept with their SHA-256; prepared, reviewed and approved by three people with signatures; a later approved revision supersedes the earlier; PDF/A from the saved content |
 | Demo history | `python -m app.cli demo-history --tenant DEMO --user admin.demo` loads twelve months of linked, labelled history into a demo company through the migration loader: a deviation backlog from February to May, a Product P batch rejected at 92% yield in February, a Product I batch rejected after an OOS assay in June (with its deviation), repeat breakdowns of press TP-D01 in July, a critical labelling deviation in August, a supplier re-evaluation missed in November. Not in it yet: the laboratory OOS record itself and a stock count (those records are not in the loader); month-end positions of months before the last one (they are saved only at each month end) |
+| Intelligence home, findings, questions | What changed, what to look at first, own pins; findings from fixed rules with their basis; questions answered from the same figures, without a language model. `docs/ux/06-analytics-assessment.md`, `07-analytics-result.md` |
+| KPI definitions | Owner, purpose, warning and critical values as signed versions (`analytics.kpi_governance`); lineage and fingerprint read from the calculation (`backend/app/kpi/lineage.py`) |
+| Statistics and forecasts | `backend/app/domain/inference.py`, checked against published figures; withheld when there is too little data; forecasts tried on past months and marked as not for GMP decisions |
+| Data quality, sources, operations | Checks that list the records weakening a KPI; owner and agreed age of each source; imports, loads, messages and keys in one place |
 | Reconciliation test | `tests/test_reconciliation.py`: on that history, for every dashboard tile the tile, the KPI page, the month chart and the saved RPT-512 give the same value and state; "x of y" opens y records; the scorecard adds up; raised less closed equals open at the month end; the plan's events show where it puts them |
 | Reporting store | `ARDVA_REPORTING_DATABASE_URL` (role `ardva_reporting`, read-only, row-level security, no secrets) for dashboards, KPI pages and the external API; can point at a streaming replica. The session is checked on the primary first |
 | Role sync | Companies that switched a module on before a release added permissions or roles get them from Administration → Roles → "Updates to standard roles": it only adds, shows what it will add, and needs a reason |
@@ -223,6 +291,18 @@ Stream C is complete.
 | Training company | A demo company provisioned in the platform console; `python -m app.cli training-accounts` makes one trainee per standard role in the administrator's name; `demo-history` loads the year. Guides and the training plan in `docs/training` |
 | Pilot runbook | `docs/pilot/runbook.md`: before the visit, installation and IQ, migration, training, the client's PQ, and the exit criteria of P4; `docs/validation/client-pack.md` lists what each client receives |
 
+## Documentation, SOPs, logbooks and the Ardva console
+
+| Part | What it does |
+| --- | --- |
+| Company identity, QMS settings, document templates | Versions under control: proposed with a reason and an impact assessment, approved in signed steps by different people, in effect from a date. Records and prints made before keep the identity they were made under. Numbers follow the company's pattern, by company, site or department |
+| SOP management | Writing in the browser on the company's template, with PDF and Word from one definition; annexures; approval chains from the settings; editions; copy requests, receipt, retrieval and lost copies; periodic review; index review; specimen signatures; restricted documents and sharing; risk assessments; the 23 standard forms; the SOP coverage register |
+| Logbook formats | A format takes its number from the SOP that governs it; books print blank or filled, with numbered print runs; a paper book becomes electronic by a signed decision; a scanned page is compared with the approved format, and set aside when it is not clearly that page |
+| Ardva console (`/console`) | Five staff roles, companies and agreements, the logbook library in versions, requests, and adaptation on a paper preview. Ardva staff see counts, the approved identity and the names of formats, not records; the company approves what they prepare |
+
+`docs/api.md` lists every address of the API, made by `python -m app.api.listing ../docs/api.md` in `backend/`.
+`frontend/e2e/live_journeys.py` carries nine journeys through the real server and database.
+
 ## Finding your way on screen
 
 | Part | What it does |
@@ -249,14 +329,15 @@ management: Site documents, SOPs and batch records, Protocols and specifications
 over a screen shows the sub-modules it carries. Screens sit where the design puts them even when their records
 belong to another module (master batch records and specifications under Document management, suppliers under
 Warehouse, management reviews and process trends under Data analytics); if that module is off they are listed under
-their own module. `docs/modules.md` lists every sub-module with its screens, made by
-`node --experimental-strip-types scripts/module-map.mjs ../docs/modules.md` in `frontend/`: 64 of the 101
-sub-modules have a screen; the other 37 say "No screen yet".
+their own module. Master batch records, specifications and process trends are listed in both places and open under
+Production and QC laboratory. `docs/modules.md` lists every sub-module with its screens, made by
+`node --experimental-strip-types scripts/module-map.mjs ../docs/modules.md` in `frontend/`: 82 of the 101
+sub-modules have a screen; the other 19 say "No screen yet".
 
 ## Layout
 
 ```
-db/sql/            reviewed SQL migrations (0001 roles ... 0030 single sign-on) and cluster files
+db/sql/            reviewed SQL migrations (0001 roles ... 0039 Ardva console) and cluster files
 db/tests/          database tests (run.sh)
 backend/app/       domain (pure rules), security, db (named queries), services, api
 backend/tests/     unit tests, cross-checks against PostgreSQL, service and API tests
@@ -298,21 +379,20 @@ docker compose -f deploy/docker-compose.yml run --rm api python -m app.cli creat
   --email you@ardva.example --name "Your Name"
 ```
 
-The platform console has its API (`/platform/v1`) in P1; its screens come in
-P2. Provision a company with `POST /platform/v1/tenants` (sign in and enter the
-authenticator code first), then open http://localhost:8080 and sign in with the
-company code, the administrator's user name and the temporary password returned.
+Ardva staff work at `/console`: companies, agreements, modules, the logbook library, requests and adaptations. Create a
+company there, then open http://localhost:8080 and sign in with the company code, the administrator's user name and the
+temporary password shown.
 
 ## What was verified where
 
 | Check | Where it ran | Result at hand-over |
 | --- | --- | --- |
-| Database tests (`db/tests`) | PostgreSQL 16 | all 21 suites passed |
-| Backend tests with the minimal test client | Python 3.12, PostgreSQL 16 | 1,058 passed, 2 skipped (the S3 round trip and the volume run, both run separately) |
+| Database tests (`db/tests`) | PostgreSQL 16 | all 22 suites passed |
+| Backend tests with the minimal test client | Python 3.12, PostgreSQL 16 | 1,277 passed, 2 skipped (the S3 round trip and the volume run) |
 | File storage round trip and `copy-files` | Versity S3 Gateway 1.12 | passed |
 | Services, API, OWASP, integrations and single sign-on with the production driver | SQLAlchemy, psycopg | 57 passed |
 | Alembic on an empty database, then the IQ check; `init-database` as an administrator who is not a superuser | PostgreSQL 16 | passed (WAL archiving is checked on the real server) |
-| Browser tests, desktop and phone, with replies at once and 200 ms late | Chromium | all 18 suites passed |
+| Browser tests, desktop and phone, with replies at once and 200 ms late | Chromium | all 21 suites passed |
 | `tsc`, mypy, ruff, bandit, semgrep, npm audit | this release | no findings |
 | pip-audit | this release | one finding without a fix (Pillow, SEC-003): Ardva security decides |
 | veraPDF | 4 sample prints | all pass as PDF/A-2b |
@@ -322,7 +402,8 @@ company code, the administrator's user name and the temporary password returned.
 | Volume run and k6 | a laptop | 16 of 17 volume targets met; load targets met at 2 people a second, not at 10 (`docs/performance.md`) |
 | trivy (both images), ZAP baseline | the built images and the running stack | no fixable high or critical finding; ZAP 61 passed, 0 failed, 1 informational warning |
 
-These ran on 31 December 2026 on a developer's computer, before the changes were committed. The validation package in
+These ran on 31 December 2026 on a developer's computer, before the changes were committed. What was run on
+1 January 2027 for the documentation, logbooks and Ardva console is in `docs/ux/15-documentation-result.md`. The validation package in
 `docs/validation/generated` is still that of release 1.4.0: run the OQ on the committed release candidate and build
 it again (`docs/pilot/runbook.md`, section 1).
 

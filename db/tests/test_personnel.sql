@@ -17,7 +17,7 @@ SET ROLE ardva_app;
 SELECT set_config('app.tenant_id', tst.v('t'), false);
 INSERT INTO tst.var SELECT 'admin', id::text FROM core.app_user WHERE username = 'admin.alpha';
 SELECT set_config('app.user_id', tst.v('admin'), false);
-SELECT tst.ok(core.add_module_roles('training') = 6, 'training now brings six standard roles');
+SELECT tst.ok(core.add_module_roles('training') = 8, 'training now brings eight standard roles');
 INSERT INTO core.app_user (username, full_name, password_hash) VALUES ('operator.one', 'Operator One', 'scrypt$a');
 INSERT INTO tst.var SELECT 'op', id::text FROM core.app_user WHERE username = 'operator.one';
 SELECT set_config('app.reason', 'Test', false);

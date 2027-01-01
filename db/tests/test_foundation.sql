@@ -46,7 +46,7 @@ SELECT tst.ok((SELECT count(*) FROM platform.tenant) = 1 AND (SELECT code FROM p
   'company A sees only its own company row');
 SELECT tst.ok((SELECT count(*) FROM core.tenant_module) = 7 AND NOT EXISTS (SELECT 1 FROM core.tenant_module WHERE enabled),
   'new company has seven module switches, all off');
-SELECT tst.ok((SELECT count(*) FROM core.role WHERE is_system) = 4, 'new company has the four standard roles');
+SELECT tst.ok((SELECT count(*) FROM core.role WHERE is_system) = 5, 'new company has the five standard roles');
 SELECT tst.ok(EXISTS (SELECT 1 FROM core.user_permissions((SELECT id FROM core.app_user)) WHERE permission = 'users.manage'),
   'first administrator holds users.manage');
 

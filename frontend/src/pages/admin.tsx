@@ -6,6 +6,8 @@ import type { CompanySettings, Department, ModuleSwitch, Numbering, Permission, 
 import { ReasonDialog } from "../components/ReasonDialog";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
 import { Banner, Button, Checkbox, Chip, Dialog, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
+import { Structure } from "./Organisation";
+import { Link } from "../lib/router";
 import { useCan, useSession } from "../lib/session";
 import { formatDateTime, useApi } from "../lib/useApi";
 
@@ -127,8 +129,6 @@ export function Departments() {
   const [newSite, setNewSite] = useState({ code: "", name: "", address: "" });
   const [newDept, setNewDept] = useState({ code: "", name: "", site_id: "" });
   const [error, setError] = useState<ApiError | null>(null);
-  const [editing, setEditing] = useState<Department | null>(null);
-  const [edit, setEdit] = useState({ name: "", site_id: "", active: true });
   const manage = can("departments.manage");
   const addSite = async () => {
     try { await api.post("/api/v1/sites", { ...newSite, address: newSite.address || null }); setNewSite({ code: "", name: "", address: "" }); void sites.reload(); setError(null); }
@@ -152,26 +152,12 @@ export function Departments() {
         <TextField label="Address" value={newSite.address} onChange={(v) => setNewSite({ ...newSite, address: v })} />
         <Button onClick={() => void addSite()} disabled={!newSite.code || !newSite.name}>Add site</Button></div>}
       <h2>Departments</h2>
-      <table className="table"><thead><tr><th>Code</th><th>Name</th><th>Site</th><th>Status</th></tr></thead>
-        <tbody>{departments.data?.map((d) => (
-          <tr key={d.id}><td>{d.code}</td>
-            <td>{manage ? <button className="link-btn" onClick={() => { setEditing(d); setEdit({ name: d.name, site_id: d.site_id ?? "", active: d.active }); }}>{d.name}</button> : d.name}</td>
-            <td>{d.site_name ?? "—"}</td><td><Chip tone={d.active ? "good" : "neutral"}>{d.active ? "active" : "inactive"}</Chip></td></tr>))}
-        </tbody></table>
+      <Structure key={departments.data?.length} />
       {manage && <div className="inline-form">
         <TextField label="Code" value={newDept.code} onChange={(v) => setNewDept({ ...newDept, code: v.toUpperCase() })} />
         <TextField label="Name" value={newDept.name} onChange={(v) => setNewDept({ ...newDept, name: v })} />
         <SelectField label="Site" value={newDept.site_id} onChange={(v) => setNewDept({ ...newDept, site_id: v })} options={siteOptions} />
         <Button onClick={() => void addDept()} disabled={!newDept.code || !newDept.name}>Add department</Button></div>}
-      {editing && <ReasonDialog open title={`Change ${editing.name}`} onClose={() => setEditing(null)} onConfirm={async (reason) => {
-        await api.patch(`/api/v1/departments/${editing.id}`, { name: edit.name, site_id: edit.site_id || null, active: edit.active,
-          row_version: editing.row_version, reason });
-        setEditing(null); void departments.reload();
-      }}>
-        <TextField label="Name" value={edit.name} onChange={(v) => setEdit({ ...edit, name: v })} />
-        <SelectField label="Site" value={edit.site_id} onChange={(v) => setEdit({ ...edit, site_id: v })} options={siteOptions} />
-        <Checkbox label="Active" checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} />
-      </ReasonDialog>}
     </>
   );
 }
@@ -256,7 +242,7 @@ export function ModuleSwitches() {
 
 // ---- record numbering --------------------------------------------------------------
 export function NumberingPage() {
-  const list = useApi<Numbering[]>("/api/v1/numbering");
+  const list = useApi<(Numbering & { controlled?: boolean })[]>("/api/v1/numbering");
   const [form, setForm] = useState({ key: "", pattern: "", reset_yearly: true });
   const [preview, setPreview] = useState<string>("");
   const [error, setError] = useState<ApiError | null>(null);
@@ -277,7 +263,7 @@ export function NumberingPage() {
       <PageHeader title="Record numbering" intro="How each kind of record is numbered. Numbers are issued by the database and never repeat." />
       <ErrorBanner error={error ?? list.error} />
       <table className="table"><thead><tr><th>Key</th><th>Pattern</th><th>Next</th><th>Restarts each year</th></tr></thead>
-        <tbody>{list.data?.map((n) => <tr key={n.key}><td>{n.key}</td><td><code>{n.pattern}</code></td><td>{n.next_value}</td><td>{n.reset_yearly ? "Yes" : "No"}</td></tr>)}</tbody></table>
+        <tbody>{list.data?.map((n) => <tr key={n.key}><td>{n.key}</td><td><code>{n.pattern}</code>{n.controlled && <div className="hint">set in the <Link to="/admin/qms">QMS settings</Link></div>}</td><td>{n.next_value}</td><td>{n.reset_yearly ? "Yes" : "No"}</td></tr>)}</tbody></table>
       <div className="inline-form">
         <TextField label="Key" value={form.key} onChange={(v) => setForm({ ...form, key: v.toLowerCase() })} hint="e.g. quality.deviation" />
         <TextField label="Pattern" value={form.pattern} onChange={(v) => setForm({ ...form, pattern: v })}
@@ -325,7 +311,7 @@ export function SupportAccess() {
 }
 
 // ---- document layout -------------------------------------------------------------------
-type LayoutRow = { display_name: string; address: string; footer_text: string; row_version: number; time_zone: string };
+type LayoutRow = { display_name: string; address: string; footer_text: string; row_version: number; time_zone: string; controlled?: boolean };
 
 export function DocumentLayout() {
   const current = useApi<LayoutRow>("/api/v1/document-layout");
@@ -336,10 +322,12 @@ export function DocumentLayout() {
   if (!form) return <><PageHeader title="Document layout" /><ErrorBanner error={current.error} /><Loading /></>;
   return (
     <>
-      <PageHeader title="Document layout" intro="The company name, address and footer printed on every page of a controlled document." />
+      <PageHeader title="Document layout" intro="The head and footer of prints that have no document template of their own." />
       {saved && <Banner tone="success">Layout saved. New prints use it.</Banner>}
-      <TextField label="Company name on documents" value={form.display_name} onChange={(v) => setForm({ ...form, display_name: v })} />
-      <TextField label="Address" value={form.address} onChange={(v) => setForm({ ...form, address: v })} />
+      {form.controlled ? <><Banner tone="info">The name and address come from the <Link to="/admin/company">approved company identity</Link> and are changed there.</Banner>
+        <dl className="facts"><dt>Company name on documents</dt><dd>{form.display_name}</dd><dt>Address</dt><dd>{form.address || "—"}</dd></dl></>
+      : <><TextField label="Company name on documents" value={form.display_name} onChange={(v) => setForm({ ...form, display_name: v })} />
+      <TextField label="Address" value={form.address} onChange={(v) => setForm({ ...form, address: v })} /></>}
       <TextField label="Footer text" value={form.footer_text} onChange={(v) => setForm({ ...form, footer_text: v })}
                  hint="For example the form number of your document template." />
       <p className="hint">Dates on documents are shown in {form.time_zone} with UTC.</p>

@@ -87,6 +87,8 @@ class Api:
                                 "weibull_shape": 2.1, "weibull_scale_hours": 1620.4}])
         if len(parts) >= 5 and parts[3] == "engineering":
             kind = parts[4]
+            if kind == "lookups":
+                return reply(200, [])  # nothing registered to choose from: numbers are typed
             if len(parts) == 5 and method == "GET":
                 return reply(200, [self.recs[kind]] if kind in self.recs else [])
             if len(parts) == 5:

@@ -1,6 +1,6 @@
 {
   "version": "1.5.0-p4",
-  "alembic_head": "0024_sso",
+  "alembic_head": "0033_platform_console",
   "sql_files": {
     "0001_roles.sql": "ab41cddab2b0129e5bfdaa642340a5746bfa9b6b30dcd1a44ea3c291f4e01717",
     "0002_foundation.sql": "a7d2f255f7a9eca0323f3c6b2f53a2025376dd4a895abf0248a5215389d66984",
@@ -32,6 +32,15 @@
     "0028_kpi_indexes.sql": "9b20490f55359161bfca769a1a6deb17a8bd75f9c5a9706ba2655ac08cd76dfe",
     "0029_validation.sql": "d342e5e070957372c492afec04fda397f282003896b3ae48792dedcaea3cec7a",
     "0030_sso.sql": "b2f98a9697593667a6b50548160714644b8c358cac1152b56f372ae3930e3342",
+    "0031_supply_chain.sql": "512872be47aae1e5b38e25df00e9e6a10e69b9d85ed1e3fbd49046ca452b3fcf",
+    "0032_analytics_intelligence.sql": "0541e6111ab6cc72afbb4fbb6479bf6fec29ead68d12207ed23b57c6c0025c17",
+    "0033_engineering_management.sql": "ccf09f1392b6136ca978899b6e928755bd192e4398833fc17272d96eb57cb450",
+    "0034_production_lab_management.sql": "9cc7ec04a456cf74b1cd11efee7e8177da2a399de6d2c7f14533166e23814080",
+    "0035_training_management.sql": "aa4b82b417a453e22071aac351f972d55421678d12915704f71bc1e13f6d7246",
+    "0036_company_configuration.sql": "d2d4c34d9e232367daa42cc53655f3c32ec3a480fc1cbd76c41ef4f9e52f64d1",
+    "0037_logbook_formats.sql": "5939a64c0e173795b33d60dc8c412f5f53cbe4c6e95af107e342262ba2b3feab",
+    "0038_sop_management.sql": "2c594fa44553e37aa58823c9fe4e6f781d1087db98db1c7102a809fcd4e42dde",
+    "0039_platform_console.sql": "e9c61a21a1a4810fbcc32226e19c135948bc1f9b90252d2390ee51e12763a60f",
     "cluster_0002_worker_role.sql": "5577a51d04b75731c034b61118f3334ddb74ed9f916d4047aedae2e187e68b92",
     "cluster_0003_history_load.sql": "26028bde5c8ecaaa2652f592625ffb9b785da4ecbdf9b4eefaff80d7a16d9f8d"
   },
@@ -39,10 +48,10 @@
     "analytics": 11,
     "documents": 11,
     "engineering": 9,
-    "production": 5,
+    "production": 8,
     "quality": 10,
-    "training": 6,
-    "warehouse": 4,
-    "": 4
+    "training": 8,
+    "warehouse": 9,
+    "": 5
   }
 }

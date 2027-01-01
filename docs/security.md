@@ -10,6 +10,7 @@
 | Containers | trivy | a fixable HIGH or CRITICAL vulnerability in the API or web image |
 | Tenancy separation | `db/tests/test_tenancy.sql` | a company table without forced row-level security that the application or reporting store can reach; any row of one company visible from another; the platform role reading a company table |
 | OWASP checks over HTTP | `backend/tests/test_owasp_http.py`, generated from the route table | a company route answering without a session (A01); a state change accepted without the client header (CSRF); the external API answering without a key; sign-in not rate-limited (A07); missing security headers or API documentation served in production (A05) |
+| Documents, logbooks and the Ardva console | `db/tests/test_company_configuration.sql`, `test_documentation.sql`, `test_platform_console.sql`; `backend/tests/test_console.py`; `frontend/e2e/live_journeys.py` | an issued version, format or identity that can be edited; a person signing twice; a restricted document read by an outsider; Ardva staff reading a company record, acting beyond their role or approving for a company; a page set aside that can be typed in |
 | Signatures, audit trail, segregation of duties | the database tests of each module | any guard that can be passed round |
 
 ## Nightly (CI)
@@ -39,6 +40,10 @@ exposed ports, secrets on disk).
 | SEC-006 | semgrep (31 December 2026) | Medium | The audit trail's CSV export could carry text that a spreadsheet runs as a formula | Fixed: such text gets a leading apostrophe; the JSON export stays exact |
 | SEC-007 | k6 trial | Low | Many sign-ins at once can use all processor time (password hashing is costly by design) | Reduced: several API processes; limits per account and at the edge. Confirm under full load on the validation environment |
 | SEC-008 | trivy (31 December 2026) | High | 9 fixable findings in the web image (busybox) and 11 in the API image (openssl, glibc, zstd, shadow), all from the base images | Fixed: the images install the distribution's security updates when they are built; both scan clean |
+| SEC-009 | Assessment of the documentation (1 January 2027) | High | One administrator could rename a site or department, and change the company's name on every print, at once and without approval; records made before showed the new name | Fixed: migration 0036, controlled versions; once an identity is approved, the database and the Document layout screen refuse the direct change |
+| SEC-010 | Same | High | Every member of Ardva's staff had the same rights over all companies | Fixed: five roles and assigned companies, migration 0039. **Everybody who was staff before is super administrator after the migration; give each the role the job needs** |
+| SEC-011 | Same | High | Any picture could be uploaded as a page of a logbook and offered for typing | Fixed: migration 0037, comparison with the approved format; a page that does not clearly agree is set aside for a person |
+| SEC-012 | Same | Medium | A refused attempt left no trace | Fixed: `ACCESS_DENIED` in the audit trail |
 
 On 31 December 2026 bandit, semgrep, npm audit, trivy and the ZAP baseline (61 checks passed, no failure; one
 informational warning, 10109 "Modern Web Application") ran on this release on a developer's computer, with no high

@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import logging
 import os
+import threading
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 from xml.sax.saxutils import escape
@@ -24,30 +26,42 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as pdfcanvas
 from reportlab.pdfbase.pdfmetrics import registerFontFamily
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
+from app.domain.errors import PrintFailed
 from app.domain.signatures import MEANING_TEXT, manifestation
 
 from .pdfa import to_pdfa
+from .safe import PageTable as Table, SafeFont, for_word
+
+log = logging.getLogger("ardva")
 
 # PDF/A needs every font embedded, so the standard PDF fonts (Helvetica) are
 # not used: DejaVu Sans is embedded instead (Debian package fonts-dejavu-core).
 FONT_DIR = os.environ.get("ARDVA_PDF_FONT_DIR", "/usr/share/fonts/truetype/dejavu")
 FONT, FONT_BOLD = "Body", "Body-Bold"
+_FONTS = threading.Lock()  # two first prints at the same moment
+
+
+def register_family(name: str, regular_file: str, bold_file: str) -> None:
+    bold_name = f"{name}-Bold"
+    with _FONTS:
+        if bold_name in pdfmetrics.getRegisteredFontNames():  # the last one registered
+            return
+        regular, bold = os.path.join(FONT_DIR, regular_file), os.path.join(FONT_DIR, bold_file)
+        if not (os.path.isfile(regular) and os.path.isfile(bold)):
+            log.error("The PDF fonts are missing from %s. Install fonts-dejavu-core or set ARDVA_PDF_FONT_DIR.", FONT_DIR)
+            raise PrintFailed("The print could not be made: the fonts for PDF are not installed on the server. Tell your administrator.",
+                              code="print_fonts_missing")
+        pdfmetrics.registerFont(SafeFont(name, regular))
+        registerFontFamily(name, normal=name, bold=bold_name, italic=name, boldItalic=bold_name)
+        pdfmetrics.registerFont(SafeFont(bold_name, bold))
 
 
 def _register_fonts() -> None:
-    if FONT in pdfmetrics.getRegisteredFontNames():
-        return
-    regular, bold = os.path.join(FONT_DIR, "DejaVuSans.ttf"), os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")
-    if not (os.path.isfile(regular) and os.path.isfile(bold)):
-        raise RuntimeError(f"The PDF fonts are missing from {FONT_DIR}. Install fonts-dejavu-core or set ARDVA_PDF_FONT_DIR.")
-    pdfmetrics.registerFont(TTFont(FONT, regular))
-    pdfmetrics.registerFont(TTFont(FONT_BOLD, bold))
-    registerFontFamily(FONT, normal=FONT, bold=FONT_BOLD, italic=FONT, boldItalic=FONT_BOLD)
+    register_family(FONT, "DejaVuSans.ttf", "DejaVuSans-Bold.ttf")
 
 
 @dataclass(frozen=True)
@@ -231,6 +245,7 @@ def version_docx(*, layout: Layout, version: dict[str, Any], exported_by: str, e
     from docx import Document
     from docx.shared import Pt
 
+    version = for_word(version)
     d = Document()
     section = d.sections[0]
     section.header.paragraphs[0].text = (f"{layout.display_name} | {version['number']} version {version['version_no']} | "
@@ -269,7 +284,9 @@ def certificate_pdf(*, layout: Layout, trainee: str, assignment: dict[str, Any],
     sig_line = manifestation(meaning="trained", signer_name=signature["signer_name"],
                              signer_username=signature["signer_username"], signed_at=signature["signed_at"],
                              time_zone=layout.time_zone)
-    rows = [["Trainee", trainee], ["Document", f"{assignment['number']} {assignment['document_title']}"],
+    course = bool(assignment.get("course"))
+    rows = [*([["Certificate", str(assignment["certificate_no"])]] if course else []), ["Trainee", trainee],
+            ["Course" if course else "Document", f"{assignment['number']} {assignment['document_title']}"],
             ["Version", str(assignment["version_no"])],
             ["Assessment", f"{assignment['score']:g}%" if assignment.get("score") is not None else "No assessment"],
             ["Completed", sig_line]]
@@ -278,7 +295,9 @@ def certificate_pdf(*, layout: Layout, trainee: str, assignment: dict[str, Any],
     table.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), FONT), ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#999999")),
                                ("VALIGN", (0, 0), (-1, -1), "TOP")]))
     story = [Paragraph(escape(layout.display_name), styles["centre"]), Spacer(1, 10),
-             Paragraph("Training record", styles["title"]), Spacer(1, 10), table, Spacer(1, 16),
+             Paragraph("Certificate of training" if course else "Training record", styles["title"]), Spacer(1, 10), table, Spacer(1, 16),
+             *([Paragraph("This certificate shows that the course was completed. It does not authorise a person to perform an activity. "
+                          "Its number can be checked in the training module.", styles["small"]), Spacer(1, 6)] if course else []),
              Paragraph(escape(f"Printed by {printed_by} on {local:%Y-%m-%d %H:%M} {local.tzname()} from the "
                               "electronic record, which is the original."), styles["small"])]
     doc.build(story)
@@ -342,23 +361,23 @@ def report_pdf(*, layout: Layout, report: dict[str, Any], content: dict[str, Any
         story += [t, Spacer(1, 8)]
     last = months[-1]
     story += [Paragraph(escape(f"KPIs for {MONTHS[int(last[5:]) - 1]} {last[:4]}"), styles["h2"]), Spacer(1, 3)]
-    rows = [["KPI", "Name", "Value", "x of y", "Target", "State"]]
+    rows = [["KPI", "Value", "x of y", "Target", "State"]]
     for k in content["kpis"]:
         pnt = k["points"][-1]
         xy = f"{pnt['numerator']:g} of {pnt['denominator']:g}" if k["unit"] == "%" and pnt["numerator"] is not None and pnt["denominator"] is not None else ""
         state = "Not measured" if k["not_measured"] else STATE_WORD.get(pnt["state"], pnt["state"])
         unit = f" {k['unit']}" if k["unit"] != "%" and pnt["value"] is not None else ""
-        rows.append([k["id"], Paragraph(escape(k["name"]), small), _fig(pnt["value"], k["unit"]) + unit, xy, _target(k["target"], k["unit"]), state])
-    t = Table(rows, colWidths=[15 * mm, 70 * mm, 24 * mm, 20 * mm, 22 * mm, 23 * mm], repeatRows=1)
+        rows.append([Paragraph(escape(k["name"]), small), _fig(pnt["value"], k["unit"]) + unit, xy, _target(k["target"], k["unit"]), state])
+    t = Table(rows, colWidths=[85 * mm, 24 * mm, 20 * mm, 22 * mm, 23 * mm], repeatRows=1)
     t.setStyle(TableStyle(grid))
     story += [t, Spacer(1, 8)]
     if len(months) > 1:
         story += [Paragraph("<b>Month by month</b>", styles["h2"]), Spacer(1, 3)]
         head = ["KPI"] + [f"{MONTHS[int(m[5:]) - 1]} {m[2:4]}" for m in months]
-        rows = [head] + [[k["id"]] + [_fig(pt["value"], k["unit"]) for pt in k["points"]] for k in content["kpis"] if not k["not_measured"]]
-        width = (174 - 15) / len(months)
-        t = Table(rows, colWidths=[15 * mm] + [width * mm] * len(months), repeatRows=1)
-        t.setStyle(TableStyle(grid + [("FONTSIZE", (0, 0), (-1, -1), 6.5)]))
+        rows = [head] + [[Paragraph(escape(k["name"]), small)] + [_fig(pt["value"], k["unit"]) for pt in k["points"]] for k in content["kpis"] if not k["not_measured"]]
+        width = (174 - 42) / len(months)
+        t = Table(rows, colWidths=[42 * mm] + [width * mm] * len(months), repeatRows=1)
+        t.setStyle(TableStyle(grid + [("FONTSIZE", (0, 0), (-1, -1), 6.5), ("LEFTPADDING", (1, 0), (-1, -1), 2), ("RIGHTPADDING", (1, 0), (-1, -1), 2)]))
         story += [t, Spacer(1, 8)]
     for block in content.get("open_records", []):
         story += [Paragraph(escape(f"Open records: {block['dashboard']}"), styles["h2"]), Spacer(1, 3)]

@@ -182,7 +182,7 @@ class RoleService:
         company's module roles do not have yet."""
         require(p, "roles.manage")
         out = []
-        for m in db.all("enabled_modules"):
+        for m in [{"code": "foundation"}, *db.all("enabled_modules")]:
             gaps = db.all("module_role_gaps", module=m["code"])
             if gaps:
                 out.append({"module": m["code"], "roles": gaps})
@@ -191,7 +191,7 @@ class RoleService:
     def sync(self, db: Db, p: Principal, *, module: str, reason: str) -> dict:
         """Adds what the preview lists for one module. Only adds; never removes what the company changed."""
         require(p, "roles.manage")
-        if module not in {m["code"] for m in db.all("enabled_modules")}:
+        if module != "foundation" and module not in {m["code"] for m in db.all("enabled_modules")}:
             raise Invalid("The module is switched off for your company.", code="module_off")
         gaps = db.all("module_role_gaps", module=module)
         db.set_reason(need_reason(reason))
@@ -309,19 +309,19 @@ class NumberingService:
 
     def preview(self, pattern: str) -> str:
         numbering_rules.validate_pattern(pattern)
-        return numbering_rules.format_number(pattern, 1, dt.date.today())
+        return numbering_rules.format_number(pattern, 1, dt.date.today(), co="CO", site="SITE", dept="DEPT")
 
-    def create(self, db: Db, p: Principal, *, key: str, pattern: str, reset_yearly: bool) -> dict:
+    def create(self, db: Db, p: Principal, *, key: str, pattern: str, reset_yearly: bool, counter_scope: str = "company") -> dict:
         require(p, "numbering.manage")
-        numbering_rules.validate_pattern(pattern)
-        return {"row_version": db.scalar("create_numbering", key=key, pattern=pattern, reset_yearly=reset_yearly)}
+        numbering_rules.validate_pattern(pattern, reset_yearly=reset_yearly, scope=counter_scope)
+        return {"row_version": db.scalar("create_numbering", key=key, pattern=pattern, reset_yearly=reset_yearly, counter_scope=counter_scope)}
 
     def update(self, db: Db, p: Principal, key: str, *, pattern: str, reset_yearly: bool, row_version: int,
-               reason: str) -> dict:
+               reason: str, counter_scope: str = "company") -> dict:
         require(p, "numbering.manage")
-        numbering_rules.validate_pattern(pattern)
+        numbering_rules.validate_pattern(pattern, reset_yearly=reset_yearly, scope=counter_scope)
         db.set_reason(need_reason(reason))
-        result = db.one("update_numbering", key=key, pattern=pattern, reset_yearly=reset_yearly, row_version=row_version)
+        result = db.one("update_numbering", key=key, pattern=pattern, reset_yearly=reset_yearly, counter_scope=counter_scope, row_version=row_version)
         return updated(db, result, exists_query="get_numbering", key=key)
 
 

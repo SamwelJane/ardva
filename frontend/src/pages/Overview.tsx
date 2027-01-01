@@ -36,18 +36,18 @@ const AREAS: { code: AreaCode; label: string; acts: string[]; items: Item[] }[] 
   { code: "engineering", label: "Engineering", acts: ["calibration.perform", "calibration.review", "maintenance.perform", "maintenance.verify", "asset.manage", "em.manage"], items: [
     { key: "assets_active", label: "Assets in service", to: "/modules/engineering/assets?status=active", note: (c) => some(c.assets_not_fit, "not fit for use") },
     { key: "calibrations_overdue", label: "Calibrations overdue", to: "/modules/engineering/assets?view=late", late: "calibrations_overdue" },
-    { key: "maintenance_overdue", label: "Maintenance tasks overdue", to: "/modules/engineering/assets?status=active", late: "maintenance_overdue" },
+    { key: "maintenance_overdue", label: "Maintenance tasks overdue", to: "/modules/engineering/assets?view=maintenance_overdue", late: "maintenance_overdue" },
     { key: "work_open", label: "Open work orders", to: "/modules/engineering/work_orders", note: (c) => list(some(c.breakdowns_open, "breakdowns"), some(c.work_to_verify, "more to verify")) },
-    { key: "excursions_open", label: "Open excursions", to: "/modules/engineering/points" }] },
+    { key: "excursions_open", label: "Open excursions", to: "/modules/engineering/points?view=excursion" }] },
   { code: "warehouse", label: "Warehouse", acts: ["stock.receive", "stock.move", "lot.release", "dispatch.manage", "material.manage"], items: [
     { key: "lots_quarantine", label: "Lots in quarantine", to: "/modules/warehouse/lots?status=quarantine" },
     { key: "lots_blocked", label: "Blocked lots", to: "/modules/warehouse/lots?status=blocked" },
     { key: "lots_expired", label: "Expired lots with stock", to: "/modules/warehouse/lots?view=late", late: "lots_expired" },
     { key: "dispatches_open", label: "Orders to ship", to: "/modules/warehouse/dispatches?status=open" }] },
   { code: "training", label: "Training", acts: ["training.manage", "training.assess", "training.qualify"], items: [
-    { key: "overdue", label: "Overdue training", to: "/modules/training/matrix", late: "overdue" },
-    { key: "pending", label: "Training still to do", to: "/modules/training/matrix" },
-    { key: "done", label: "Completed on current versions", to: "/modules/training/matrix", note: (c) => `of ${c.assigned} assigned${c.assigned ? ` (${Math.floor((100 * c.done) / c.assigned)}%)` : ""}` }] },
+    { key: "overdue", label: "Overdue training", to: "/modules/training/matrix?state=late", late: "overdue" },
+    { key: "pending", label: "Training still to do", to: "/modules/training/matrix?state=open" },
+    { key: "done", label: "Completed on current versions", to: "/modules/training/matrix?state=done", note: (c) => `of ${c.assigned} assigned${c.assigned ? ` (${Math.floor((100 * c.done) / c.assigned)}%)` : ""}` }] },
 ];
 
 /** The conditions that need someone now, the gravest first. */
@@ -64,10 +64,10 @@ const ALERTS: [AreaCode, string, string, string, string, IconName][] = [
   ["production", "pulls_overdue", "stability pull overdue", "stability pulls overdue", "/modules/production/studies?view=late", "clock"],
   ["engineering", "assets_not_fit", "asset in service not fit for use", "assets in service not fit for use", "/modules/engineering/assets?status=active&f_fit_for_use=false", "alert"],
   ["engineering", "calibrations_overdue", "calibration overdue", "calibrations overdue", "/modules/engineering/assets?view=late", "clock"],
-  ["engineering", "maintenance_overdue", "maintenance task overdue", "maintenance tasks overdue", "/modules/engineering/assets?status=active", "clock"],
-  ["engineering", "excursions_open", "monitoring excursion open", "monitoring excursions open", "/modules/engineering/points", "alert"],
+  ["engineering", "maintenance_overdue", "maintenance task overdue", "maintenance tasks overdue", "/modules/engineering/assets?view=maintenance_overdue", "clock"],
+  ["engineering", "excursions_open", "monitoring excursion open", "monitoring excursions open", "/modules/engineering/points?view=excursion", "alert"],
   ["warehouse", "lots_expired", "expired lot still in stock", "expired lots still in stock", "/modules/warehouse/lots?view=late", "alert"],
-  ["training", "overdue", "training assignment overdue", "training assignments overdue", "/modules/training/matrix", "clock"],
+  ["training", "overdue", "training assignment overdue", "training assignments overdue", "/modules/training/matrix?state=late", "clock"],
 ];
 
 const counts = (o: Overview, code: AreaCode) => o[code]?.counts;

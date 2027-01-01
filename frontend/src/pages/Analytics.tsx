@@ -1,14 +1,16 @@
-// Dashboards, the KPI catalogue and one KPI with the records behind it. Every figure comes from the
+// Dashboards and one KPI with the records behind it. Every figure comes from the
 // server's single calculation per KPI; this page only shows it.
 import { useState } from "react";
 import { ApiError, api } from "../api/client";
 import { MonthChart, monthLabel, type MonthPoint } from "../components/MonthChart";
 import { PanelChart, type Panel } from "../components/PanelChart";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
-import { Banner, Button, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
+import { Banner, Button, Dialog, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
+import { Download, recordPath } from "../lib/analytics";
 import { Link, useRouter } from "../lib/router";
 import { useCan, useSession } from "../lib/session";
 import { useApi } from "../lib/useApi";
+import { KpiDefinition } from "./KpiScorecard";
 
 type Target = { kind: "min" | "max" | "falling" | "rising"; value: number | null; reason: string | null; standard: boolean; set_by_name: string | null };
 type KpiInfo = { id: string; name: string; calculation: string; unit: string; measured: string; chart: string; note: string | null;
@@ -28,15 +30,6 @@ const STATE: Record<string, [string, string, string]> = {
 export const DASHBOARD_LIST: [string, string][] = [["executive", "Executive"], ["quality", "Quality assurance"], ["manufacturing", "Manufacturing"],
   ["laboratory", "Laboratory and QC"], ["engineering", "Engineering and assets"], ["maintenance", "Maintenance"], ["reliability", "Reliability"],
   ["validation", "Validation and compliance"], ["warehouse", "Warehouse and supply"], ["ai", "AI and models"]];
-const ROUTE: Record<string, (id: string) => string> = {
-  deviations: (id) => `/deviations/${id}`, capas: (id) => `/capas/${id}`, audits: (id) => `/quality/audits/${id}`,
-  suppliers: (id) => `/quality/suppliers/${id}`, changes: (id) => `/quality/changes/${id}`, returns: (id) => `/quality/returns/${id}`,
-  batches: (id) => `/production/batches/${id}`, samples: (id) => `/production/samples/${id}`, oot: (id) => `/production/oot/${id}`,
-  oos: (id) => `/production/oos/${id}`, lots: (id) => `/warehouse/lots/${id}`, dispatches: (id) => `/warehouse/dispatches/${id}`,
-  assets: (id) => `/engineering/assets/${id}`, work_orders: (id) => `/engineering/work_orders/${id}`, points: (id) => `/engineering/points/${id}`,
-  users: () => "/admin/people", systems: (id) => `/governance/systems/${id}`, models: (id) => `/governance/models/${id}`,
-};
-
 const unitWord = (v: number, unit: string) => (v === 1 && unit.endsWith("s") ? unit.slice(0, -1) : unit);
 export const fmtValue = (v: number | null, unit: string) => (v === null ? "–" : unit === "%" ? `${v}%` : `${Number.isInteger(v) ? v : v.toFixed(1)} ${unitWord(v, unit)}`);
 export const targetText = (t: Target, unit: string) => (t.kind === "min" ? `at least ${fmtValue(t.value, unit)}` : t.kind === "max" ? `at most ${fmtValue(t.value, unit)}`
@@ -73,7 +66,6 @@ function TileCard({ t, month, department }: { t: Tile; month: string; department
   const change = v.value !== null && p.value !== null ? v.value - p.value : null;
   return (
     <Link to={`/analytics/kpis/${t.id}?month=${month}${department ? `&department=${department}` : ""}`} className="tile kpi-tile">
-      <span className="tile-id">{t.id}</span>
       <h3>{t.name}</h3>
       <p className="tile-value">{fmtValue(v.value, t.unit)}{v.partial && <span className="hint"> to date</span>}</p>
       {t.unit === "%" && v.denominator !== null && v.numerator !== null && <p className="hint">{v.numerator} of {v.denominator}</p>}
@@ -97,7 +89,8 @@ export function DashboardPage({ code }: { code: string }) {
   const kpiLink = (id: string, m: string) => `/analytics/kpis/${id}?month=${m}${department ? `&department=${department}` : ""}`;
   return (
     <>
-      <PageHeader title={d.data?.title ?? "Dashboard"} intro="Every figure is worked out from the company's records for complete months; open a tile or a month to see the records behind it." />
+      <PageHeader title={d.data?.title ?? "Dashboard"} intro="Every figure is worked out from the company's records for complete months; open a tile or a month to see the records behind it."
+                  actions={<Download href={`/api/v1/analytics/scorecard?format=csv&month=${month}${department ? `&department=${department}` : ""}`}>All KPIs (CSV)</Download>} />
       <PeriodPicker month={month} onChange={setMonth} departments={d.data?.departments} department={department} onDepartment={setDepartment} />
       {department && <p className="hint dept-note">Figures whose records carry a department are for the chosen department; the rest are marked "Site figure".</p>}
       {d.error && <ErrorBanner error={d.error} />}
@@ -122,7 +115,7 @@ export function DashboardPage({ code }: { code: string }) {
                 <h3>{a.title} <span className="hint">({a.records.length}{a.records.length === 10 ? "+" : ""})</span></h3>
                 {a.records.length === 0 ? <p className="hint">None.</p>
                   : <ul className="plain task-list">{a.records.map((r) => <li key={`${r.kind}-${r.rid}-${r.ref}`}>
-                      {ROUTE[r.kind] ? <Link to={ROUTE[r.kind](r.rid)}>{r.ref}</Link> : <strong>{r.ref}</strong>}
+                      {recordPath(r.kind, r.rid) ? <Link to={recordPath(r.kind, r.rid)!}>{r.ref}</Link> : <strong>{r.ref}</strong>}
                       <span className="hint"> {r.detail}</span></li>)}</ul>}
               </div>)}</div>}
         </section>
@@ -152,7 +145,7 @@ export function KpiDetail({ id }: { id: string }) {
   const counted = (v.records ?? []).filter((r) => r.in_num && r.in_den);
   return (
     <>
-      <PageHeader title={`${kpi.id} ${kpi.name}`} intro={kpi.calculation}
+      <PageHeader title={kpi.name} intro={kpi.calculation}
                   actions={<Link to="/modules/analytics/kpis" className="btn btn-secondary">All KPIs</Link>} />
       {notice && <Banner tone="success">{notice}</Banner>}
       <div className="filters"><SelectField label="Period" value={month} onChange={(m) => navigate(`/analytics/kpis/${id}?month=${m}${department ? `&department=${department}` : ""}`)}
@@ -177,20 +170,21 @@ export function KpiDetail({ id }: { id: string }) {
       {!kpi.not_measured && <section className="card"><h2>Last 12 months</h2>
         <MonthChart points={series} unit={kpi.unit} kind={kpi.chart.includes("bars") ? "bars" : "line"}
                     target={kpi.target.kind === "min" || kpi.target.kind === "max" ? kpi.target.value : null} yTitle={yTitle(kpi)}
-                    onOpen={(m) => navigate(`/analytics/kpis/${id}?month=${m}`)} /></section>}
+                    onOpen={(m) => navigate(`/analytics/kpis/${id}?month=${m}${department ? `&department=${department}` : ""}`)} /></section>}
       {!kpi.not_measured && <section className="card"><h2>Records behind {monthLabel(month)}</h2>
         {(v.records ?? []).length === 0 ? <p className="hint">No records in this period.</p> : (
           <table className="table"><thead><tr><th>Record</th>{kpi.unit === "%" && <th>Counted</th>}{(v.records ?? []).some((r) => r.amount !== null) && <th>Amount</th>}</tr></thead>
             <tbody>{(v.records ?? []).map((r, i) => (
-              <tr key={`${r.rid}-${i}`}><td>{ROUTE[r.kind] ? <Link to={ROUTE[r.kind](r.rid)}>{r.ref}</Link> : r.ref}</td>
+              <tr key={`${r.rid}-${i}`}><td>{recordPath(r.kind, r.rid) ? <Link to={recordPath(r.kind, r.rid)!}>{r.ref}</Link> : r.ref}</td>
                 {kpi.unit === "%" && <td>{r.in_num && r.in_den ? "yes" : r.in_den ? "no" : "numerator only"}</td>}
                 {(v.records ?? []).some((x) => x.amount !== null) && <td>{r.amount === null ? "" : r.amount}</td>}</tr>))}</tbody></table>)}
         {kpi.unit === "%" && v.denominator !== null && <p className="hint">{counted.length} of {(v.records ?? []).filter((r) => r.in_den).length} records counted.</p>}
       </section>}
+      <KpiDefinition id={kpi.id} name={kpi.name} unit={kpi.unit} target={kpi.target} month={month} />
       {history.length > 0 && <section className="card"><h2>Target changes</h2><ul className="plain">{history.map((h) => (
         <li key={h.id}>{targetText({ kind: h.kind as Target["kind"], value: h.value, reason: null, standard: false, set_by_name: null }, kpi.unit)} by {h.set_by_name}
           <span className="hint"> {new Date(h.set_at).toLocaleDateString("en-GB")}: {h.reason}</span></li>))}</ul></section>}
-      <Dialog open={open && !signing} title={`Change the target of ${kpi.id}`} onClose={() => setOpen(false)} footer={<>
+      <Dialog open={open && !signing} title={`Change the target of ${kpi.name}`} onClose={() => setOpen(false)} footer={<>
         <Button onClick={() => setOpen(false)}>Cancel</Button>
         <Button variant="primary" disabled={form.reason.trim().length < 10 || (["min", "max"].includes(form.kind) && form.value === "")}
                 onClick={() => setSigning(true)}>Sign</Button></>}>
@@ -200,9 +194,9 @@ export function KpiDetail({ id }: { id: string }) {
         {["min", "max"].includes(form.kind) && <TextField label={`Value (${kpi.unit})`} type="number" value={form.value} onChange={(x) => setForm({ ...form, value: x })} />}
         <TextArea label="Reason" value={form.reason} onChange={(x) => setForm({ ...form, reason: x })} hint="For example the management review that agreed it." />
       </Dialog>
-      <SignatureDialog open={signing} title={`Change the target of ${kpi.id}`} meaning="Approved" signerName={me.user.full_name}
+      <SignatureDialog open={signing} title={`Change the target of ${kpi.name}`} meaning="Approved" signerName={me.user.full_name}
                        needsCode={me.signature_needs_code} reasonRequired={false} reasonLabel="Comment"
-                       summary={<p>You set the target of {kpi.id} {kpi.name} to {targetText({ kind: form.kind as Target["kind"], value: form.value === "" ? null : Number(form.value), reason: null, standard: false, set_by_name: null }, kpi.unit)}.</p>}
+                       summary={<p>You set the target of {kpi.name} to {targetText({ kind: form.kind as Target["kind"], value: form.value === "" ? null : Number(form.value), reason: null, standard: false, set_by_name: null }, kpi.unit)}.</p>}
                        onSign={async (input: SignatureInput) => {
                          try {
                            await api.post(`/api/v1/analytics/kpis/${id}/target`, { kind: form.kind, value: form.value === "" ? null : Number(form.value),
@@ -211,26 +205,6 @@ export function KpiDetail({ id }: { id: string }) {
                          } catch (e) { const err = e as ApiError; if (err.code === "signature_failed") throw err; setSigning(false); setError(err); }
                        }}
                        onClose={() => setSigning(false)} />
-    </>
-  );
-}
-
-type Catalogue = { month: string; kpis: (KpiInfo & { available: boolean })[] };
-
-export function KpiCatalogue() {
-  const cat = useApi<Catalogue>("/api/v1/analytics/kpis");
-  const [search, setSearch] = useState("");
-  if (!cat.data) return <Loading />;
-  const rows = cat.data.kpis.filter((k) => `${k.id} ${k.name}`.toLowerCase().includes(search.toLowerCase()));
-  return (
-    <>
-      <PageHeader title="KPI catalogue" intro="The 63 KPIs: each worked out once from the records, with one calculation, one unit and one target." />
-      <div className="filters"><TextField label="Search" value={search} onChange={setSearch} /></div>
-      {rows.length === 0 ? <Empty title="No KPI matches" /> : (
-        <table className="table"><thead><tr><th>KPI</th><th>Measured</th><th>Target</th><th>Dashboards</th></tr></thead>
-          <tbody>{rows.map((k) => <tr key={k.id}><td><Link to={`/analytics/kpis/${k.id}`}>{k.id} {k.name}</Link>
-            {!k.available && <div className="hint">Not measured yet{k.not_measured ? `: ${k.not_measured}` : ""}</div>}</td>
-            <td>{k.measured}</td><td>{targetText(k.target, k.unit)}</td><td>{k.dashboards.join(", ")}</td></tr>)}</tbody></table>)}
     </>
   );
 }

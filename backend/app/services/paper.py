@@ -22,6 +22,8 @@ from typing import Any, Protocol
 
 from app.db.base import Db
 from app.domain import logbook_schema, page_reading
+from app.domain.logbook_layout import Layout
+from app.domain.page_match import Expected, LayoutMatcher, PageMatch, PageMatcher
 from app.domain.errors import Conflict, Invalid, NotFound, SegregationOfDuties, StaleVersion
 from app.domain.policy import Principal, require
 
@@ -43,7 +45,9 @@ class Reader(Protocol):
 
 
 class PaperPageService:
-    def __init__(self, auth: AuthService, signatures: SignatureService, files: FileService) -> None:
+    def __init__(self, auth: AuthService, signatures: SignatureService, files: FileService,
+                 matcher: PageMatcher | None = None) -> None:
+        self.matcher: PageMatcher = matcher or LayoutMatcher()  # another page checker can take its place here
         self.auth = auth
         self.signatures = signatures
         self.files = files
@@ -92,6 +96,50 @@ class PaperPageService:
         return {"page": page, "columns": lb["columns"], "lines": lines,
                 "entries": db.all("paper_entries_of", page_id=page_id)}
 
+    # ---- is it the right form (worker) and what to do when it is not (a person) -----------------------
+    def _match(self, page: dict, data: bytes, reader: Reader, words: list[page_reading.Line]) -> PageMatch | None:
+        """None when the format has no approved printed layout to compare with."""
+        if not page["layout"] or not page["layout"].get("verify_scans"):
+            return None
+        from app.output.logbook_page import geometry
+        layout = Layout.model_validate(page["layout"])
+        identify = getattr(reader, "identify", None)
+        extra = page_reading.parse_tsv(identify(data, page["content_type"])) if identify else []
+        return self.matcher.compare(data, [*words, *extra], Expected(
+            sheets=geometry(layout, page["columns"]), title=page["template_name"], format_no=page["format_no"] or "",
+            revision=str(page["template_version"]), logbook_no=page["logbook_number"]))
+
+    def set_aside(self, db: Db, p: Principal) -> list[dict]:
+        require_module(db, MODULE)
+        require(p, "logbook.convert")
+        return db.all("pages_set_aside")
+
+    def decide_set_aside(self, db: Db, p: Principal, page_id: uuid.UUID, *, action: str, note: str, row_version: int,
+                         logbook_id: uuid.UUID | None = None, page_no: int | None = None) -> dict:
+        """Accept the page after comparing it, reject it, or file it in the book it belongs to. The picture is kept in
+        every case; a page filed elsewhere is read and checked again there."""
+        require_module(db, MODULE)
+        page = self._page(db, page_id)
+        require(p, "logbook.convert", page["department_id"])
+        if page["status"] != "set_aside" or page["row_version"] != row_version:
+            raise StaleVersion("The page is not waiting for a decision, or was changed. Reload it.")
+        if page["uploaded_by"] == p.user_id:
+            raise SegregationOfDuties("A page that was set aside is decided by someone other than the person who uploaded it.")
+        note = need_reason(note)
+        moved = None
+        if action == "move":
+            other = db.one("get_logbook", logbook_id=logbook_id) if logbook_id else None
+            if other is None or other["id"] == page["logbook_id"]:
+                raise Invalid("Choose the logbook the page belongs to.", code="bad_logbook")
+            moved = db.must("create_paper_page", logbook_id=other["id"], book_ref=page["book_ref"], page_no=page_no or page["page_no"],
+                            file_id=page["file_id"], uploaded_by=p.user_id)["id"]
+        db.set_reason(note)
+        out = db.scalar("decide_set_aside", page_id=page_id, status="read" if action == "accept" else "rejected", note=note, moved_to_id=moved, row_version=row_version)
+        db.set_reason(None)
+        if out is None:
+            raise StaleVersion("The page was changed. Reload it.")
+        return {"row_version": out, "moved_to_id": moved}
+
     # ---- reading (worker) -------------------------------------------------------------
     def read_queued(self, db: Db, storage: Storage, reader: Reader, *, limit: int = 20) -> int:
         """Reads the pages waiting in this company. A reading problem never
@@ -100,6 +148,7 @@ class PaperPageService:
         for page in db.all("queued_pages", limit=limit):
             lines: list[page_reading.ProposedRow] = []
             text, confidence, error = "", None, None
+            match: PageMatch | None = None
             try:
                 engine = reader.engine
             except Exception as exc:  # the reader is not installed
@@ -114,6 +163,7 @@ class PaperPageService:
                     text = "\n".join(line.text for line in words)
                     confidence = page_reading.mean_confidence(words)
                     lines = page_reading.propose_rows(words, page["columns"])
+                    match = self._match(page, data, reader, words)
                 except Exception as exc:  # recorded on the page, never lost
                     logger.warning("page %s could not be read: %s", page["id"], exc)
                     error = str(exc)[:500]
@@ -121,8 +171,12 @@ class PaperPageService:
                 db.scalar("add_paper_line", page_id=page["id"], line_no=row.line_no, raw_text=row.raw_text[:2000],
                           proposed=json.dumps(row.values, default=str),
                           confidence=json.dumps({k: round(v, 1) for k, v in row.confidence.items()}))
-            db.set_reason("Page read by the text reader" if error is None else "Page could not be read")
+            aside = match is not None and match.verdict != "match"
+            db.set_reason("Set aside: not clearly a page of the approved format" if aside else
+                          "Page read by the text reader" if error is None else "Page could not be read")
             db.scalar("mark_page_read", page_id=page["id"], read_engine=engine, read_text=text[:20000] or None,
+                      status="set_aside" if aside else "read", verdict=match.verdict if match else "not_checked", match_score=match.score if match else None,
+                      match_detail=json.dumps(match.detail if match else {}), match_engine=self.matcher.engine if match else None,
                       read_confidence=confidence, read_error=error)
             db.set_reason(None)
             done += 1

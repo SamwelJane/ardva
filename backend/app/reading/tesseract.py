@@ -37,7 +37,12 @@ class TesseractReader:
                 raise ReaderUnavailable(f"The text reader is not installed: {exc}") from exc
         return self._version
 
-    def read(self, data: bytes, content_type: str) -> str:
+    def identify(self, data: bytes, content_type: str) -> str:
+        """The words of the page read as blocks of text: better for the printed head of a form than the row-by-row
+        reading, which is made for the lines of the table."""
+        return self.read(data, content_type, mode="4")
+
+    def read(self, data: bytes, content_type: str, mode: str = "6") -> str:
         suffix = IMAGE_TYPES.get(content_type)
         if suffix is None:
             raise ValueError("Only PNG, JPEG and TIFF page images can be read. Scan the page as an image.")
@@ -46,7 +51,7 @@ class TesseractReader:
             with open(path, "wb") as f:
                 f.write(data)
             try:
-                out = subprocess.run([self.binary, path, "stdout", "-l", self.lang, "--psm", "6", "tsv"],
+                out = subprocess.run([self.binary, path, "stdout", "-l", self.lang, "--psm", mode, "tsv"],
                                      capture_output=True, text=True, timeout=self.timeout)
             except FileNotFoundError as exc:
                 raise ReaderUnavailable("The text reader is not installed.") from exc

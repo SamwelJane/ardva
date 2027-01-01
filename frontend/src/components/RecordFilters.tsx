@@ -11,7 +11,7 @@ import { useDebounced } from "./QuickFind";
 import { Button, Checkbox, SelectField, TextField } from "./ui";
 
 export type Filter<T> = { key: string; label: string; of: (row: T) => string | null | undefined; word?: (value: string) => string };
-export type View<T> = { key: string; label: string; test: (row: T) => boolean };
+export type View<T> = { key: string; label: string; test: (row: T) => boolean; quiet?: boolean };
 
 /** The parts of the address a list keeps: search words, open only, status, view and field filters. */
 export function useListAddress() {
@@ -20,7 +20,7 @@ export function useListAddress() {
   const get = (k: string) => q.get(k) ?? "";
   const set = (changes: Record<string, string>) => {
     const next = Object.fromEntries(q.entries());
-    delete next.new;
+    for (const k of Object.keys(next)) if (k === "new" || k.startsWith("p_")) delete next[k];  // the form that was open
     navigate(pathOnly(path) + query({ ...next, ...changes }), { replace: true });
   };
   return { get, set };
@@ -36,7 +36,8 @@ export function useSearch(openByDefault = true) {
   // The address changed by itself (the menu, Back): the box follows it.
   useEffect(() => { if (asked !== last.current) { last.current = asked; setText(asked); } }, [asked]);
   const all = get("all") === "1";
-  return { text, setText, typed, openOnly: openByDefault && !all, setOpenOnly: (v: boolean) => set({ all: v ? "" : "1", status: "", view: "" }) };
+  return { text, setText, typed, openOnly: openByDefault ? !all : get("open") === "1",
+    setOpenOnly: (v: boolean) => set({ ...(openByDefault ? { all: v ? "" : "1" } : { open: v ? "1" : "" }), status: "", view: "" }) };
 }
 
 const words = (s: string) => s.replace(/_/g, " ");
@@ -62,7 +63,7 @@ export function FilterBar<T>({ search, hint, openLabel, state, label, children }
   const tallies = [
     { key: "", label: "All", n: byField.length, on: !status && !view, pick: () => set({ status: "", view: "" }) },
     ...statuses.map((s) => ({ key: s, label: statusWord(s), n: byField.filter((r) => statusOf(r) === s).length, on: status === s, pick: () => set({ status: status === s ? "" : s, view: "" }) })),
-    ...views.map((v) => ({ key: `v-${v.key}`, label: v.label, n: byField.filter(v.test).length, on: view === v.key, pick: () => set({ view: view === v.key ? "" : v.key, status: "" }) })).filter((v) => v.n > 0 || v.on),
+    ...views.map((v) => ({ key: `v-${v.key}`, label: v.label, n: byField.filter(v.test).length, on: view === v.key, quiet: v.quiet, pick: () => set({ view: view === v.key ? "" : v.key, status: "" }) })).filter((v) => (v.n > 0 && !v.quiet) || v.on),
   ];
   // Only the values the listed records have; a field with nothing to choose between is not offered.
   const fields = chosen.map(({ f, value }) => ({ f, value, options: [...new Set(all.map((r) => f.of(r) ?? "").filter(Boolean))].sort((a, b) => a.localeCompare(b, "en")) }))

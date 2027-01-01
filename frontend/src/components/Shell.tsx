@@ -18,18 +18,21 @@ export function allowed(i: { permission?: string | string[] }, can: (p: string) 
   return (Array.isArray(i.permission) ? i.permission : [i.permission]).some((p) => can(p));
 }
 
-type Group = { id: string; label: string; icon: IconName; items: Item[]; sections?: { label: string; items: Item[] }[] };
+type Group = { id: string; label: string; icon: IconName; items: Item[]; folds?: boolean; sections?: { label: string; items: Item[] }[] };
 const ICONS: Record<string, IconName> = { documents: "documents", quality: "quality", warehouse: "warehouse", production: "production",
   engineering: "engineering", analytics: "analytics", training: "training" };
 
 const asGroup = (m: NavModule): Group => ({
-  id: m.code, label: m.name, icon: ICONS[m.code] ?? "documents", items: m.groups.flatMap((g) => g.screens),
+  id: m.code, label: m.name, icon: ICONS[m.code] ?? "documents", items: m.groups.flatMap((g) => g.screens), folds: m.folds,
   sections: m.groups.map((g) => ({ label: g.label, items: g.screens.map((s) => ({ to: s.to, label: s.label, title: subTitle(s.subs) })) })),
 });
 
 const NARROW = "ardva.sidebar";  // a preference of this browser, not a record
 const readNarrow = () => { try { return window.localStorage.getItem(NARROW); } catch { return null; } };
 const writeNarrow = (v: string) => { try { window.localStorage.setItem(NARROW, v); } catch { /* the preference is just not kept */ } };
+
+const FOLDED = "ardva.sidebar.folded";
+const readFolded = (): string[] => { try { const v = JSON.parse(window.localStorage.getItem(FOLDED) ?? "null"); return Array.isArray(v) ? v : ["Validation and data integrity", "Data and integrations"]; } catch { return []; } };
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { me, signOut } = useSession();
@@ -51,7 +54,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
       id: "admin", label: "Administration", icon: "admin" as IconName, items: [
         { to: "/admin/people", label: "People", permission: "users.read" },
         { to: "/admin/roles", label: "Roles", permission: "users.read" },
+        { to: "/admin/company", label: "Company identity", permission: ["config.read", "config.propose", "config.review", "config.approve", "settings.manage"] },
+        { to: "/admin/qms", label: "QMS settings", permission: ["config.read", "config.propose", "config.review", "config.approve", "settings.manage"] },
         { to: "/admin/departments", label: "Sites and departments" },
+        { to: "/admin/deputies", label: "Deputies" },
+        { to: "/admin/denials", label: "Refused attempts", permission: "audit.read" },
+        { to: "/admin/ardva", label: "Arrangements with Ardva", permission: "settings.manage" },
         { to: "/admin/settings", label: "Security settings", permission: "settings.manage" },
         { to: "/admin/sso", label: "Single sign-on", permission: "settings.manage" },
         { to: "/admin/modules", label: "Module switches", permission: "modules.manage" },
@@ -79,6 +87,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [path]);
   useEffect(() => { document.title = info?.title ? `${info.title} · Ad Solutions` : "Ad Solutions"; }, [info]);
   const tell = useCallback((i: PageInfo | null) => setInfo(i), []);
+  const [folded, setFolded] = useState(readFolded);
+  const fold = (label: string) => { const next = folded.includes(label) ? folded.filter((x) => x !== label) : [...folded, label]; setFolded(next); try { window.localStorage.setItem(FOLDED, JSON.stringify(next)); } catch { /* not kept */ } };
   const setWidth = (n: boolean) => { setNarrow(n); writeNarrow(n ? "narrow" : "wide"); };
 
   const here = (to: string) => (place && place.screen.to === to ? "page" as const : undefined);
@@ -122,14 +132,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </button>
               {g.sections
                 ? <div id={`nav-${g.id}`} className="nav-items" hidden={open !== g.id}>
-                    {g.sections.map((sec) => (
-                      <div key={sec.label} className="nav-section">
-                        <div className="nav-section-head" id={`nav-${g.id}-${sec.label.replace(/\W+/g, "-")}`}>{sec.label}</div>
-                        <ul aria-labelledby={`nav-${g.id}-${sec.label.replace(/\W+/g, "-")}`}>
-                          {sec.items.map((i) => <li key={i.to}><Link to={i.to} title={i.title} aria-current={here(i.to)}>{i.label}</Link></li>)}
+                    {g.sections.map((sec) => {
+                      const head = `nav-${g.id}-${sec.label.replace(/\W+/g, "-")}`, shut = g.folds === true && folded.includes(sec.label), current = sec.items.find((i) => here(i.to));
+                      return <div key={sec.label} className="nav-section">
+                        {g.folds ? <button type="button" className="nav-section-head nav-fold" id={head} aria-expanded={!shut} aria-controls={`${head}-list`} onClick={() => fold(sec.label)}>{sec.label}<Icon name="chevron" size={12} className="nav-arrow" /></button>
+                          : <div className="nav-section-head" id={head}>{sec.label}</div>}
+                        <ul id={`${head}-list`} aria-labelledby={head} hidden={shut && !current}>
+                          {(shut && current ? [current] : sec.items).map((i) => <li key={i.to}><Link to={i.to} title={i.title} aria-current={here(i.to)}>{i.label}</Link></li>)}
                         </ul>
-                      </div>
-                    ))}
+                      </div>;
+                    })}
                   </div>
                 : <ul id={`nav-${g.id}`} className="nav-items" hidden={open !== g.id}>
                     {g.items.map((i) => <li key={i.to}><Link to={i.to}>{i.label}</Link></li>)}

@@ -57,9 +57,9 @@ class QualityService:
             raise Invalid(f"Choose an active person as the {role}.", code="bad_person")
         return u
 
-    def _number(self, db: Db, key: str, prefix: str) -> str:
+    def _number(self, db: Db, key: str, prefix: str, department_id: uuid.UUID | None = None) -> str:
         db.run("ensure_numbering", key=key, pattern=f"{prefix}-{{YYYY}}-{{SEQ:4}}")
-        return str(db.scalar("next_number", key=key))
+        return str(db.scalar("issue_number", key=key, department_id=department_id, site_id=None))
 
     # ---- deviations: report and read ---------------------------------------------------------
     def report(self, db: Db, p: Principal, *, title: str, description: str, category: str,
@@ -77,7 +77,7 @@ class QualityService:
         if bad:
             raise Invalid("Batch numbers are letters, digits and - / . _ only.", code="bad_batch",
                           details={"fields": {"batches": ", ".join(bad)}})
-        number = self._number(db, "quality.deviation", "DEV")
+        number = self._number(db, "quality.deviation", "DEV", department_id)
         row = db.must("create_deviation", number=number, title=title.strip(), description=description.strip(),
                       category=category, department_id=department_id, location=(location or "").strip() or None,
                       batches="{" + ",".join(f'"{b}"' for b in clean_batches) + "}", occurred_at=occurred_at,

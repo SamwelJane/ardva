@@ -14,17 +14,25 @@ from app.services.admin import (ModuleService, NumberingService, OrgService, Rol
 from app.services.audit_files import AuditService, FileService
 from app.services.auth import AuthService
 from app.services.common import RequestMeta
+from app.services.configuration import ConfigurationService, OrganisationService
 from app.services.documents import DocumentService
 from app.services.logbooks import LogbookService
+from app.services.logbook_formats import LogbookFormatService
+from app.services.risk import RiskService
+from app.services.sop import SopService
+from app.services.standard_forms import StandardFormService
 from app.services.output import OutputService
 from app.services.overview import OverviewService
 from app.services.tasks import TaskService
 from app.services.paper import PaperPageService
 from app.services.personnel import PersonnelService
 from app.services.quality import QualityService
+from app.services.analysis import AnalysisService
 from app.services.analytics import AnalyticsService
 from app.services.engineering import EngineeringService
+from app.services.data_trust import DataTrustService
 from app.services.governance import GovernanceService
+from app.services.intelligence import IntelligenceService
 from app.services.reports import ReportService
 from app.services.migration import MigrationService
 from app.services.integrations import IntegrationService
@@ -33,7 +41,10 @@ from app.services.production import ProductionService
 from app.services.quality_records import QualityRecordsService
 from app.services.warehouse import WarehouseService
 from app.services.training import TrainingService
+from app.services.training_records import TrainingRecordsService
 from app.services.platform import PlatformService
+from app.services.platform_console import ConsoleService
+from app.services.logbook_requests import LogbookRequestService
 from app.services.sso import SsoService
 
 
@@ -43,6 +54,8 @@ class Services:
     auth: AuthService
     sso: SsoService
     platform: PlatformService
+    console: ConsoleService
+    logbook_requests: LogbookRequestService
     users: UserService
     roles: RoleService
     org: OrgService
@@ -53,9 +66,16 @@ class Services:
     support: SupportService
     audit: AuditService
     files: FileService
+    configuration: ConfigurationService
+    organisation: OrganisationService
     documents: DocumentService
     logbooks: LogbookService
+    logbook_formats: LogbookFormatService
+    sop: SopService
+    standard_forms: StandardFormService
+    risk: RiskService
     training: TrainingService
+    training_records: TrainingRecordsService
     personnel: PersonnelService
     paper: PaperPageService
     quality: QualityService
@@ -64,6 +84,9 @@ class Services:
     production: ProductionService
     engineering: EngineeringService
     analytics: AnalyticsService
+    intelligence: IntelligenceService
+    analysis: AnalysisService
+    data_trust: DataTrustService
     governance: GovernanceService
     reports: ReportService
     migration: MigrationService

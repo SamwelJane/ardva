@@ -61,3 +61,9 @@ class SignatureFailed(DomainError):
 class TooManyRequests(DomainError):
     status = 429
     code = "too_many_requests"
+
+
+class PrintFailed(DomainError):
+    """A print that could not be made. Nothing is handed out, and the reader is told why."""
+    status = 500
+    code = "print_failed"

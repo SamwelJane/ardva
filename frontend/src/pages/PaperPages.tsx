@@ -19,6 +19,8 @@ const STATUS: Record<PaperPageRow["status"], { label: string; tone: "info" | "wa
   read: { label: "to transcribe", tone: "warn" },
   transcribed: { label: "to check", tone: "info" },
   checked: { label: "checked", tone: "good" },
+  set_aside: { label: "set aside", tone: "warn" },
+  rejected: { label: "rejected", tone: "neutral" },
 };
 
 function pageName(p: { book_ref: string; page_no: number }) {
@@ -173,6 +175,8 @@ export function PaperPage({ id }: { id: string }) {
       </div>
       {page.status === "queued" && <Banner tone="info">The reader has not looked at this page yet. Come back in a few minutes.</Banner>}
       {page.read_error && <Banner tone="warning">The page was not read automatically: {page.read_error} Type the lines from the image.</Banner>}
+      {page.status === "set_aside" && <Banner tone="warning">This page is not clearly the approved format of the logbook. Quality assurance compares it before anything is typed from it.{can("logbook.convert") && <> <Link to="/modules/documents/scans">Pages set aside</Link></>}</Banner>}
+      {page.status === "rejected" && <Banner tone="warning">This page was rejected and does not count: {page.review_note}</Banner>}
       {page.returned_reason && page.status === "read" && <Banner tone="warning">Returned by the checker: {page.returned_reason}</Banner>}
       {notice && <Banner tone="success">{notice}</Banner>}
       <ErrorBanner error={error} />

@@ -15,11 +15,13 @@ import io
 import pikepdf
 import pikepdf.pdfa
 
+from app.domain.errors import PrintFailed
+
 FLAVOUR = "2b"
 LABEL = "PDF/A-2b"
 
 
-class PdfaFailure(RuntimeError):
+class PdfaFailure(PrintFailed):
     pass
 
 

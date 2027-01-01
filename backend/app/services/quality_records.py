@@ -101,10 +101,10 @@ class QualityRecordsService:
             raise NotFound("The record was not found.")
         return row
 
-    def _number(self, db: Db, kind: str) -> str:
+    def _number(self, db: Db, kind: str, department_id: Any = None) -> str:
         _, _, _, key, pattern = self._kind(kind)
         db.run("ensure_numbering", key=key, pattern=pattern)
-        return str(db.scalar("next_number", key=key))
+        return str(db.scalar("issue_number", key=key, department_id=department_id, site_id=None))
 
     def _person(self, db: Db, user_id: Any, role: str) -> None:
         if user_id is None or db.one("active_user", user_id=user_id) is None:
@@ -184,7 +184,7 @@ class QualityRecordsService:
         if kind == "changes":
             if data.get("temporary_until") and data["temporary_until"] <= dt.date.today():
                 raise Invalid("A temporary change ends after today.", code="bad_date")
-            return db.must("create_change", number=self._number(db, kind), title=data["title"].strip(),
+            return db.must("create_change", number=self._number(db, kind, data.get("department_id")), title=data["title"].strip(),
                            description=data["description"].strip(), justification=data["justification"].strip(),
                            change_type=data["change_type"], temporary_until=data.get("temporary_until"),
                            department_id=data.get("department_id"), proposed_by=p.user_id)
@@ -226,7 +226,7 @@ class QualityRecordsService:
                 self._person(db, data.get("lead_auditor_id"), "lead auditor")
             if data["kind"] == "supplier" and not data.get("supplier_id"):
                 raise Invalid("Choose the supplier to audit.", code="bad_audit", details={"fields": {"supplier_id": "Required."}})
-            return db.must("create_audit", number=self._number(db, kind), kind=data["kind"], title=data["title"].strip(),
+            return db.must("create_audit", number=self._number(db, kind, data.get("department_id")), kind=data["kind"], title=data["title"].strip(),
                            scope=data["scope"].strip(), department_id=data.get("department_id"),
                            supplier_id=data.get("supplier_id") if data["kind"] == "supplier" else None,
                            auditor=data["auditor"].strip(), lead_auditor_id=data.get("lead_auditor_id"),

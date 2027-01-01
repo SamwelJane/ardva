@@ -266,11 +266,11 @@ def run(viewport, label, shots: Path):
         ink = page.wait_for_function("""() => { const c = document.querySelector('.pdf-page canvas'); if (!c || !c.width) return false;
             const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] < 100) return true; return false; }""")
         check(f"{label}: an attached PDF is drawn on the page under the real security policy", bool(ink))
-        page.wait_for_function("document.querySelector('.pdf-page .sr-only').textContent.includes('Controlled page 1')")
+        page.wait_for_function("() => document.querySelector('.pdf-page .sr-only').textContent.includes('Controlled page 1')")
         check(f"{label}: its words are there for screen readers", True)
         page.get_by_role("button", name="Next page").click()
         page.get_by_text("Page 2 of 3").wait_for()
-        page.wait_for_function("document.querySelector('.doc-scroll').scrollTop > 200")
+        page.wait_for_function("() => document.querySelector('.doc-scroll').scrollTop > 200")
         check(f"{label}: the page buttons move through the PDF", True)
         page.get_by_role("button", name="Larger").click()
         check(f"{label}: the text can be made larger", page.get_by_text("115%").is_visible())

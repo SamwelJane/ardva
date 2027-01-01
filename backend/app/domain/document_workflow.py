@@ -1,5 +1,9 @@
 """The life cycle of a document version.
 
+A company can set its own approval chain in the QMS settings: the review and
+approval states then hold as many signed steps as the chain has, each for the
+person or role it names (docs.version_step).
+
 draft -> in_review -> in_approval -> approved -> released -> effective -> superseded
                                                                        -> retired
 A reviewer, approver or releaser can return the version to draft with a reason.
@@ -16,6 +20,7 @@ DOCUMENT_TYPES = {
     "protocol": ("protocols", "PRT"), "specification": ("protocols", "SPEC"),
     "work_instruction": ("protocols", "WI"), "test_procedure": ("protocols", "STP"),
     "form": ("records", "FRM"), "logbook_form": ("records", "LBF"),
+    "report": ("protocols", "RPT"), "register": ("records", "REG"),
 }
 
 VERSION_WORKFLOW = Workflow(

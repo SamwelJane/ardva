@@ -169,6 +169,11 @@ class DocsApi:
             q = urlparse(req.url).query
             ts = [t for t in self.templates if "status=effective" not in q or t["status"] == "effective"]
             return reply(200, ts)
+        if len(parts) == 4 and parts[2] == "logbook-templates" and method == "GET":
+            t = next(t for t in self.templates if t["id"] == parts[3])
+            t = {"header": [], "layout": {}, "instructions": "", **t}
+            return reply(200, {"format": t, "versions": [t], "compared_with": None, "changes": [], "before": None, "identity": {"company": {"legal_name": "Demo Company Alpha"}},
+                               "signatures": [], "books": [], "can": {"design": True, "approve": t["created_by"] != self.user}})
         if path == "/api/v1/logbook-templates" and method == "POST":
             self.templates.append({"id": str(uuid.uuid4()), "code": body["code"], "version_no": 1, "name": body["name"],
                                    "purpose": body["purpose"], "status": "draft", "verify_all": body["verify_all"],
@@ -335,36 +340,39 @@ def run(viewport, label, shots: Path):
         api.user = ME
         page.goto(f"{BASE}/modules/documents/templates")
         page.get_by_role("heading", name="Logbook templates").wait_for()
-        row = page.locator("tr", has_text="CLEAN")
-        check(f"{label}: a template made by someone else can be approved", row.get_by_role("button", name="Approve").count() == 1)
+        page.get_by_role("link", name="CLEAN", exact=True).click()
+        page.get_by_role("heading", name="CLEAN version 1").wait_for()
+        check(f"{label}: a template made by someone else can be approved", page.get_by_role("button", name="Approve", exact=True).count() == 1)
+        page.goto(f"{BASE}/modules/documents/templates")
         page.get_by_role("button", name="New template").click()
+        page.get_by_label("Code", exact=True).fill("temp-hum")
+        page.get_by_role("tab", name="Title and words").click()
+        page.get_by_label("Title", exact=True).fill("Temperature and humidity log")
+        page.get_by_role("tab", name="Column").click()
+        page.get_by_label("Name of the column").fill("Temperature")
+        page.get_by_label("What is written in it").select_option("number")
+        page.get_by_label("Lower limit").fill("2")
+        page.get_by_label("Upper limit").fill("8")
+        check(f"{label}: the page shows the limits while it is drawn", "2–8" in page.locator(".sheet").first.inner_text())
+        page.get_by_role("button", name="Create draft").click()
+        page.get_by_role("heading", name="TEMP-HUM version 1").wait_for()
+        check(f"{label}: own template cannot be approved by its designer", page.get_by_role("button", name="Approve", exact=True).count() == 0)
+        page.get_by_role("tab", name="Title and words").click()
+        page.get_by_label("Purpose").fill("Storage rooms")
+        page.get_by_role("button", name="Save", exact=True).click()
         dlg = page.get_by_role("dialog")
-        dlg.get_by_label("Code").fill("temp-hum")
-        dlg.get_by_label("Name").fill("Temperature and humidity log")
-        dlg.get_by_label("Label").fill("Temperature")
-        check(f"{label}: key is suggested from the label", dlg.get_by_label("Key").input_value() == "temperature")
-        dlg.get_by_label("Type").select_option("number")
-        dlg.get_by_label("Lower limit").fill("2")
-        dlg.get_by_label("Upper limit").fill("8")
-        check(f"{label}: paper preview shows the limits", "2–8" in dlg.locator(".paper").inner_text())
-        dlg.get_by_role("button", name="Create draft").click()
-        page.locator("tr", has_text="TEMP-HUM").wait_for()
-        check(f"{label}: own template cannot be approved by its designer",
-              page.locator("tr", has_text="TEMP-HUM").get_by_role("button", name="Approve").count() == 0)
-        page.locator("tr", has_text="TEMP-HUM").get_by_role("button", name="Edit").click()
-        dlg = page.get_by_role("dialog")
-        dlg.get_by_label("Purpose").fill("Storage rooms")
+        dlg.get_by_label("Reason").fill("Purpose was missing")
         dlg.get_by_role("button", name="Save", exact=True).click()
-        page.get_by_label("Reason").fill("Purpose was missing")
-        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
-        page.get_by_role("dialog").wait_for(state="hidden")
+        dlg.wait_for(state="hidden")
         check(f"{label}: a template draft is changed with a reason", api.changed[-1].get("purpose") == "Storage rooms"
               and api.changed[-1]["reason"] == "Purpose was missing", str(api.changed[-1]))
-        row.get_by_role("button", name="Approve").click()
+        page.screenshot(path=str(shots / f"{label}-logbook-format.png"), full_page=True)
+        page.goto(f"{BASE}/logbook-formats/t-clean")
+        page.get_by_role("button", name="Approve", exact=True).click()
         dlg = page.get_by_role("dialog")
         dlg.get_by_label("Password").fill("harbour-mango-violet-38")
         dlg.get_by_role("button", name="Sign").click()
-        page.get_by_text("CLEAN version 1 approved").wait_for()
+        page.get_by_text("Approved. New logbooks use it from now on.").wait_for()
         check(f"{label}: template approved with a signature", "approved-template" in api.signatures)
 
         # ---- logbook

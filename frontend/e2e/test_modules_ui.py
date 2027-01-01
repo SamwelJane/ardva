@@ -22,11 +22,12 @@ CODES = ["documents", "quality", "warehouse", "production", "engineering", "anal
 HEADINGS = {
     "Document management": ["Site documents", "SOPs and batch records", "Protocols and specifications", "Logbooks and records"],
     "Quality management": ["Events and change", "Market and product"],
-    "Warehouse, materials and sales": ["Inbound", "Lots and stock", "Sales and distribution"],
-    "Production and QC laboratory": ["Manufacturing", "QC laboratory", "Validation"],
-    "Facility and engineering": ["Equipment", "Maintenance", "Facilities and utilities"],
-    "Data analytics": ["Dashboards", "Quality performance", "Validation and data integrity", "Integrations and data"],
-    "Training and personnel": ["Training programme", "Records and effectiveness", "People and site"],
+    "Warehouse, materials and sales": ["Overview", "Warehouse", "Materials", "Inventory", "Procurement and suppliers", "Sales", "Reports and settings"],
+    "Production and QC laboratory": ["Overview", "Production management", "QC laboratory", "Laboratory resources", "Performance"],
+    "Facility and engineering": ["Overview", "Equipment", "Calibration and qualification", "Maintenance", "Facilities and utilities", "Hygiene and waste", "Reports and procedures"],
+    "Data analytics": ["Intelligence", "Operational analytics", "Performance management", "AI and advanced analytics", "Validation and data integrity", "Data and integrations"],
+    "Training and personnel": ["Overview", "Training management", "GMP training", "Competency management", "Assessments and effectiveness", "Employee training records",
+                               "Reports and analytics", "People on site"],
 }
 PERMS = ["users.read", "audit.read", "deviation.report", "quality.read", "stock.read", "production.read", "eng.read",
          "analytics.read", "integration.manage", "training.read", "visitors.manage", "docs.read"]
@@ -87,10 +88,10 @@ def run(viewport, label, shots: Path):
         check(f"{label}: a screen names the sub-modules it carries",
               nav.get_by_role("link", name="Visitors and contractors").get_attribute("title") == "7.11 Visitors, contractors and site access")
 
-        for where, module, why in (("/modules/production/mbrs", "Document management", "master batch records sit under Document management"),
+        for where, module, why in (("/modules/production/mbrs", "Production and QC laboratory", "master batch records, listed in two modules, open in the one that keeps them"),
                                    ("/modules/quality/suppliers", "Warehouse, materials and sales", "suppliers sit under Warehouse"),
                                    ("/modules/quality/reviews", "Data analytics", "management reviews sit under Data analytics"),
-                                   ("/modules/production/trends", "Data analytics", "process trends sit under Data analytics"),
+                                   ("/modules/production/trends", "Production and QC laboratory", "process trends, listed in two modules, open in the one that keeps them"),
                                    ("/modules/engineering/points", "Facility and engineering", "monitoring sits under Facility and engineering")):
             page.goto(f"{BASE}{where}")
             page.locator("main h1").first.wait_for()

@@ -7,11 +7,11 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import Response
 from pydantic import Field
 
 from app.api import schemas as s
 from app.api.deps import Services, services, token
+from app.api.download import file_response
 from app.api.v1.records_router import make_router
 
 
@@ -40,7 +40,7 @@ def _fixed(router: APIRouter) -> None:
     def report_pdf(record_id: uuid.UUID, request: Request, svc: Services = Depends(services)):
         with svc.auth.request(token(request)) as (db, st):
             name, data = svc.reports.pdf(db, st.principal, record_id, svc.output.layout(db))
-        return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+        return file_response(name, data)
 
 
 router = make_router("/api/v1/reports", "reports", "reports", {"reports": ReportIn},

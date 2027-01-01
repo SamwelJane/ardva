@@ -5,8 +5,9 @@ transaction per company, under row-level security.
   python -m app.worker --every 300   run them every 5 minutes
 
 Jobs: effective-date activation of released document versions (which also
-assigns the training), reading scanned pages of paper logbooks, saving last
-month's month-end KPI positions once (they never change afterwards), and
+assigns the training), a message once for each approval step past its date, reading scanned pages of paper logbooks, saving last
+month's month-end KPI positions once (they never change afterwards), assigning
+training that a role, a department or a refresher asks for (once an hour), and
 delivering the integration outbox (webhooks, email, SMS) with retries.
 Uses ARDVA_WORKER_DATABASE_URL (role ardva_worker).
 """
@@ -25,6 +26,7 @@ from app.services.audit_files import Storage
 from app.services.documents import DocumentService
 from app.services.integrations import IntegrationService
 from app.services.paper import PaperPageService, Reader
+from app.services.training_records import TrainingRecordsService
 
 log = logging.getLogger("ardva.worker")
 ACTOR = "System (scheduled worker)"
@@ -32,19 +34,24 @@ ACTOR = "System (scheduled worker)"
 
 def run_once(tx: TxFactory, documents: DocumentService, paper: PaperPageService | None = None,
              storage: Storage | None = None, reader: Reader | None = None, analytics: AnalyticsService | None = None,
-             integrations: IntegrationService | None = None, sender: Sender | None = None) -> dict:
+             integrations: IntegrationService | None = None, sender: Sender | None = None,
+             training: TrainingRecordsService | None = None) -> dict:
     with tx(Context(actor=ACTOR)) as db:
         tenants = [r["id"] for r in db.all("worker_tenants")]
-    done = {"companies": len(tenants), "activated": 0, "pages_read": 0, "kpi_saved": 0, "sent": 0, "failed": 0}
+    done = {"companies": len(tenants), "activated": 0, "pages_read": 0, "kpi_saved": 0, "assigned": 0, "escalated": 0, "sent": 0, "failed": 0}
     for tenant in tenants:
         try:
             with tx(Context(tenant_id=tenant, actor=ACTOR)) as db:
                 if db.scalar("module_enabled", code="documents"):
                     done["activated"] += documents.activate_due(db)
+                    done["escalated"] += documents.escalate_late_steps(db)
             if paper is not None and storage is not None and reader is not None:
                 with tx(Context(tenant_id=tenant, actor="System (page reader)")) as db:
                     if db.scalar("module_enabled", code="documents"):
                         done["pages_read"] += paper.read_queued(db, storage, reader)
+            if training is not None:  # before the outbox, so that a message about late training leaves in the same run
+                with tx(Context(tenant_id=tenant, actor=ACTOR)) as db:
+                    done["assigned"] += training.sync(db)["assigned"]
             if analytics is not None:
                 with tx(Context(tenant_id=tenant, actor="System (scheduled worker)")) as db:
                     done["kpi_saved"] += analytics.save_month_end(db)
@@ -79,7 +86,7 @@ def main() -> None:
                            sms_token=settings.sms_token)
     while True:
         log.info("worker run: %s", run_once(tx, services.documents, services.paper, storage, reader,
-                                                 services.analytics, services.integrations, sender))
+                                                 services.analytics, services.integrations, sender, services.training_records))
         if args.once:
             return
         time.sleep(max(30, args.every))

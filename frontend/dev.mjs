@@ -30,7 +30,7 @@ const server = http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, "http://localhost");
   if (pathname.startsWith("/api/") || pathname.startsWith("/platform/")) return forward(req, res);
   const isAsset = pathname.startsWith("/assets/");
-  const file = isAsset ? path.join(assets, path.basename(pathname)) : "index.html";
+  const file = isAsset ? path.join(assets, path.normalize(pathname.slice("/assets".length))) : "index.html";  // normalize: never above the folder
   try {
     const body = await readFile(file);
     res.writeHead(200, { "Content-Type": isAsset ? types[path.extname(file)] ?? "application/octet-stream" : "text/html; charset=utf-8",

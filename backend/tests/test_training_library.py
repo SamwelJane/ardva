@@ -108,7 +108,7 @@ def w():
 
 def test_01_modules_and_people(w):
     switch_on(w, "documents")
-    assert switch_on(w, "training")["roles_added"] == 6
+    assert switch_on(w, "training")["roles_added"] == 8
     with w.auth.request(w.admin) as (db, st):
         w.roles.create(db, st.principal, code="operator", name="Production operator", description="",
                        permissions=["files.upload"])

@@ -71,10 +71,12 @@ def _from_text(oid: int, raw: bytes | None) -> Any:
         return dt.datetime.fromisoformat(s)
     if oid == 1082:
         return dt.date.fromisoformat(s)
-    if oid in (1009, 1015, 1016, 1007, 1005, 2951):
+    if oid in (1009, 1015, 1016, 1007, 1005, 1231, 2951):
         items = _parse_array(s)
         if oid in (1016, 1007, 1005):
             return [int(x) if x is not None else None for x in items]
+        if oid == 1231:
+            return [decimal.Decimal(v) for v in items]
         if oid == 2951:
             return [uuid.UUID(x) if x is not None else None for x in items]
         return items

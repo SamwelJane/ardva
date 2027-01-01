@@ -11,7 +11,7 @@ from typing import Protocol
 
 from app.core.config import Settings
 from app.db.base import Db
-from app.domain.errors import DomainError, Invalid, NotFound
+from app.domain.errors import DomainError, Forbidden, Invalid, NotFound
 from app.domain.policy import Principal, require
 
 from .common import AuthState, Pending, log
@@ -19,7 +19,7 @@ from .common import AuthState, Pending, log
 ACTIONS = ("INSERT", "UPDATE", "DELETE", "SIGN", "SIGN_IN", "SIGN_IN_FAILED", "SIGN_IN_REFUSED", "SIGN_OUT",
            "ACCOUNT_LOCKED", "MFA_ENROLLED", "MFA_VERIFIED", "MFA_FAILED", "PASSWORD_CHANGED",
            "PASSWORD_CHANGE_FAILED", "PASSWORD_RESET", "SIGNATURE_FAILED", "SESSION_ENDED", "AUDIT_EXPORTED",
-           "FILE_INTEGRITY_FAILED")
+           "FILE_INTEGRITY_FAILED", "ACCESS_DENIED", "DOCUMENT_PRINTED", "DOCUMENT_EXPORTED", "FORM_PRINTED")
 
 
 class AuditService:
@@ -120,6 +120,8 @@ class FileService:
         meta = db.one("get_file", file_id=file_id)
         if meta is None:
             raise NotFound("The file was not found.")
+        if not db.scalar("may_read_file", file_id=file_id):
+            raise Forbidden("You do not have access to this file.")
         try:
             data = self.storage.get(meta["storage_key"])
         except FileNotFoundError:

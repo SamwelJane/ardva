@@ -120,14 +120,16 @@ UPDATE core.tenant_module SET enabled = :enabled
 RETURNING row_version
 
 -- name: list_numbering
-SELECT key, pattern, next_value, reset_yearly, row_version FROM core.number_sequence ORDER BY key
+SELECT key, pattern, next_value, reset_yearly, counter_scope, row_version,
+       (core.config_now('qms_settings', 'qms')).content -> 'numbering' ? key AS controlled
+  FROM core.number_sequence ORDER BY key
 
 -- name: create_numbering
-INSERT INTO core.number_sequence (key, pattern, reset_yearly) VALUES (:key, :pattern, :reset_yearly)
+INSERT INTO core.number_sequence (key, pattern, reset_yearly, counter_scope) VALUES (:key, :pattern, :reset_yearly, :counter_scope)
 RETURNING row_version
 
 -- name: update_numbering
-UPDATE core.number_sequence SET pattern = :pattern, reset_yearly = :reset_yearly
+UPDATE core.number_sequence SET pattern = :pattern, reset_yearly = :reset_yearly, counter_scope = :counter_scope
  WHERE key = :key AND row_version = :row_version
 RETURNING row_version
 

@@ -15,13 +15,14 @@ function niceStep(span: number) {
 }
 const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Number(v.toPrecision(4)).toString());
 
-export function TrendChart({ points, lines, unit, title, xTitle = "Batch, in the order made", nonNegative = false, caption }:
-  { points: TrendPoint[]; lines: Line[]; unit: string; title: string; xTitle?: string; nonNegative?: boolean; caption?: string }) {
+export function TrendChart({ points, lines: given, unit, title, xTitle = "Batch, in the order made", nonNegative = false, caption, noun = "batches", top, flagWords = true }:
+  { points: TrendPoint[]; lines: Line[]; unit: string; title: string; xTitle?: string; nonNegative?: boolean; caption?: string; noun?: string; top?: number; flagWords?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
+  const lines = given.filter((l) => (top === undefined || l.y <= top) && (!nonNegative || l.y >= 0));  // a limit no value can reach is not drawn
   const all = [...points.map((p) => p.value), ...lines.map((l) => l.y)];
   const lo0 = Math.min(...all), hi0 = Math.max(...all), span = hi0 - lo0 || Math.abs(hi0) || 1;
   const step = niceStep(span * 1.1);
-  const lo = Math.max(nonNegative ? 0 : -Infinity, Math.floor((lo0 - span * 0.05) / step) * step), hi = Math.ceil((hi0 + span * 0.05) / step) * step;
+  const lo = Math.max(nonNegative ? 0 : -Infinity, Math.floor((lo0 - span * 0.05) / step) * step), hi = Math.min(top ?? Infinity, Math.ceil((hi0 + span * 0.05) / step) * step);
   const ticks: number[] = [];
   for (let t = lo; t <= hi + step / 2; t += step) ticks.push(Number(t.toFixed(10)));
   const x = (i: number) => PAD.l + (points.length < 2 ? (W - PAD.l - PAD.r) / 2 : (i * (W - PAD.l - PAD.r)) / (points.length - 1));
@@ -31,7 +32,7 @@ export function TrendChart({ points, lines, unit, title, xTitle = "Batch, in the
   const h = hover === null ? null : points[hover];
   return (
     <figure className="trend-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${points.length} batches. Table view below.`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${points.length} ${noun}. Table view below.`}>
         {ticks.map((t) => <g key={t}>
           <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} className="grid" />
           <text x={PAD.l - 8} y={y(t) + 4} textAnchor="end" className="tick">{fmt(t)}</text>
@@ -54,8 +55,8 @@ export function TrendChart({ points, lines, unit, title, xTitle = "Batch, in the
             <circle cx={x(i)} cy={y(p.value)} r={14} fill="transparent" />
             {flagged
               ? <><rect x={x(i) - 6} y={y(p.value) - 6} width={12} height={12} transform={`rotate(45 ${x(i)} ${y(p.value)})`} className="point-flag" />
-                  <text x={i > points.length / 2 ? x(i) - 12 : x(i) + 12} y={y(p.value) + 4} textAnchor={i > points.length / 2 ? "end" : "start"}
-                        className="flag-label">Rule {p.rules.join(", ")}</text></>
+                  {flagWords && <text x={i > points.length / 2 ? x(i) - 12 : x(i) + 12} y={y(p.value) + 4} textAnchor={i > points.length / 2 ? "end" : "start"}
+                        className="flag-label">Rule {p.rules.join(", ")}</text>}</>
               : <circle cx={x(i)} cy={y(p.value)} r={4.5} className="point" />}
           </g>;
         })}

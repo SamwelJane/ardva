@@ -89,8 +89,8 @@ SELECT a.*, w.*, p.*, m.*
 SELECT count(*) AS assigned, count(*) FILTER (WHERE a.status = 'completed') AS done,
        count(*) FILTER (WHERE a.status = 'assigned' AND a.due_date < current_date) AS overdue,
        count(*) FILTER (WHERE a.status = 'assigned' AND a.due_date >= current_date) AS pending
-  FROM training.assignment a JOIN docs.document_version v ON v.id = a.version_id
- WHERE a.status <> 'cancelled' AND v.status = 'effective'
+  FROM training.assignment a JOIN docs.document_version v ON v.id = a.version_id JOIN core.app_user u ON u.id = a.user_id
+ WHERE a.status <> 'cancelled' AND v.status = 'effective' AND u.status <> 'disabled'
 
 -- name: overview_warehouse
 SELECT count(*) FILTER (WHERE status = 'quarantine') AS lots_quarantine, count(*) FILTER (WHERE status = 'blocked') AS lots_blocked,
@@ -141,11 +141,39 @@ SELECT * FROM (
   UNION ALL
   (SELECT 'oot', o.id, o.number, o.subject, o.status FROM lab.oot o
     WHERE o.number ILIKE :words OR o.subject ILIKE :words ORDER BY o.opened_at DESC LIMIT 5)
+  UNION ALL
+  (SELECT 'production_orders', po.id, po.number, po.product, po.status FROM prod.production_order po
+    WHERE po.number ILIKE :words OR po.product ILIKE :words OR po.reference ILIKE :words ORDER BY po.number DESC LIMIT 5)
+  UNION ALL
+  (SELECT 'reagents', rg.id, rg.number, rg.name, rg.status FROM lab.reagent rg
+    WHERE rg.number ILIKE :words OR rg.name ILIKE :words OR rg.source_lot ILIKE :words ORDER BY rg.number DESC LIMIT 5)
 ) found
 
 -- name: find_warehouse_records
-SELECT 'lots' AS kind, l.id, l.number, m.name AS title, l.status FROM stock.lot l JOIN stock.material m ON m.id = l.material_id
- WHERE l.number ILIKE :words OR m.name ILIKE :words OR m.code ILIKE :words ORDER BY l.received_at DESC LIMIT 5
+SELECT * FROM (
+  (SELECT 'lots' AS kind, l.id, l.number, m.name AS title, l.status FROM stock.lot l JOIN stock.material m ON m.id = l.material_id
+    WHERE l.number ILIKE :words OR l.supplier_lot ILIKE :words OR m.name ILIKE :words OR m.code ILIKE :words ORDER BY l.received_at DESC LIMIT 5)
+  UNION ALL
+  (SELECT 'materials', m.id, m.code, m.name, CASE WHEN m.active THEN 'active' ELSE 'inactive' END FROM stock.material m WHERE m.code ILIKE :words OR m.name ILIKE :words ORDER BY m.code LIMIT 3)
+  UNION ALL
+  (SELECT 'locations', l.id, l.code, l.name, CASE WHEN l.active THEN 'active' ELSE 'inactive' END FROM stock.location l WHERE l.code ILIKE :words OR l.name ILIKE :words ORDER BY l.code LIMIT 3)
+  UNION ALL
+  (SELECT 'dispatches', d.id, d.number, d.customer, d.status FROM stock.dispatch d WHERE d.number ILIKE :words OR d.customer ILIKE :words ORDER BY d.created_at DESC LIMIT 3)
+  UNION ALL
+  (SELECT 'receipts', g.id, g.number, g.supplier_name, g.status FROM stock.goods_receipt g WHERE g.number ILIKE :words OR g.supplier_name ILIKE :words OR g.delivery_note ILIKE :words
+    ORDER BY g.received_at DESC LIMIT 3)
+  UNION ALL
+  (SELECT 'requisitions', r.id, r.number, r.purpose || coalesce(' for ' || r.batch_ref, ''), r.status FROM stock.requisition r WHERE r.number ILIKE :words OR r.batch_ref ILIKE :words
+    ORDER BY r.requested_at DESC LIMIT 3)
+  UNION ALL
+  (SELECT 'purchase_orders', o.id, o.number, s.name, o.status FROM stock.purchase_order o JOIN quality.supplier s ON s.id = o.supplier_id
+    WHERE o.number ILIKE :words OR s.name ILIKE :words ORDER BY o.created_at DESC LIMIT 3)
+  UNION ALL
+  (SELECT 'customers', c.id, c.number, c.name, c.status FROM stock.customer c WHERE c.number ILIKE :words OR c.name ILIKE :words ORDER BY c.name LIMIT 3)
+  UNION ALL
+  (SELECT 'orders', o.id, o.number, c.name, o.status FROM stock.sales_order o JOIN stock.customer c ON c.id = o.customer_id
+    WHERE o.number ILIKE :words OR c.name ILIKE :words OR o.customer_ref ILIKE :words ORDER BY o.created_at DESC LIMIT 3)
+) found
 
 -- name: find_engineering_records
 SELECT * FROM (
@@ -154,4 +182,21 @@ SELECT * FROM (
   UNION ALL
   (SELECT 'work_orders', w.id, w.number, left(w.description, 120), w.status FROM eng.work_order w
     WHERE w.number ILIKE :words OR w.description ILIKE :words ORDER BY w.requested_at DESC LIMIT 5)
+  UNION ALL
+  (SELECT 'calibrations', c.id, c.number, a.number || ' ' || a.name, c.status FROM eng.calibration c JOIN eng.asset a ON a.id = c.asset_id
+    WHERE c.number ILIKE :words OR c.certificate_ref ILIKE :words ORDER BY c.performed_on DESC LIMIT 3)
+  UNION ALL
+  (SELECT 'qualifications', q.id, q.number, a.number || ' ' || upper(q.stage), q.status FROM eng.qualification q JOIN eng.asset a ON a.id = q.asset_id
+    WHERE q.number ILIKE :words OR q.protocol_ref ILIKE :words ORDER BY q.executed_on DESC LIMIT 3)
+  UNION ALL
+  (SELECT 'points', p.id, p.code, p.name, CASE WHEN p.active THEN 'active' ELSE 'inactive' END FROM eng.monitoring_point p WHERE p.code ILIKE :words OR p.name ILIKE :words ORDER BY p.code LIMIT 3)
+  UNION ALL
+  (SELECT 'areas', r.id, r.code, r.name, CASE WHEN r.active THEN 'active' ELSE 'inactive' END FROM eng.area r WHERE r.code ILIKE :words OR r.name ILIKE :words ORDER BY r.code LIMIT 3)
+  UNION ALL
+  (SELECT 'standards', s.id, s.number, s.name, s.status FROM eng.standard s WHERE s.number ILIKE :words OR s.name ILIKE :words ORDER BY s.number LIMIT 3)
+  UNION ALL
+  (SELECT 'impacts', i.id, i.number, a.number || ': ' || left(i.description, 100), i.status FROM eng.impact i JOIN eng.asset a ON a.id = i.asset_id
+    WHERE i.number ILIKE :words ORDER BY i.raised_at DESC LIMIT 3)
+  UNION ALL
+  (SELECT 'permits', p.id, p.number, replace(p.kind, '_', ' '), p.status FROM eng.permit p WHERE p.number ILIKE :words ORDER BY p.requested_at DESC LIMIT 3)
 ) found

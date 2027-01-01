@@ -1,5 +1,5 @@
 /* Ad Solutions styles. Navy leads, white and light slate carry the page, green is the accent. Colours of a state always
-   come with an icon and a word. Light and dark themes; text contrast follows WCAG 2.2 AA. */
+   come with an icon and a word. One light theme: every page is white, also when the device is set to dark; text contrast follows WCAG 2.2 AA. */
 :root {
   --bg: #ffffff; --surface: #ffffff; --surface-2: #f1f5f9; --border: #dbe2ea; --edge: #7b8a9d;
   --text: #0f1e2f; --muted: #475569; --brand: #142c46; --brand-hover: #1f4166; --brand-ink: #ffffff; --brand-soft: #e4ebf3;
@@ -9,17 +9,6 @@
   --focus: #1d6fe0; --radius: 6px; --shadow: 0 1px 2px rgb(15 30 47 / .06); --lift: 0 10px 30px rgb(15 30 47 / .18);
   --bar: 60px; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f151c; --surface: #17202a; --surface-2: #202b37; --border: #344252; --edge: #7e8fa3;
-    --text: #e8edf3; --muted: #a9b6c5; --brand: #a9c8ec; --brand-hover: #c3d9f3; --brand-ink: #0c1826; --brand-soft: #22354a;
-    --link: #93bdf0; --accent: #3fcb74; --nav: #0c1826; --nav-2: #1d3148; --nav-ink: #ffffff; --nav-muted: #a9b9ca;
-    --good: #6fdd9b; --good-soft: #153222; --warn: #f3c25c; --warn-soft: #362b12;
-    --bad: #ff9a90; --bad-soft: #3b1b18; --bad-ink: #2b0c09; --info: #9dbcff; --info-soft: #1d2b4b;
-    --focus: #8fbcff; --shadow: none; --lift: 0 10px 30px rgb(0 0 0 / .5);
-    color-scheme: dark;
-  }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -146,7 +135,7 @@ ul.plain li { padding: .3rem 0; }
 .sign-summary { margin-bottom: .5rem; }
 
 /* sign-in */
-.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 1rem; background: var(--nav); }
+.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 1rem; background: var(--bg); }
 .auth-card { width: min(440px, 100%); background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: 12px; padding: 2rem; box-shadow: var(--lift); }
 .brand-mark { width: 40px; height: 40px; border-radius: 8px; background: var(--brand); color: var(--brand-ink);
   display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; }
@@ -328,7 +317,7 @@ a.tile:hover, a.figure:hover { border-color: var(--edge); background: var(--surf
 .doc-body { overflow-wrap: anywhere; } .doc-body h3 { font-size: 1.12em; margin: 1.4em 0 .4em; } .doc-body h4 { font-size: 1em; margin: 1.1em 0 .3em; } .doc-body > :first-child { margin-top: 0; }
 .doc-body p { margin: 0 0 .7em; white-space: pre-wrap; } .doc-body .bullet { position: relative; padding-left: 1.3em; margin-bottom: .3em; } .doc-body .bullet::before { content: "•"; position: absolute; left: .35em; }
 .doc-image { display: block; max-width: none; margin-top: 1em; } .doc-file { display: flex; gap: .75rem; align-items: center; padding: 1rem; margin-top: 1rem; border: 1px dashed var(--edge); border-radius: var(--radius); } .doc-file p { margin: 0; overflow-wrap: anywhere; }
-.doc-problem { text-align: center; padding: 1.5rem; } .pdf-pages { margin-top: 1rem; } .pdf-page { min-height: 300px; margin: 0 auto 1rem; } .pdf-page canvas { display: block; margin: 0 auto; background: #fff; border: 1px solid var(--border); }
+.doc-problem { text-align: center; padding: 1.5rem; } .download-note { position: fixed; inset: auto 1rem 1rem auto; z-index: 60; max-width: min(28rem, calc(100vw - 2rem)); box-shadow: var(--lift); } .download-note .banner { margin: 0; } .download-note .btn { margin-left: .75rem; } .pdf-pages { margin-top: 1rem; } .pdf-page { margin: 0 auto 1rem; } .pdf-page canvas { display: block; margin: 0 auto; background: #fff; border: 1px solid var(--border); }
 .diff p { display: flex; gap: .5em; margin: 0; padding: .15em .5em; white-space: pre-wrap; } .diff .diff-sum { display: block; padding: .6em .8em; margin-bottom: 1em; background: var(--surface-2); border-radius: var(--radius); }
 .diff-mark { flex: 0 0 1em; font-weight: 700; } .diff-added { background: var(--good-soft); } .diff-removed { background: var(--bad-soft); text-decoration: line-through; } .diff-removed .diff-mark { text-decoration: none; display: inline-block; }
 
@@ -429,7 +418,6 @@ a.tile:hover, a.figure:hover { border-color: var(--edge); background: var(--surf
 
 /* Control chart (series slot 1 of the validated reference palette; status red only for rule breaks, always with a label) */
 .trend-chart { margin: .5rem 0 0; --series: #257de0; --flag: #dc3c3d; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2; }
-@media (prefers-color-scheme: dark) { .trend-chart { --series: #338ced; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747; } }
 .trend-chart svg { width: 100%; height: auto; display: block; font: 12px var(--font); }
 .trend-chart .grid { stroke: var(--grid); stroke-width: 1; }
 .trend-chart .axis { stroke: var(--axis); stroke-width: 1; }
@@ -453,7 +441,6 @@ a.tile:hover, a.figure:hover { border-color: var(--edge); background: var(--surf
 /* KPI tiles and the month chart (series slot 1 of the validated reference palette; Met/Not met always with icon and word) */
 .kpi-tiles { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .kpi-tile h3 { font-size: .95rem; margin: .15rem 0 .35rem; }
-.kpi-tile .tile-id { color: var(--muted); font-size: .8rem; }
 .tile-value { font-size: 1.6rem; font-weight: 700; margin: 0 0 .2rem; font-variant-numeric: tabular-nums; }
 .state-mark { margin: .2rem 0 .35rem; display: inline-block; }
 .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; align-items: start; }
@@ -461,7 +448,6 @@ a.tile:hover, a.figure:hover { border-color: var(--edge); background: var(--surf
 .chart-card h2 { font-size: 1rem; }
 .chart-tools { display: flex; justify-content: flex-end; }
 .month-chart { --series: #257de0; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2; }
-@media (prefers-color-scheme: dark) { .month-chart { --series: #338ced; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747; } }
 .month-chart svg { width: 100%; height: auto; display: block; font: 13px var(--font); }
 .month-chart .grid { stroke: var(--grid); }
 .month-chart .axis { stroke: var(--axis); }
@@ -484,8 +470,6 @@ a.tile:hover, a.figure:hover { border-color: var(--edge); background: var(--surf
 /* Dashboard panels (components/PanelChart.tsx): categorical slots 1–3 and the status colours of the chart palette */
 .panel-chart { --c1: #257de0; --c2: #f47230; --c3: #00b894; --good-fill: #0aac23; --critical-fill: #dc3c3d; --warning-fill: #fbb315;
   --neutral-fill: #b4b4b4; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2; }
-@media (prefers-color-scheme: dark) { .panel-chart { --c1: #338ced; --c2: #e76624; --c3: #00a888; --neutral-fill: #5c5c5c;
-  --ink-2: #9c9c9c; --grid: #303030; --axis: #474747; } }
 .panel-chart svg { width: 100%; height: auto; display: block; font: 13px var(--font); }
 .panel-chart .grid { stroke: var(--grid); }
 .panel-chart .axis { stroke: var(--axis); }

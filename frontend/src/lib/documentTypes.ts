@@ -10,4 +10,5 @@ export const TYPES: Record<string, [string, string]> = {
   sop: ["sop_bmr", "SOP"], bmr: ["sop_bmr", "Batch manufacturing record"], protocol: ["protocols", "Protocol"],
   specification: ["protocols", "Specification"], work_instruction: ["protocols", "Work instruction"],
   test_procedure: ["protocols", "Testing procedure"], form: ["records", "Form"], logbook_form: ["records", "Logbook form"],
+  report: ["records", "Report"], register: ["records", "Register"],
 };

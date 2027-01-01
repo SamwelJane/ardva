@@ -10,26 +10,38 @@ export type Ctx = { rec: Rec; me: string; can: (p: string) => boolean; children:
 export type FieldSpec = {
   key: string; label: string; optional?: boolean; step?: string;  // step: a long form is asked in steps, and this field starts one
   hint?: string; options?: [string, string][];
-  type: "text" | "textarea" | "date" | "datetime" | "number" | "select" | "bool" | "check" | "person" | "department" | "supplier" | "list" | "rows";
+  type: "text" | "textarea" | "date" | "datetime" | "number" | "select" | "bool" | "check" | "person" | "department" | "supplier" | "lookup" | "list" | "rows" | "upload";  // upload: a file, stored at once; the record keeps its id
+  lookup?: string; byId?: boolean; free?: boolean;  // lookup: a list of another register (LOOKUPS in QualityRecords); free: typed freely while that list is empty
+  lines?: boolean;  // a text whose lines are sent as a list
+  file?: string;  // the text can come from a file, whose name goes into this other field
   columns?: FieldSpec[]; addLabel?: string; itemLabel?: string;
   initial?: (rec?: Rec) => string; showIf?: (values: Record<string, string>) => boolean;
 };
 export type StepSpec = {
   action: string; label: string; title?: string | ((rec: Rec, row?: Rec) => string); primary?: boolean;
-  fields?: FieldSpec[]; fieldsFor?: (row: Rec) => FieldSpec[]; lookups?: FieldSpec[]; fixed?: Record<string, unknown>; sign?: string; done: string; noVersion?: boolean;
+  fields?: FieldSpec[]; fieldsFor?: (row: Rec, children?: Record<string, Rec[]>) => FieldSpec[]; lookups?: FieldSpec[]; fixed?: Record<string, unknown>; sign?: string; done: string | ((row: Rec) => string); noVersion?: boolean;
   summary?: (rec: Rec, values: Record<string, string>) => string; explain?: (rec: Rec, row?: Rec) => string;
   when: (c: Ctx) => boolean; rowWhen?: (c: Ctx, row: Rec) => boolean;
   post?: (rec: Rec, row: Rec | undefined, body: Record<string, unknown>) => [string, Record<string, unknown>];
 };
-export type ChildSpec = { key: string; title: string; columns: [string, (r: Rec) => React.ReactNode][]; add?: StepSpec; rowSteps?: StepSpec[] };
+export type LinkSpec = { to: string; label: string; file?: boolean };  // file: the server answers with a file, not a page
+export type ChildSpec = { key: string; title: string; columns: [string, (r: Rec, tz: string) => React.ReactNode][]; add?: StepSpec; rowSteps?: StepSpec[] };
 export type KindSpec = {
   base?: { api: string; page: string; list: string };
-  plural: string; intro: string; createLabel: string; createPermission: string; searchHint?: string; openLabel?: string; lateLabel?: string;
-  create: FieldSpec[]; createBody?: (body: Record<string, unknown>) => Record<string, unknown>; columns: [string, (r: Rec) => React.ReactNode][]; status: Record<string, [string, Tone]>;
+  /** An address that says whether the person leads others; leaders may then create these records without a permission. */
+  leadersCreate?: string;
+  showAll?: boolean;  // the list starts with every record, not only the open ones
+  plural: string; intro: string; createLabel: string; createPermission: string | string[]; searchHint?: string; openLabel?: string; lateLabel?: string;
+  create: FieldSpec[]; createBody?: (body: Record<string, unknown>) => Record<string, unknown>; columns: [string, (r: Rec, tz: string) => React.ReactNode][]; status: Record<string, [string, Tone]>;
+  views?: { key: string; label: string; test: (r: Rec) => boolean; quiet?: boolean }[];  // more ways to narrow the list, opened by the figures; quiet: shown only when chosen
   flags?: (r: Rec) => string[]; heading: (r: Rec) => string; subtitle?: (r: Rec, tz: string) => string;
   banner?: (r: Rec) => string | null; stepHint?: (r: Rec) => string | null;
   sections: (r: Rec, tz: string) => [string, [string, React.ReactNode][]][];
   extra?: (r: Rec, children: Record<string, Rec[]>) => React.ReactNode;
+  after?: (r: Rec, children: Record<string, Rec[]>, reload: () => Promise<unknown>) => React.ReactNode;  // after the lists: files
+  top?: (r: Rec, children: Record<string, Rec[]>) => React.ReactNode;  // between the title and the next step
+  links?: (c: Ctx) => (LinkSpec | false | null | undefined)[];  // beside the title: where to go on from this record
+  below?: () => React.ReactNode;  // shown under the list
   steps: StepSpec[]; children?: ChildSpec[]; showCapas?: boolean; signatureLabel?: (meaning: string) => string;
 };
 

@@ -106,7 +106,7 @@ export function Documents() {
                      rowClass={(d) => (d.status === "retired" ? "row-out" : undefined)}
                      server={{ sorting: { key: sort, descending: Boolean(v.desc) }, onSort: (s) => set({ sort: s.key === "number" ? "" : s.key, desc: s.descending ? "1" : "" }),
                        page, onPage: (p) => set({ page: p ? String(p + 1) : "" }), total }} />}
-      {creating && <NewDocument group={v.group} onClose={() => setCreating(false)} onCreated={(id) => navigate(`/documents/${id}`)} />}
+      {creating && <NewDocument group={v.group} onClose={() => setCreating(false)} onCreated={(id, laid) => navigate(`/documents/${id}${laid ? "/write" : ""}`)} />}
     </>
   );
 }

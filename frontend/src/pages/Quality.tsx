@@ -42,12 +42,12 @@ const addDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString()
 const REPORT_STEPS = ["What happened", "Where and when", "What was done", "Check and report"];
 
 /** Reporting a deviation, in steps. It cannot be changed after it is sent, so the last step shows it once more. */
-function ReportDeviation({ open, onClose }: { open: boolean; onClose: () => void }) {
+function ReportDeviation({ open, onClose, about }: { open: boolean; onClose: () => void; about?: string }) {
   const { me } = useSession();
   const { navigate } = useRouter();
   const form = useApi<DeviationForm>(open ? "/api/v1/deviations/form" : null);
   const departments = useApi<Department[]>(open ? "/api/v1/departments" : null);
-  const [f, setF] = useState(() => ({ title: "", description: "", category: "", department_id: "", location: "", batches: "",
+  const [f, setF] = useState(() => ({ title: "", description: "", category: "", department_id: "", location: "", batches: about ?? "",
     occurred_at: localNow(), discovered_at: localNow(), immediate_action: "" }));
   const [at, setAt] = useState(0);
   const [tried, setTried] = useState(false);
@@ -132,7 +132,7 @@ export function Deviations() {
   const list = useApi<DeviationRow[]>(`/api/v1/deviations?open_only=${openOnly}${typed ? `&search=${encodeURIComponent(typed)}` : ""}`);
   const mayReport = can("deviation.report");
   const [reporting, setReporting] = useState(false);
-  const wanted = address.get("new") === "1";
+  const about = address.get("report"), wanted = address.get("new") === "1" || about !== "";  // report: a lot or batch the report is about
   useEffect(() => { if (wanted && mayReport) setReporting(true); }, [wanted]);
   const filters = useRecordFilters(list.data, { statusOf: (d) => d.status, statusWord: (s) => STATUS[s as DeviationRow["status"]]?.label ?? s, filters: DEVIATION_FILTERS, views: DEVIATION_VIEWS });
   return (
@@ -155,7 +155,7 @@ export function Deviations() {
             { key: "investigator", label: "Investigator", sort: (d) => d.investigator_name, cell: (d) => d.investigator_name ?? "—" },
             { key: "due", label: "Due", className: "col-date", sort: (d) => d.due_date, cell: (d) => formatDate(d.due_date) },
             { key: "batches", label: "Batches", cell: (d) => d.batches.join(", ") || "—" }]} />}
-      {mayReport && <ReportDeviation open={reporting} onClose={() => { setReporting(false); if (wanted) address.set({}); }} />}
+      {mayReport && <ReportDeviation open={reporting} about={about} onClose={() => { setReporting(false); if (wanted) address.set({ report: "" }); }} />}
     </>
   );
 }

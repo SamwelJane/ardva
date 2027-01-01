@@ -47,6 +47,7 @@ class LaboratoryMixin:
     _text: Any
     _version: Any
     _bad: Any
+    _deviation: Any
 
     def lab_setup(self) -> dict:
         return {
@@ -177,7 +178,8 @@ class LaboratoryMixin:
         db.set_reason(f"Stability sample pulled: {rec['number']} month {pull['month']}")
         sample = db.must("create_sample", number=self._number(db, "samples"), spec_id=rec["spec_id"], source_kind="stability",
                          source_ref=f"{rec['number']} M{pull['month']}", sampled_by=p.user_id,
-                         sampled_at=dt.datetime.now(dt.timezone.utc))
+                         sampled_at=dt.datetime.now(dt.timezone.utc), sample_type="stability", priority="normal", storage=rec["condition"],
+                         **dict.fromkeys(("sampling_point", "quantity", "unit", "due_on", "keep_until", "retained_qty")))
         out = self._step(db, "record_pull", f"Month {pull['month']} pulled", child_id=pull["id"], sample_id=sample["id"],
                          user_id=p.user_id, row_version=pull["row_version"])
         return {**out, "sample_id": sample["id"], "sample": sample["number"]}
@@ -260,7 +262,7 @@ class LaboratoryMixin:
         action = data.get("action")
         if action not in ("none", "monitor", "deviation"):
             raise self._bad("action", "Choose what follows.")
-        deviation = (data.get("deviation_ref") or "").strip().upper() or None
+        deviation = self._deviation(db, data)
         if action == "deviation" and not deviation:
             raise self._bad("deviation_ref", "Give the deviation number.", "deviation_needed")
         return self._step(db, "assess_oot", "Out-of-trend result assessed", record_id=rec["id"], row_version=self._version(rec, data),

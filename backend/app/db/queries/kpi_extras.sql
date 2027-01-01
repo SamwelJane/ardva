@@ -151,6 +151,52 @@ SELECT to_char(l.expiry_date, 'YYYY-MM') AS month, count(*) AS n FROM stock.lot 
    AND l.expiry_date < date_trunc('month', current_date) + interval '6 months'
  GROUP BY 1
 
+-- name: ex_deviations_by_department_month
+SELECT coalesce(dep.name, 'No department') AS label, to_char(d.reported_at AT TIME ZONE :tz, 'YYYY-MM') AS month, count(*) AS n
+  FROM quality.deviation d LEFT JOIN core.department dep ON dep.id = d.department_id
+ WHERE d.status <> 'cancelled' AND d.reported_at >= CAST(:since AS timestamptz) AND d.reported_at < CAST(:end AS timestamptz)
+   AND (CAST(:department_id AS uuid) IS NULL OR d.department_id = CAST(:department_id AS uuid))
+ GROUP BY 1, 2
+
+-- name: ex_deviations_by_product
+SELECT m.product AS label, count(DISTINCT d.id) AS n
+  FROM quality.deviation d JOIN prod.batch b ON d.number = ANY (b.deviations) JOIN prod.mbr m ON m.id = b.mbr_id
+ WHERE d.status <> 'cancelled' AND d.reported_at >= CAST(:since AS timestamptz) AND d.reported_at < CAST(:end AS timestamptz)
+ GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10
+
+-- name: ex_samples_by_age
+SELECT CASE WHEN age <= 3 THEN '0–3' WHEN age <= 7 THEN '4–7' WHEN age <= 14 THEN '8–14' ELSE 'over 14' END AS band, status, count(*) AS n
+  FROM (SELECT extract(day FROM now() - s.sampled_at) AS age, s.status FROM lab.sample s WHERE s.status IN ('testing', 'review')) x GROUP BY 1, 2
+
+-- name: ex_calibrations_coming_due
+SELECT to_char(eng.calibration_due(a.id), 'YYYY-MM') AS month, count(*) AS n FROM eng.asset a
+ WHERE a.status = 'active' AND a.calibration_days IS NOT NULL AND eng.calibration_due(a.id) >= date_trunc('month', current_date)
+   AND eng.calibration_due(a.id) < date_trunc('month', current_date) + interval '6 months'
+   AND (CAST(:department_id AS uuid) IS NULL OR a.department_id = CAST(:department_id AS uuid))
+ GROUP BY 1
+
+-- name: ex_backlog_by_age
+SELECT CASE WHEN age <= 30 THEN '0–30' WHEN age <= 60 THEN '31–60' WHEN age <= 90 THEN '61–90' ELSE 'over 90' END AS band,
+       CASE WHEN kind = 'preventive' THEN 'Planned maintenance' ELSE 'Repairs and other work' END AS what, count(*) AS n
+  FROM (SELECT extract(day FROM now() - w.requested_at) AS age, w.kind FROM eng.work_order w JOIN eng.asset a ON a.id = w.asset_id
+         WHERE w.status IN ('open', 'in_progress') AND (CAST(:department_id AS uuid) IS NULL OR a.department_id = CAST(:department_id AS uuid))) x
+ GROUP BY 1, 2
+
+-- name: ex_lots_by_status
+SELECT l.status AS label, count(*) AS n FROM stock.lot l WHERE stock.balance(l.id) > 0 GROUP BY 1
+
+-- name: ex_model_checks
+SELECT to_char(x.period, 'YYYY-MM') AS month, x.within, count(*) AS n FROM gov.ai_monitoring x
+ WHERE x.period >= CAST(:start_date AS date) AND x.period < CAST(:end_date AS date) GROUP BY 1, 2
+
+-- name: ex_models_by_status
+SELECT CASE WHEN m.status = 'in_use' AND m.gmp_use THEN 'In use, GMP' WHEN m.status = 'in_use' THEN 'In use, not GMP' WHEN m.status = 'draft' THEN 'Not approved yet' ELSE 'Retired' END AS label,
+       count(*) AS n FROM gov.ai_model m GROUP BY 1
+
+-- name: ex_protocols_by_status
+SELECT p.kind, CASE WHEN p.status = 'closed' THEN coalesce(p.result, 'accepted') ELSE p.status END AS state, count(*) AS n
+  FROM val.protocol p WHERE p.status <> 'cancelled' GROUP BY 1, 2
+
 -- ---- Needs attention ---------------------------------------------------------------------------------------
 
 -- name: na_open_critical_deviations
@@ -182,7 +228,7 @@ SELECT au.id AS rid, au.number || ' finding ' || f.seq AS ref, 'audits' AS kind,
 -- name: na_training_overdue
 SELECT u.id AS rid, u.full_name AS ref, 'users' AS kind, count(*) || ' training overdue' AS detail
   FROM training.assignment x JOIN core.app_user u ON u.id = x.user_id
- WHERE x.status NOT IN ('completed', 'cancelled') AND x.due_date < current_date GROUP BY u.id, u.full_name ORDER BY count(*) DESC LIMIT 10
+ WHERE x.status NOT IN ('completed', 'cancelled') AND x.due_date < current_date AND u.status <> 'disabled' GROUP BY u.id, u.full_name ORDER BY count(*) DESC LIMIT 10
 
 -- name: na_calibration_overdue
 SELECT a.id AS rid, a.number AS ref, 'assets' AS kind,

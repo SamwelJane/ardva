@@ -163,13 +163,15 @@ class ModuleSetIn(Model):
 
 class NumberingIn(Model):
     key: str = Field(pattern=r"^[a-z][a-z0-9_.]{1,39}$")
-    pattern: str = Field(min_length=6, max_length=60)
-    reset_yearly: bool = True
+    pattern: str = Field(min_length=5, max_length=60)
+    reset_yearly: bool = False
+    counter_scope: str = Field(default="company", pattern="^(company|site|department|site_department)$")
 
 
 class NumberingUpdateIn(Model):
-    pattern: str = Field(min_length=6, max_length=60)
-    reset_yearly: bool = True
+    pattern: str = Field(min_length=5, max_length=60)
+    reset_yearly: bool = False
+    counter_scope: str = Field(default="company", pattern="^(company|site|department|site_department)$")
     row_version: int
     reason: str = Reason
 
@@ -208,16 +210,24 @@ class TenantStatusIn(Model):
 class DocumentCreateIn(Model):
     title: str = Field(min_length=3, max_length=200)
     doc_type: Literal["site_master_file", "policy", "quality_manual", "sop", "bmr", "protocol", "specification",
-                      "work_instruction", "test_procedure", "form", "logbook_form"]
+                      "work_instruction", "test_procedure", "form", "logbook_form", "report", "register"]
     department_id: uuid.UUID | None = None
     review_period_months: int = Field(default=24, ge=6, le=60)
     body: str = Field(default="", max_length=200_000)
     change_summary: str = Field(default="First issue", min_length=3, max_length=500)
     file_id: uuid.UUID | None = None
+    template_code: str | None = Field(default=None, max_length=60)
+    content: dict[str, Any] | None = None
+    site_id: uuid.UUID | None = None
+    site_wide: bool = False
+    restricted: bool = False
+    requirement_id: uuid.UUID | None = None  # the line of the coverage register this document answers
 
 
 class NewVersionIn(Model):
     change_summary: str = Field(min_length=3, max_length=500)
+    template_code: str | None = Field(default=None, max_length=60)
+    quality_change_id: uuid.UUID | None = None
 
 
 class DraftUpdateIn(Model):
@@ -227,6 +237,9 @@ class DraftUpdateIn(Model):
     change_summary: str = Field(min_length=3, max_length=500)
     row_version: int
     reason: str = Reason
+    content: dict[str, Any] | None = None
+    template_code: str | None = Field(default=None, max_length=60)
+    quality_change_id: uuid.UUID | None = None
 
 
 class TransitionIn(Model):
@@ -256,6 +269,13 @@ class TemplateCreateIn(Model):
     columns: list[dict[str, Any]]
     header: list[dict[str, Any]] = []
     verify_all: bool = False
+    layout: dict[str, Any] | None = None
+    instructions: str = Field(default="", max_length=8000)
+    department_id: uuid.UUID | None = None
+    governing_document_id: uuid.UUID | None = None
+    form_no: str | None = Field(default=None, max_length=20)
+    change_reason: str | None = Field(default=None, max_length=2000)
+    quality_change_id: uuid.UUID | None = None
 
 
 class TemplateUpdateIn(Model):
@@ -264,6 +284,13 @@ class TemplateUpdateIn(Model):
     columns: list[dict[str, Any]]
     header: list[dict[str, Any]] = []
     verify_all: bool = False
+    layout: dict[str, Any] | None = None
+    instructions: str | None = Field(default=None, max_length=8000)
+    department_id: uuid.UUID | None = None
+    governing_document_id: uuid.UUID | None = None
+    form_no: str | None = Field(default=None, max_length=20)
+    change_reason: str | None = Field(default=None, max_length=2000)
+    quality_change_id: uuid.UUID | None = None
     row_version: int
     reason: str = Reason
 
@@ -274,12 +301,21 @@ class SignedActionIn(Model):
     signature: SignedIn
 
 
+class FormatVersionIn(Model):
+    change_reason: str | None = Field(default=None, max_length=2000)
+    quality_change_id: uuid.UUID | None = None
+
+
 class LogbookOpenIn(Model):
     template_code: str = Field(min_length=2, max_length=30)
     title: str = Field(min_length=3, max_length=160)
     department_id: uuid.UUID | None = None
     location: str | None = Field(default=None, max_length=120)
     header_values: dict[str, str] = {}
+    site_id: uuid.UUID | None = None
+    asset_id: uuid.UUID | None = None
+    keeping: str = Field(default="both", pattern="^(electronic|paper|both)$")
+    continues_id: uuid.UUID | None = None
 
 
 class EntryIn(Model):

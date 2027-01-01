@@ -4,7 +4,7 @@
 //   states take the status colours with their word; hover or focus shows the value; "Show as table" gives
 //   the same figures.
 //   Kinds: grouped, stacked and stacked_grouped (vertical bars by month or band), stacked_h (the scorecard),
-//   ranked (horizontal bars, largest first), dots (one dot per batch with the product average) and control
+//   heat (a table of counts by month, shaded in steps of one hue with every count printed), ranked (horizontal bars, largest first), dots (one dot per batch with the product average) and control
 //   (the laboratory control chart, drawn by TrendChart).
 import { useState } from "react";
 import { monthLabel } from "./MonthChart";
@@ -144,6 +144,15 @@ function Rows({ p }: { p: Panel }) {
   );
 }
 
+// ---- counts by row and month, shaded in five steps of one hue ----------------------------------------------
+function Heat({ p }: { p: Panel }) {
+  const series = p.series ?? [], top = Math.max(1, ...series.flatMap((s) => s.values));
+  const step = (v: number) => (v === 0 ? 0 : Math.min(4, Math.ceil((v / top) * 4)));
+  return <div className="heat-scroll" tabIndex={0} role="region" aria-label={p.title}><table className="heat"><thead><tr><td />{p.categories.map((c) => <th key={c} scope="col">{p.months ? monthLabel(c) : c}</th>)}<th scope="col">All</th></tr></thead>
+    <tbody>{series.map((s) => <tr key={s.name}><th scope="row">{s.name}</th>{s.values.map((v, i) => <td key={p.categories[i]} className={`heat-${step(v)}`} title={`${s.name}, ${catLabel(p, p.categories[i])}: ${v} ${word(v, p.unit)}`}>{v || "·"}</td>)}
+      <td>{s.values.reduce((a, b) => a + b, 0)}</td></tr>)}</tbody></table></div>;
+}
+
 // ---- one dot per batch, a bar for each product's average --------------------------------------------------
 function Dots({ p }: { p: Panel }) {
   const all = (p.points ?? []).flat().map((d) => d.value);
@@ -202,17 +211,18 @@ function Control({ p, onPick }: { p: Panel; onPick?: (code: string, test: string
 export function PanelChart({ p, onPick }: { p: Panel; onPick?: (code: string, test: string) => void }) {
   const [table, setTable] = useState(false);
   const series = p.series ?? [];
-  const tabular = ["grouped", "stacked", "stacked_grouped", "stacked_h", "ranked"].includes(p.kind);
+  const tabular = ["grouped", "stacked", "stacked_grouped", "stacked_h", "ranked", "heat"].includes(p.kind);
   const empty = tabular && series.every((s) => s.values.every((v) => v === 0));
   return (
-    <section className={`card chart-card panel-chart${p.kind === "control" ? " wide" : ""}`} data-panel={p.name}>
+    <section className={`card chart-card panel-chart${["control", "heat"].includes(p.kind) ? " wide" : ""}`} data-panel={p.name}>
       <h2>{p.title}</h2>
       <p className="hint">{/^\d{4}-\d{2}$/.test(p.period) ? monthLabel(p.period) : cap(p.period)}{p.note ? `. ${p.note}` : ""}</p>
-      {tabular && !empty && <div className="chart-tools"><button type="button" className="link-btn" onClick={() => setTable(!table)} aria-pressed={table}>
+      {tabular && !empty && p.kind !== "heat" && <div className="chart-tools"><button type="button" className="link-btn" onClick={() => setTable(!table)} aria-pressed={table}>
         {table ? "Show as chart" : "Show as table"}</button></div>}
       {p.kind === "control" ? <Control p={p} onPick={onPick} />
         : p.kind === "dots" ? <Dots p={p} />
         : empty ? <p className="hint">Nothing to show for the period.</p>
+        : p.kind === "heat" ? <Heat p={p} />
         : table ? <Table p={p} />
         : <>{p.kind === "ranked" || p.kind === "stacked_h" ? <Rows p={p} /> : <Columns p={p} />}{!p.tones && <Legend series={series} />}</>}
     </section>

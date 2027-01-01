@@ -41,6 +41,9 @@ def main() -> None:
         "ARDVA_PUBLIC_URL": "http://localhost:3000",
         "ARDVA_FILE_STORAGE_DIR": str(ROOT / ".devdata" / "files"),
     }
+    fonts = ROOT / ".devdata" / "fonts"  # DejaVu, which the PDFs embed; Linux has it as a package
+    if (fonts / "DejaVuSans.ttf").is_file():
+        settings["ARDVA_PDF_FONT_DIR"] = str(fonts)
     for name, value in settings.items():
         os.environ.setdefault(name, value)
 

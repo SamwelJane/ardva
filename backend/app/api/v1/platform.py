@@ -41,8 +41,8 @@ def sign_out(request: Request, response: Response, svc: Services = Depends(servi
 
 @router.get("/me")
 def me(request: Request, svc: Services = Depends(services)):
-    with svc.platform.request(platform_token(request)) as (_db, staff):
-        return {"email": staff.email, "full_name": staff.full_name}
+    with svc.platform.request(platform_token(request), own_password=False) as (_db, staff):
+        return {"id": staff.staff_id, "email": staff.email, "full_name": staff.full_name, "role": staff.role, "must_change_password": staff.must_change_password}
 
 
 @router.get("/tenants")

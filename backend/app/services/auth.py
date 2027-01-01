@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Iterator
 
 from app.core.config import Settings
+from app.core.request_path import REQUEST_PATH
 from app.db.base import Context, Db, TxFactory
 from app.domain.errors import Forbidden, Invalid, NotAuthenticated, SignatureFailed
 from app.domain.policy import Grant, Principal
@@ -178,29 +179,39 @@ class AuthService:
         if tenant_id is None:
             raise NotAuthenticated("Sign in to continue.")
         ended: dict | None = None
-        with self.tx(Context(tenant_id=tenant_id)) as db:
-            s = db.one("session_by_token", token_hash=hash_token(token or ""))
-            if s is None:
-                raise NotAuthenticated("Sign in to continue.")
-            if s["idle_expired"] or s["expired"] or s["status"] != "active":
-                ended = s
-            else:
-                grants = frozenset(Grant(r["permission"], r["department_id"])
-                                   for r in db.all("grants_for_user", user_id=s["user_id"]))
-                principal = Principal(user_id=s["user_id"], tenant_id=tenant_id, username=s["username"],
-                                      full_name=s["full_name"], grants=grants, mfa_verified=s["mfa_verified"],
-                                      session_id=s["id"])
-                db.set_actor(user_id=s["user_id"], actor=None)
-                db.run("touch_session", session_id=s["id"])
-                stage = stage_for(mfa_needed=bool(s["mfa_required"] or s["mfa_enabled"]),
-                                  mfa_verified=s["mfa_verified"], mfa_enabled=s["mfa_enabled"],
-                                  must_change=s["must_change_password"] or s["password_expired"])
-                if stage not in stages:
-                    if stage == "done":
-                        raise Forbidden("You have already completed this step.", code="stage_done")
-                    raise Forbidden("Finish signing in first.", code=f"stage_{stage}", details={"stage": stage})
-                yield db, AuthState(principal, stage, s["id"], tenant_id, s["session_idle_minutes"])
-                return
+        who: uuid.UUID | None = None
+        try:
+            with self.tx(Context(tenant_id=tenant_id)) as db:
+                s = db.one("session_by_token", token_hash=hash_token(token or ""))
+                if s is None:
+                    raise NotAuthenticated("Sign in to continue.")
+                if s["idle_expired"] or s["expired"] or s["status"] != "active":
+                    ended = s
+                else:
+                    grants = frozenset(Grant(r["permission"], r["department_id"])
+                                       for r in db.all("grants_for_user", user_id=s["user_id"]))
+                    principal = Principal(user_id=s["user_id"], tenant_id=tenant_id, username=s["username"],
+                                          full_name=s["full_name"], grants=grants, mfa_verified=s["mfa_verified"],
+                                          session_id=s["id"])
+                    db.set_actor(user_id=s["user_id"], actor=None)
+                    who = s["user_id"]
+                    db.run("touch_session", session_id=s["id"])
+                    stage = stage_for(mfa_needed=bool(s["mfa_required"] or s["mfa_enabled"]),
+                                      mfa_verified=s["mfa_verified"], mfa_enabled=s["mfa_enabled"],
+                                      must_change=s["must_change_password"] or s["password_expired"])
+                    if stage not in stages:
+                        if stage == "done":
+                            raise Forbidden("You have already completed this step.", code="stage_done")
+                        raise Forbidden("Finish signing in first.", code=f"stage_{stage}", details={"stage": stage})
+                    yield db, AuthState(principal, stage, s["id"], tenant_id, s["session_idle_minutes"])
+                    return
+        except Forbidden as refused:
+            # The refused request rolls back; that it was refused is kept, in a transaction of its own.
+            if who is not None and refused.code == "forbidden":
+                with self.tx(Context(tenant_id=tenant_id, user_id=who)) as db:
+                    log(db, "ACCESS_DENIED", table="access", record=None, details={
+                        "request": REQUEST_PATH.get(), "permission": refused.details.get("permission"), "reason": refused.message[:300]})
+            raise
         cause = "idle" if ended["idle_expired"] else "expired" if ended["expired"] else f"account_{ended['status']}"
         with self.tx(Context(tenant_id=tenant_id, user_id=ended["user_id"])) as db:
             if db.run("revoke_session", session_id=ended["id"]):

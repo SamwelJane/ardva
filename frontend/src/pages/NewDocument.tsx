@@ -41,11 +41,13 @@ export function UploadBar({ part }: { part: number | null }) {
   return <div className="upload"><progress value={part} max={1} aria-label="Sending the file" /><span className="hint">{part < 1 ? `Sending the file: ${Math.round(part * 100)}%` : "The file has arrived. Saving…"}</span></div>;
 }
 
-export function NewDocument({ group, onClose, onCreated }: { group: string; onClose: () => void; onCreated: (id: string) => void }) {
+type Ready = { title?: string; department_id?: string; requirement_id?: string; site_wide?: boolean };
+type Options = { templates: { code: string; name: string; version_no: number; doc_types: string[]; department_ids: string[] }[]; review: { period_months: number; period_by_type: Record<string, number> } };
+export function NewDocument({ group, onClose, onCreated, start = {} }: { group: string; onClose: () => void; onCreated: (id: string, laid: boolean) => void; start?: Ready }) {
   const can = useCan();
   const departments = useApi<Department[]>("/api/v1/departments");
   const firstType = Object.entries(TYPES).find(([, [g]]) => g === (group || "sop_bmr"))?.[0] ?? "sop";
-  const [form, setForm] = useState({ title: "", doc_type: firstType, department_id: "", review_period_months: "24", body: "" });
+  const [form, setForm] = useState({ title: start.title ?? "", doc_type: firstType, department_id: start.department_id ?? "", review_period_months: "", body: "", template: "auto", reach: start.site_wide ? "site" : "normal" });
   const [file, setFile] = useState<File | null>(null);
   const [sent, setSent] = useState<{ file: File; id: string } | null>(null);
   const [part, setPart] = useState<number | null>(null);
@@ -53,6 +55,11 @@ export function NewDocument({ group, onClose, onCreated }: { group: string; onCl
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const options = useApi<Options>("/api/v1/sop/options");
+  const fits = (options.data?.templates ?? []).filter((t) => t.doc_types.includes(form.doc_type) && (!t.department_ids.length || t.department_ids.includes(form.department_id)));
+  const template = form.template === "" ? undefined : fits.find((t) => t.code === form.template) ?? fits[0];  // the company's own layout unless the author says otherwise
+  const rule = options.data?.review, months = form.review_period_months || String(rule?.period_by_type[form.doc_type] ?? rule?.period_months ?? 24);
+  const badReach = form.reach === "restricted" && !form.department_id;
   const badTitle = form.title.trim().length < 3;
   const save = async () => {
     setBusy(true); setError(null);
@@ -61,11 +68,12 @@ export function NewDocument({ group, onClose, onCreated }: { group: string; onCl
       if (file && !fileId) { fileId = await sendFile(file, setPart); setSent({ file, id: fileId }); }
       const out = await api.post<{ id: string }>("/api/v1/documents", {
         title: form.title, doc_type: form.doc_type, department_id: form.department_id || null,
-        review_period_months: Number(form.review_period_months), body: form.body, change_summary: "First issue", file_id: fileId });
-      onCreated(out.id);
+        review_period_months: Number(months), body: template ? "" : form.body, change_summary: "First issue", file_id: fileId, template_code: template?.code ?? null,
+        site_wide: form.reach === "site", restricted: form.reach === "restricted", requirement_id: start.requirement_id ?? null });
+      onCreated(out.id, !!template);
     } catch (e) { setError(e as ApiError); setBusy(false); } finally { setPart(null); }
   };
-  const next = () => { if (step === 1 && badTitle) { setTried(true); return; } setStep(step + 1); };
+  const next = () => { if (step === 1 && (badTitle || badReach)) { setTried(true); return; } setStep(step + 1); };
   const names = ["Document", "Content", "Check"];
   return (
     <Dialog open title="New document" onClose={onClose} wide footer={<>
@@ -84,11 +92,16 @@ export function NewDocument({ group, onClose, onCreated }: { group: string; onCl
                        hint="The type sets the group and the number prefix, e.g. SOP-0001." />
           <SelectField label="Owning department" value={form.department_id} onChange={(v) => setForm({ ...form, department_id: v })}
                        options={[{ value: "", label: "All departments" }, ...(departments.data ?? []).map((d) => ({ value: d.id, label: d.name }))]} />
-          <SelectField label="Periodic review" value={form.review_period_months} onChange={(v) => setForm({ ...form, review_period_months: v })}
-                       options={["12", "24", "36"].map((m) => ({ value: m, label: `Every ${m} months` }))} hint="Counted from the day a version becomes effective." />
+          <SelectField label="Layout" value={template?.code ?? ""} onChange={(v) => setForm({ ...form, template: v })}
+                       options={[{ value: "", label: fits.length ? "Plain text, without a template" : "No approved template for this type" }, ...fits.map((t) => ({ value: t.code, label: `${t.name}, version ${t.version_no}` }))]} />
+          <SelectField label="Who may read it" value={form.reach} onChange={(v) => setForm({ ...form, reach: v })} error={tried && badReach ? "Choose the owning department first." : undefined}
+                       options={[{ value: "normal", label: "By role and department" }, { value: "site", label: "Everybody on the site" }, { value: "restricted", label: "Only its department" }]} />
+          <SelectField label="Periodic review" value={months} onChange={(v) => setForm({ ...form, review_period_months: v })}
+                       options={[...new Set(["12", "24", "36", months])].sort((a, b) => Number(a) - Number(b)).map((m) => ({ value: m, label: `Every ${m} months` }))} hint="Counted from the day a version becomes effective." />
         </div>
       </>}
-      {step === 2 && <>
+      {step === 2 && template && <Banner tone="info">The draft starts with the sections of “{template.name}”. You write them on the next page, with the printed page beside you.</Banner>}
+      {step === 2 && !template && <>
         <TextArea label="Content" value={form.body} onChange={(v) => setForm({ ...form, body: v })} rows={12}
                   hint={'Start a line with "# " for a heading and "- " for a bullet. You can keep editing the draft until you submit it for review.'} />
         {can("files.upload") && <FileChoice file={file} onFile={setFile} />}
@@ -97,9 +110,10 @@ export function NewDocument({ group, onClose, onCreated }: { group: string; onCl
         <dl className="facts">
           <dt>Title</dt><dd>{form.title}</dd><dt>Type</dt><dd>{TYPES[form.doc_type][1]}</dd>
           <dt>Owning department</dt><dd>{departments.data?.find((d) => d.id === form.department_id)?.name ?? "All departments"}</dd>
-          <dt>Periodic review</dt><dd>Every {form.review_period_months} months</dd>
+          <dt>Periodic review</dt><dd>Every {months} months</dd>
+          <dt>Layout</dt><dd>{template ? template.name : "Plain text"}</dd>
           <dt>Attached file</dt><dd>{file ? `${file.name} (${size(file.size)})` : "None"}</dd></dl>
-        {!form.body.trim() && !file && <Banner tone="warning">There is no content yet. You can create the draft now and write it later, but it cannot be submitted empty.</Banner>}
+        {!template && !form.body.trim() && !file && <Banner tone="warning">There is no content yet. You can create the draft now and write it later, but it cannot be submitted empty.</Banner>}
         {form.body.trim() && <div className="mini-paper"><DocumentBody body={form.body} /></div>}
         <h3>What happens next</h3>
         <p className="hint">The number is given when the draft is created. After you submit it, {DOC_STEPS.slice(1, 4).map((s) => s.role).join(", then ")} each sign it. Nobody signs their own version.</p>

@@ -37,6 +37,9 @@ PRINCIPLES = ("attributable", "legible", "contemporaneous", "original", "accurat
 MAX_IMPORT_ROWS = 20000
 
 
+IMPORT_HEADER = {"bms_alarms": ("timestamp", "point", "value"), "scada_alarms": ("timestamp", "point", "value"), "erp_orders": ("customer", "order_ref", "product_code", "quantity")}
+
+
 class GovernanceService(RecordsBase):
     MODULE = "analytics"
     READ = "analytics.read"
@@ -299,7 +302,7 @@ class GovernanceService(RecordsBase):
             raise Conflict(f"These rows go into the {need} module, which is off.", code="module_off")
         reader = csv.DictReader(io.StringIO(content.lstrip("\ufeff")))
         header = [h.strip().lower() for h in (reader.fieldnames or [])]
-        want = ["timestamp", "point", "value"] if need == "engineering" else ["customer", "order_ref", "product_code", "quantity"]
+        want = list(IMPORT_HEADER[source])
         if header[:len(want)] != want:
             raise Invalid(f"The file's first line is the header: {','.join(want)}.", code="bad_header", details={"fields": {"content": "Header."}})
         rows = list(reader)
@@ -339,7 +342,7 @@ class GovernanceService(RecordsBase):
             return "No monitoring point in use has this code."
         if db.scalar("reading_exists", point_id=point["id"], sampled_at=at):
             return "This point has a reading at this time already."
-        db.must("add_monitoring_result", record_id=point["id"], sampled_at=at, value=value, comment=f"Imported from {file_name}", user_id=p.user_id)
+        db.must("add_monitoring_result", record_id=point["id"], sampled_at=at, value=value, comment=f"Imported from {file_name}", source="import", user_id=p.user_id)
         return None
 
     @staticmethod
@@ -353,8 +356,12 @@ class GovernanceService(RecordsBase):
         mat = db.one("material_by_code", code=r.get("product_code", "").upper())
         if mat is None or mat["kind"] != "finished" or not mat["active"]:
             return "No finished product in use has this code."
+        # the same order sent again, for example in a corrected file, must not become a second dispatch
+        again = db.scalar("dispatch_already", customer=r["customer"], order_ref=r["order_ref"], material_id=mat["id"], quantity=qty) if r.get("order_ref") else None
+        if again:
+            return f"This order is in the system already as {again}."
         db.must("create_dispatch", number=GovernanceService._dispatch_number(db), customer=r["customer"], order_ref=r.get("order_ref", ""),
-                material_id=mat["id"], quantity=qty, created_by=p.user_id)
+                material_id=mat["id"], quantity=qty, created_by=p.user_id, customer_id=None, sales_line_id=None)
         return None
 
     @staticmethod

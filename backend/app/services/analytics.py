@@ -14,6 +14,7 @@ from app.domain.policy import Principal, require
 from app.kpi.catalogue import CATALOGUE, DASHBOARDS
 from app.kpi.engine import KpiEngine, Month, last_complete_month
 from app.kpi.extras import DashboardExtras
+from app.kpi.memo import Memo
 
 from .admin import SignatureService
 from .auth import AuthService
@@ -92,6 +93,7 @@ class AnalyticsService:
         mods = self._ready(db, p)
         if code not in DASHBOARDS:
             raise NotFound("There is no such dashboard.")
+        db = Memo(db)  # type: ignore[assignment]  # tiles, charts and the scorecard share most of their queries
         m = self._month(db, month)
         dep = self._department(db, department)
         out = self.engine.dashboard(db, code, m, mods, department=dep)
@@ -130,7 +132,7 @@ class AnalyticsService:
         s = self.signatures.sign(db, state, record_table="analytics.kpi_target", record_id=str(new_id), record_version=1, meaning="approved",
                                  content={"kpi": k, "from": {"kind": old["kind"], "value": old["value"]}, "to": {"kind": kind, "value": value}},
                                  reason=reason, auth_method=method)
-        db.set_reason(f"Target of {k} changed: {reason}")
+        db.set_reason(f"Target of {CATALOGUE[k].name} changed: {reason}")
         db.must("set_kpi_target", id=new_id, kpi_id=k, kind=kind, value=value, reason=reason, user_id=p.user_id, signature_id=s["id"])
         db.set_reason(None)
         return {"kpi": k, "kind": kind, "value": value}

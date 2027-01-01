@@ -2,6 +2,8 @@
 // file imports, on the shared record page.
 import { formatDate } from "../lib/dates";
 import { formatDateTime } from "../lib/useApi";
+import { Download } from "../lib/analytics";
+import { ReportCalendar } from "./DataTrust";
 import type { FieldSpec, KindSpec, Rec } from "./qualitySpecs";
 
 const G = { api: "/api/v1/governance", page: "/governance", list: "/modules/analytics" };
@@ -144,7 +146,7 @@ const imports: KindSpec = {
   create: [
     { key: "source", label: "From", type: "select", options: [["bms_alarms", "Building management alarms (timestamp, point, value)"], ["scada_alarms", "SCADA alarms (timestamp, point, value)"],
       ["erp_orders", "ERP orders (customer, order_ref, product_code, quantity)"]] },
-    { key: "file_name", label: "File name", type: "text" }, { key: "content", label: "File contents (CSV)", type: "textarea", hint: "Paste the file, header line first." },
+    { key: "file_name", label: "File name", type: "text" }, { key: "content", label: "File contents (CSV)", type: "textarea", file: "file_name", hint: "Or paste the file, header line first." },
   ],
   columns: [["File", (r) => <>{r.file_name}<div className="hint">{w(r.source)} · {r.imported_by_name}</div></>], ["Imported", (r) => `${r.rows_imported} of ${r.rows_total}`],
             ["Rejected", (r) => (r.rows_rejected ? <span className="chip chip-warn">{r.rows_rejected}</span> : "0")]],
@@ -152,6 +154,8 @@ const imports: KindSpec = {
   heading: (r) => r.file_name, subtitle: (r, tz) => `${w(r.source)}, imported by ${r.imported_by_name} ${formatDateTime(r.imported_at, tz)}`,
   sections: (r) => [["Import", [["SHA-256", <code className="secret">{r.sha256}</code>], ["Rows", `${r.rows_imported} imported, ${r.rows_rejected} rejected, of ${r.rows_total}`]]]],
   steps: [],
+  extra: (r) => (r.rows_rejected ? <section className="card"><h2>Correct and import again</h2><p>Download the rejected rows, correct them, and import that file. Rows already in the system are refused, so nothing is entered twice.</p>
+    <Download href={`/api/v1/analytics/data/imports/${r.id}/rejected`}>Rejected rows (CSV)</Download></section> : null),
   children: [{ key: "rejected", title: "Rejected rows", columns: [["Line", (x) => x.line], ["Reason", (x) => x.reason], ["Row", (x) => Object.values(x.row ?? {}).join(", ")]] }],
 };
 
@@ -171,6 +175,7 @@ const reports: KindSpec = {
       hint: "The last complete month. The annual report takes the calendar year of this month; the inspection package the twelve months up to it." },
     { key: "from_month", label: "From month (YYYY-MM)", type: "text", showIf: (v) => v.code === "RPT-515", initial: lastMonth },
   ],
+  below: () => <ReportCalendar />,
   createBody: (b) => ({ code: b.code, to_month: b.to_month, from_month: b.code === "RPT-515" ? b.from_month : null }),
   columns: [["Report", (r) => <>{r.title}<div className="hint">{r.period_start} to {r.period_end} · revision {r.revision}</div></>],
             ["Prepared by", (r) => r.created_by_name]],
@@ -189,7 +194,7 @@ const reports: KindSpec = {
       {c.scorecard?.length > 0 && <section className="card"><h2>Scorecard by area</h2><table className="table"><thead><tr><th>Area</th><th>Met</th><th>Not met</th><th>Nothing due</th></tr></thead>
         <tbody>{c.scorecard.map((s: Rec) => <tr key={s.area}><td>{s.area}</td><td>{s.met}</td><td>{s.not_met}</td><td>{s.nothing_due}</td></tr>)}</tbody></table></section>}
       <section className="card"><h2>KPIs for {last}</h2><table className="table report-kpis"><thead><tr><th>KPI</th><th>Value</th><th>State</th></tr></thead>
-        <tbody>{c.kpis.map((k: Rec) => { const p = k.points[k.points.length - 1]; return <tr key={k.id}><td>{k.id} {k.name}</td>
+        <tbody>{c.kpis.map((k: Rec) => { const p = k.points[k.points.length - 1]; return <tr key={k.id}><td>{k.name}</td>
           <td>{fig(p.value, k.unit)}{k.unit === "%" && p.denominator !== null && p.numerator !== null && <div className="hint">{p.numerator} of {p.denominator}</div>}</td>
           <td>{k.not_measured ? "Not measured" : STATE_WORD[p.state] ?? p.state}</td></tr>; })}</tbody></table></section>
     </>;
@@ -226,7 +231,7 @@ const runs: KindSpec = {
     { key: "kind", label: "Record type", type: "select", options: MIG_KINDS },
     { key: "source_system", label: "Earlier system", type: "text" },
     { key: "file_name", label: "File name", type: "text" },
-    { key: "content", label: "File contents (CSV)", type: "textarea", hint: "Header line first: the field names; people by user name, departments by code, assets by number." },
+    { key: "content", label: "File contents (CSV)", type: "textarea", file: "file_name", hint: "Header line first: the field names; people by user name, departments by code, assets by number." },
   ],
   columns: [["Load", (r) => <>{r.kind_title} from {r.source_system}<div className="hint">{r.file_name} · {r.rows_count} rows{r.rejected_count ? `, ${r.rejected_count} rejected` : ""}{r.demo ? " · demo history" : ""}</div></>],
             ["Prepared by", (r) => r.created_by_name]],

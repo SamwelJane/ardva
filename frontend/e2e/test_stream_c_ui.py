@@ -116,6 +116,14 @@ class Api:
             return reply(200, [{"id": u, "full_name": n, "job_title": None} for (u, n, _) in USERS.values()])
         if path == "/api/v1/departments":
             return reply(200, [])
+        if path.startswith("/api/v1/warehouse/lookups/"):
+            codes = {"materials": ["MOR-API", "TAB-500-FP"], "products": ["TAB-500-FP"]}.get(parts[5], [])  # no locations: they are typed
+            return reply(200, [{"id": c, "value": c, "label": c} for c in codes])
+        if path.startswith("/api/v1/production/lookups/"):  # as the API answers them: approved records only
+            rows = {"mbrs": [(m["id"], m["code"], f"{m['number']} {m['product']}") for m in self.all("mbrs") if m["status"] == "approved"],
+                    "specs": [(s["id"], s["code"], f"{s['number']} {s['subject']}") for s in self.all("specs") if s["status"] == "approved"],
+                    "batches": [(b["id"], b["number"], f"{b['number']} {b['product']}") for b in self.all("batches")]}.get(parts[5], [])
+            return reply(200, [{"id": i, "value": v, "label": lab} for i, v, lab in rows])
         if len(parts) >= 5 and parts[3] in ("warehouse", "production"):
             kind = parts[4]
             if len(parts) == 5 and method == "GET":
@@ -140,7 +148,7 @@ class Api:
                        tests=[{**t, "min": float(t["min"]), "max": float(t["max"]), "key": t["name"].lower()} for t in body["tests"]])
         elif kind == "lots":
             rec.update(number=f"LOT-2026-{n:05d}", status="quarantine", material_code=body["material_code"], material_name="Morphine sulfate (demo)",
-                       unit="kg", controlled=True, balance=body["received_qty"], expiry_date="2028-12-31", expired=False, received_by=uid,
+                       unit="kg", controlled=True, balance=body["received_qty"], reserved=0, available=body["received_qty"], still_out=0, expiry_date="2028-12-31", expired=False, received_by=uid,
                        received_by_name=name, received_at="2026-12-30T07:00:00Z")
             self.movements.append({"id": "mv1", "lot_id": rid, "kind": "receipt", "quantity": body["received_qty"], "balance_after": body["received_qty"],
                                    "at": "2026-12-30T07:00:00Z", "by_id": uid, "by_name": name, "needs_witness": True, "witnessed_at": None,
@@ -277,20 +285,23 @@ def run(viewport, label, shots: Path):
         nav.get_by_role("link", name="Master batch records").wait_for()
         check(f"{label}: with document management off, master batch records stay listed under production",
               nav.get_by_role("button", name="Document management").count() == 0
-              and nav.get_by_text("Other screens", exact=True).is_visible())
+              and nav.get_by_text("Production management", exact=True).is_visible()
+              and nav.get_by_role("link", name="Master batch records").count() == 1)
         check(f"{label}: the sidebar lists the production screens under their sub-modules",
               nav.get_by_role("link", name="Batch records and release").count() == 1
               and nav.get_by_role("link", name="OOS investigations").count() == 1
               and nav.get_by_text("QC laboratory", exact=True).is_visible())
         nav.get_by_role("button", name="Warehouse").click()
         check(f"{label}: the warehouse lists its lots",
-              nav.get_by_role("link", name="Lots: receipt, quarantine, sampling and release").count() == 1)
+              nav.get_by_role("link", name="Lots: quarantine, release and issue").count() == 1)
         if label == "phone":
             page.get_by_role("button", name="Menu").click()
         page.get_by_role("button", name="Write a master record").click()
         dlg = page.get_by_role("dialog")
         fill(dlg, [("Code", "TAB-500"), ("Product", "Product A 500 mg tablets (demo)"), ("Batch size", "1000")])
-        check(f"{label}: a master record needs at least one step", dlg.get_by_role("button", name="Save").is_disabled())
+        dlg.get_by_role("button", name="Continue").click()
+        dlg.get_by_role("button", name="Continue").click()
+        check(f"{label}: a master record needs at least one step", dlg.get_by_role("button", name="Add a step").is_visible())
         for _ in range(3):
             dlg.get_by_role("button", name="Add a step").click()
         fill(dlg.get_by_role("group", name="Step 1"), [("Instruction", "Line set-up checked against the record"),
@@ -301,8 +312,12 @@ def run(viewport, label, shots: Path):
         fill(dlg.get_by_role("group", name="Step 3"), [("Unit (optional)", "N"), ("Lower limit (optional)", "80"), ("Upper limit (optional)", "120")])
         check(f"{label}: a dispensing step has no critical box (it is always verified)",
               dlg.get_by_role("group", name="Step 2").get_by_label("Critical: verified by a second person").count() == 0)
+        page.screenshot(path=str(shots / f"{label}-mbr-steps.png"))
+        for _ in range(2):
+            dlg.get_by_role("button", name="Continue").click()
         dlg.get_by_role("button", name="Save").click()
         page.get_by_role("heading", name="TAB-500 v1 Product A 500 mg tablets (demo)").wait_for()
+        page.screenshot(path=str(shots / f"{label}-mbr.png"), full_page=True)
         sent = next(b for pth, b in api.calls if pth == "/api/v1/production/mbrs")
         # numbers travel as decimal strings, so 0.1 stays exactly 0.1; the API parses them
         check(f"{label}: steps are sent as a typed list", sent["steps"][0]["critical"] is True and sent["steps"][1]["qty"] == "5"
@@ -317,7 +332,8 @@ def run(viewport, label, shots: Path):
         # ---- a controlled delivery: received, witnessed, released by QA
         as_user("op", "/modules/warehouse/lots")
         page.get_by_role("button", name="Receive a delivery").click()
-        dialog_fill([("Material code", "MOR-API"), ("Supplier (optional)", "Supplier One (demo)"),
+        page.get_by_role("option", name="MOR-API").wait_for(state="attached")
+        dialog_fill([("Material", "MOR-API"), ("Supplier (optional)", "Supplier One (demo)"),
                      ("Quantity received", "20"), ("Quarantine location", "Q-01"), ("Delivery note (optional)", "DN-1")])
         page.get_by_role("heading", name="LOT-2026-00001 Morphine sulfate (demo)").wait_for()
         check(f"{label}: the receiver cannot release their own delivery", page.get_by_role("button", name="Release").count() == 0)
@@ -340,7 +356,7 @@ def run(viewport, label, shots: Path):
         # ---- a batch from line clearance to release
         as_user("op", "/modules/production/batches")
         page.get_by_role("button", name="Start a batch").click()
-        dialog_fill([("Master record code", "TAB-500")])
+        dialog_fill([("Master record", "TAB-500")])
         page.get_by_role("heading", name="B2026-0001 Product A 500 mg tablets (demo)").wait_for()
         page.get_by_role("button", name="Record line clearance").click()
         dialog_fill([("What was checked (previous product, documents, labels, cleanliness)", "No previous product or labels; room clean")])
@@ -358,7 +374,7 @@ def run(viewport, label, shots: Path):
         dialog_fill([("Done as written", "yes")])
         page.get_by_text("Step recorded.").wait_for()
         page.get_by_role("button", name="Record", exact=True).click()
-        dialog_fill([("Quantity dispensed (kg)", "5"), ("Lot of MOR-API", "LOT-2026-00001")])
+        dialog_fill([("Quantity dispensed (kg) (optional)", "5"), ("Lot of MOR-API", "LOT-2026-00001")])
         page.get_by_text("Step recorded.").wait_for()
         page.get_by_role("button", name="Record", exact=True).click()
         dlg = page.get_by_role("dialog")
@@ -414,7 +430,7 @@ def run(viewport, label, shots: Path):
         page.get_by_text("Approved; the previous version is retired.").wait_for()
         as_user("op", "/modules/production/samples")
         page.get_by_role("button", name="Register a sample").click()
-        dialog_fill([("Specification code", "SPEC-TAB"), ("Sample of", "batch"), ("Lot or batch number", "B2026-0001")])
+        dialog_fill([("Specification", "SPEC-TAB"), ("Sample of", "batch"), ("Batch", "B2026-0001")])
         page.get_by_role("heading", name="Tests").wait_for()
         page.get_by_role("button", name="Enter result").click()
         check(f"{label}: the result form shows the limits", "Limits 95 to 105 %" in page.get_by_role("dialog").inner_text())
@@ -422,7 +438,7 @@ def run(viewport, label, shots: Path):
         page.get_by_text("Result entered.").wait_for()
         check(f"{label}: the out-of-specification result is marked", page.get_by_text("out of specification").count() >= 1
               and page.get_by_text("OOS-2026-001").count() >= 1)
-        check(f"{label}: the result is sent against its test", api.calls[-1][1] == {"value": "92", "test_key": "assay"}, str(api.calls[-1][1]))
+        check(f"{label}: the result is sent against its test", {k: v for k, v in api.calls[-1][1].items() if v is not None} == {"value": "92", "test_key": "assay"}, str(api.calls[-1][1]))
         as_user("op", "/production/oos/oos1")
         page.get_by_role("button", name="Record phase I").click()
         dialog_fill([("Laboratory investigation (calculations, method, equipment, standards)", "Dilution error found in the worksheet"),
@@ -444,10 +460,12 @@ def run(viewport, label, shots: Path):
         # ---- an order picked and shipped
         as_user("op", "/modules/warehouse/dispatches")
         page.get_by_role("button", name="Enter an order").click()
-        dialog_fill([("Customer", "Customer One (demo)"), ("Product code", "TAB-500-FP"), ("Quantity", "100")])
+        page.get_by_role("option", name="TAB-500-FP").wait_for(state="attached")
+        dialog_fill([("Customer", "Customer One (demo)"), ("Product", "TAB-500-FP"), ("Quantity", "100")])
         page.get_by_role("button", name="Pick").click()
         page.get_by_text("Picked first expiry, first out.").wait_for()
         page.get_by_role("button", name="Ship").click()
+        dialog_fill([("Carrier (optional)", "Carrier One (demo)")])
         page.get_by_text("Shipped.").wait_for()
         check(f"{label}: the picked lot is shown", page.get_by_text("LOT-2026-00002").count() == 1)
         check(f"{label}: every state-changing request carried X-Ardva-Client", api.missing_header == [], str(api.missing_header))

@@ -121,7 +121,7 @@ def test_03_released_with_a_future_date_then_the_worker_activates_it(w):
     with WireTxFactory(DB, "postgres")(Context(tenant_id=w.tenant, actor="Test harness", reason="Date arrives")) as db:
         db.sql("UPDATE docs.document_version SET effective_from = current_date WHERE id = $1", str(w.v1))
     result = worker.run_once(w.worker_tx, w.docs)
-    assert result == {"companies": 1, "activated": 1, "pages_read": 0, "kpi_saved": 0, "sent": 0, "failed": 0}
+    assert result == {"companies": 1, "activated": 1, "pages_read": 0, "kpi_saved": 0, "sent": 0, "failed": 0, "assigned": 0, "escalated": 0}
     assert worker.run_once(w.worker_tx, w.docs)["activated"] == 0, "the worker does each activation once"
     with w.auth.request(w.qa) as (db, st):
         detail = w.docs.get(db, st.principal, w.doc)
