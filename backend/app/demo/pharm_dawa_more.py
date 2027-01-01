@@ -23,7 +23,7 @@ import random
 import sys
 import uuid
 from collections import defaultdict
-from typing import Any
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from app.db.base import Db
@@ -86,7 +86,7 @@ MATERIALS = [  # code, name, kind, unit, storage, months, supplier code, usual d
     ("PM-FOIL", "Printed blister foil", "packaging", "kg", "Below 30 C", 36, "SUP-0007", 600), ("PM-CTN", "Cartons and leaflets, printed", "packaging", "units", "Locked cage", 60, "SUP-0007", 60000),
     ("PM-BOT", "PET bottle 100 ml with cap", "packaging", "units", "Below 30 C", 60, "SUP-0008", 100000),
 ]
-RECIPES = {  # quantity for one batch
+RECIPES: dict[str, dict[str, float]] = {  # quantity for one batch
     "PCM-500": {"RM-PCM": 250, "RM-STA": 25, "RM-POV": 6, "RM-MGS": 2, "PM-FOIL": 45, "PM-CTN": 5050}, "MET-500": {"RM-MET": 150, "RM-MCC": 20, "RM-POV": 8, "RM-MGS": 1.5, "PM-FOIL": 28, "PM-CTN": 3030},
     "IBU-400": {"RM-IBU": 120, "RM-MCC": 40, "RM-CCS": 8, "RM-MGS": 1.5, "PM-FOIL": 28, "PM-CTN": 3030}, "AML-005": {"RM-AML": 2.8, "RM-MCC": 60, "RM-STA": 15, "RM-MGS": 0.8, "PM-FOIL": 30, "PM-CTN": 4040},
     "CET-010": {"RM-CET": 4, "RM-MCC": 45, "RM-STA": 20, "RM-MGS": 0.7, "PM-FOIL": 30, "PM-CTN": 4040}, "PCS-120": {"RM-PCM": 48, "RM-SUC": 900, "PM-BOT": 20300, "PM-CTN": 20200},
@@ -375,6 +375,7 @@ def build(past: dict[str, Any], tz: ZoneInfo, now: dt.datetime, seed: int = 11) 
         name = test["name"]
         v = {"Assay": 99.6 + rnd.uniform(-0.8, 0.8) - shift, "Dissolution": 92 + rnd.uniform(-4, 5) - shift, "pH": 5.5 + rnd.uniform(-0.2, 0.2), "Water content": 2.4 + rnd.uniform(-0.6, 0.8) + shift / 4}.get(name)
         if v is None:
+            assert high is not None, (code, name)
             v = high * rnd.uniform(0.02, 0.12) if name == "Microbial count" else high * rnd.uniform(0.3, 0.75)
         v = round(v) if name == "Microbial count" else round(v, 2)
         assert (low is None or v >= low) and (high is None or v <= high), (code, name, v)
@@ -461,7 +462,8 @@ def build(past: dict[str, Any], tz: ZoneInfo, now: dt.datetime, seed: int = 11) 
                 pull.update(sample_id=s["id"], pulled_by=who["collins.wekesa"], pulled_at=at)
 
     # ---- documents ---------------------------------------------------------------------------------------
-    doc, effective, doc_number, count = {}, {}, {}, defaultdict(int)
+    doc, effective, doc_number = {}, {}, {}
+    count: dict[str, int] = defaultdict(int)
     for i, (key, kind, title, d, author, purpose, steps, changed) in enumerate(DOCS):
         count[kind] += 1
         group, prefix = DOCUMENT_TYPES[kind]
@@ -523,8 +525,8 @@ def build(past: dict[str, Any], tz: ZoneInfo, now: dt.datetime, seed: int = 11) 
     for u in ("stephen.kimani", "joyce.mogaka"):
         key = "DSP" if u == "stephen.kimani" else "GWN"
         add("assignments", user_id=who[u], document_id=doc[key], version_id=effective[key][0], source="manual", due_date=today + dt.timedelta(days=9), status="assigned", assigned_at=moment(today - dt.timedelta(days=5), 9))
-    for code, title, months, key in (("GOWNING", "Gowning for grade D areas", 12, "GWN"), ("DISPENSING", "Independent dispensing", 24, "DSP"), ("LINE-CLEAR", "Line clearance check", 24, "LCL"), ("SAMPLING", "Sampling of raw materials", 24, "SMP"), ("FORKLIFT", "Forklift driving", 36, None)):
-        add("qualification_types", code=code, name=title, description="Practical assessment by a qualified assessor", valid_months=months, document_id=doc[key] if key else None)
+    for code, title, months, sop in (("GOWNING", "Gowning for grade D areas", 12, "GWN"), ("DISPENSING", "Independent dispensing", 24, "DSP"), ("LINE-CLEAR", "Line clearance check", 24, "LCL"), ("SAMPLING", "Sampling of raw materials", 24, "SMP"), ("FORKLIFT", "Forklift driving", 36, None)):
+        add("qualification_types", code=code, name=title, description="Practical assessment by a qualified assessor", valid_months=months, document_id=doc[sop] if sop else None)
     guests = [("Grace Muthoni", "Vipimo Calibration Services", "Calibration of instruments", "titus.kirui", "gmp"), ("Ahmed Salim", "Afya Bora Distributors", "Commercial meeting", "joseph.bett", "office"), ("John Mbugua", "Paktron service partner", "Service of blister line", "francis.githinji", "gmp"),
               ("Sarah Atieno", "Kifurushi Cartons and Foils Ltd", "Printed material samples", "winnie.mutiso", "non_gmp"), ("Paul Kiptoo", "County fire office", "Fire safety check", "francis.githinji", "non_gmp"), ("Leah Wanza", "Zuriveda Actives Pvt Ltd", "Supplier visit", "faith.musyoka", "office")]
     day = start + dt.timedelta(days=4)
@@ -589,9 +591,9 @@ def build(past: dict[str, Any], tz: ZoneInfo, now: dt.datetime, seed: int = 11) 
     for d in past["deviations"]:
         if d["title"] in FORCED:
             forced[FORCED[d["title"]][0]].append((d["occurred_at"], FORCED[d["title"]][1], d))
-    for code, title, area, grade, kind, unit, direction, alert_low, alert_high, action_low, action_high, days, number, usual, spread in POINTS:
+    for code, title, area, grade, kind, unit, direction, alert_low, alert_high, action_low, action_high, days, asset_no, usual, spread in POINTS:
         p = add("points", code=code, name=title, area=area, grade=grade, kind=kind, unit=unit, direction=direction, alert_low=alert_low, alert_high=alert_high, action_low=action_low, action_high=action_high, frequency_days=days,
-                asset_id=asset[number]["id"] if number else None, created_by=who[MICRO_HEAD])
+                asset_id=asset[asset_no]["id"] if asset_no else None, created_by=who[MICRO_HEAD])
         by = MICRO if kind in ("viable", "water_micro") else UTILITIES
         series = []
         day = start + dt.timedelta(days=rnd.randint(1, days))
@@ -607,15 +609,15 @@ def build(past: dict[str, Any], tz: ZoneInfo, now: dt.datetime, seed: int = 11) 
             series.append((moment(day, 9), value, None))
             day += dt.timedelta(days=days)
         series += [x for x in forced[code] if x[0] <= cut]
-        for at, value, d in sorted(series, key=lambda x: x[0]):
+        for at, value, event in sorted(series, key=lambda x: x[0]):
             level = "action" if (action_high is not None and value > action_high) or (action_low is not None and value < action_low) else "alert" if (alert_high is not None and value > alert_high) or (alert_low is not None and value < alert_low) else "within"
             row = add("readings", point_id=p["id"], sampled_at=at, value=value, level=level, entered_by=who[by], entered_at=at + dt.timedelta(minutes=10), excursion="none")
             if level != "within":
                 assessed, closed = later(at, 3, 11), later(at, 8, 15)
                 row["excursion"] = "open"
                 if assessed <= cut:
-                    row.update(excursion="assessed", assessed_by=who[MICRO_HEAD], assessed_at=assessed, assessment="Handled in the deviation" if d else "Single alert; the next readings were normal. No action needed", deviation_ref=d["number"] if d else None)
-                    if closed <= cut and (not d or d["status"] == "closed"):
+                    row.update(excursion="assessed", assessed_by=who[MICRO_HEAD], assessed_at=assessed, assessment="Handled in the deviation" if event else "Single alert; the next readings were normal. No action needed", deviation_ref=event["number"] if event else None)
+                    if closed <= cut and (not event or event["status"] == "closed"):
                         row.update(excursion="closed", closed_by=who[VALIDATION], closed_at=closed)
     for code, place, kind, zone in STATIONS:
         s = add("stations", code=code, location=place, kind=kind, zone=zone, created_by=who[MICRO_HEAD])
@@ -642,7 +644,6 @@ def build(past: dict[str, Any], tz: ZoneInfo, now: dt.datetime, seed: int = 11) 
     raw_lots = sorted((x for x in out["lots"] if x["supplier_name"] != "Own production"), key=lambda x: x["received_at"])
     material_name = {v: k for k, v in material.items()}
     full_name = {m["code"]: m["name"] for m in out["materials"]}
-    clock = lambda x: x.astimezone(tz).strftime("%H:%M")  # noqa: E731
     for library, title, d, place, header, source in LOGBOOKS:
         form = past["forms"][library]
         code = f"LBT-{library.replace('.', '-')}"
@@ -732,11 +733,11 @@ def build(past: dict[str, Any], tz: ZoneInfo, now: dt.datetime, seed: int = 11) 
                   lead_auditor_id=who[lead] if internal else None, planned_on=on, status="planned", created_by=who[MANAGER])
         if days < 0 or on > today:
             continue
-        ended = workday(on + dt.timedelta(days=1 if kind != "inspection" else 3))
+        last_day = workday(on + dt.timedelta(days=1 if kind != "inspection" else 3))
         rows = []
         for seq, (level, requirement, words, owner) in enumerate(findings, start=1):
-            due = ended + dt.timedelta(days=45)
-            answered, closed = moment(ended + dt.timedelta(days=rnd.randint(8, 18)), 12), moment(ended + dt.timedelta(days=rnd.randint(28, 42)), 12)
+            due = last_day + dt.timedelta(days=45)
+            answered, closed = moment(last_day + dt.timedelta(days=rnd.randint(8, 18)), 12), moment(last_day + dt.timedelta(days=rnd.randint(28, 42)), 12)
             owner_id = who[owner]
             f = add("findings", audit_id=row["id"], seq=seq, classification=level, requirement=requirement, description=words, owner_id=owner_id, due_date=due, status="open")
             rows.append(f)
@@ -745,16 +746,16 @@ def build(past: dict[str, Any], tz: ZoneInfo, now: dt.datetime, seed: int = 11) 
                 if closed <= cut:
                     f.update(status="closed", closed_by=who[MANAGER if owner != MANAGER else SPECIALIST], closed_at=closed, close_note="Evidence reviewed and accepted")
             if level == "major" and answered <= cut:
-                done, check_due = closed - dt.timedelta(days=2), due + dt.timedelta(days=90)
+                corrected, check_due = closed - dt.timedelta(days=2), due + dt.timedelta(days=90)
                 c = add("capas", number=f"CAPA-{answered.year}-{capa_number:04d}", source="audit", source_id=f["id"], source_ref=("audit", row, seq), kind="corrective", action=f"Correct the finding: {words}", owner_id=owner_id, due_date=due,
                         effectiveness_criteria="No repeat of the finding at the next audit", effectiveness_due=check_due, status="open", created_by=who[SPECIALIST], created_at=answered)
                 capa_number += 1
                 verified = moment(check_due - dt.timedelta(days=8), 11)
-                if done <= cut:
-                    c.update(status="implemented", implementation="Procedure and practice corrected; staff trained", implemented_at=done)
+                if corrected <= cut:
+                    c.update(status="implemented", implementation="Procedure and practice corrected; staff trained", implemented_at=corrected)
                     if verified <= cut:
                         c.update(status="effective", effectiveness_result="Checked on the floor; the correction holds", verified_by=who[OFFICERS[0]], verified_at=verified)
-        row.update(status="reported", conducted_from=on, conducted_to=ended, summary=f"{len(findings)} findings. The area is generally under control.", reported_by=who[lead if internal else MANAGER])
+        row.update(status="reported", conducted_from=on, conducted_to=last_day, summary=f"{len(findings)} findings. The area is generally under control.", reported_by=who[lead if internal else MANAGER])
         if rows and all(f["status"] == "closed" for f in rows):
             row.update(status="closed", closed_by=who[QA], closed_at=max(f["closed_at"] for f in rows) + dt.timedelta(days=1))
 
@@ -832,7 +833,10 @@ def finish(out: dict[str, list[dict]], past: dict, tz: ZoneInfo) -> dict[str, li
 
 def read_past(db: Db) -> dict[str, Any]:
     from sqlalchemy import text
-    rows = lambda q: [dict(r) for r in db._conn.execute(text(q)).mappings()]  # noqa: E731, SLF001
+
+    from app.db.sqlalchemy_db import SqlAlchemyDb
+    conn = cast(SqlAlchemyDb, db)._conn  # free-form reads: the production driver only
+    rows = lambda q: [dict(r) for r in conn.execute(text(q)).mappings()]  # noqa: E731
     users = rows("SELECT id::text, username, full_name FROM core.app_user")
     roles: dict[str, set[str]] = defaultdict(set)
     for r in rows("SELECT u.username, r.code FROM core.role_assignment a JOIN core.app_user u ON u.id = a.user_id JOIN core.role r ON r.id = a.role_id WHERE a.valid_to IS NULL OR a.valid_to >= current_date"):

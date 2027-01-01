@@ -275,9 +275,9 @@ def build(people: dict[str, str], departments: dict[str, str], tz: ZoneInfo, now
                                  "quality_agreement_on": None if code == "SUP-0006" else local(before) + dt.timedelta(days=i),
                                  "qualification_basis": "On-site audit and three trial lots" if risk == "high" else "Questionnaire, samples and trial delivery"})
     asset_id = {}
-    for i, (number, name, kind, place, dept, critical, days, _type, maker) in enumerate(ASSETS):
-        asset_id[number] = new_id()
-        out["assets"].append({"id": asset_id[number], "number": number, "name": name, "kind": kind, "location": place, "department_id": departments[dept],
+    for i, (asset_no, name, kind, place, dept, critical, days, _type, maker) in enumerate(ASSETS):
+        asset_id[asset_no] = new_id()
+        out["assets"].append({"id": asset_id[asset_no], "number": asset_no, "name": name, "kind": kind, "location": place, "department_id": departments[dept],
                               "manufacturer": maker, "serial_no": f"{maker[:2].upper()}{20140 + i * 37}", "gmp_critical": critical,
                               "calibration_days": days, "status": "active", "created_by": people["linda.mutai"]})
     mbr_id = {}
@@ -369,8 +369,8 @@ def build(people: dict[str, str], departments: dict[str, str], tz: ZoneInfo, now
                 event = pool.pop()
                 if age is not None and event["batch"]:
                     continue  # recent open events are kept off batches, so that those can be released
-                day = today - dt.timedelta(days=age) if age is not None else None
-                if raise_deviation(event, month, day):
+                on_day = today - dt.timedelta(days=age) if age is not None else None
+                if raise_deviation(event, month, on_day):
                     break
     deviations.sort(key=lambda d: d["reported"])
 
@@ -477,8 +477,10 @@ def build(people: dict[str, str], departments: dict[str, str], tz: ZoneInfo, now
         out["changes"].append(row)
 
     # ---- repairs and breakdowns
-    orders = []
-    fixes, stops, press = [], [], False
+    orders: list[tuple] = []
+    fixes: list[tuple] = []
+    stops: list[tuple] = []
+    press = False
     for month in months:
         for _ in range(rnd.randint(3, 4)):
             fixes = fixes or rnd.sample(REPAIRS, len(REPAIRS))
@@ -520,13 +522,13 @@ def build(people: dict[str, str], departments: dict[str, str], tz: ZoneInfo, now
 
     # ---- calibrations: each on time, but the pH meter is overdue and one balance was out of tolerance
     balance = next((d for d in deviations if d["event"] is STORY[9]), None)
-    results = []
-    for number_, _name, _kind, _place, _dept, _critical, days, kind, _maker in ASSETS:
+    results: list[Any] = []
+    for number_, _name, _kind, _place, _dept, _critical, days, instrument, _maker in ASSETS:
         if not days:
             continue
         on = workday(months[0] + dt.timedelta(days=rnd.randint(0, 24)))
         while on < today:
-            results.append([on, number_, kind, None])
+            results.append([on, number_, instrument, None])
             on = workday(on + dt.timedelta(days=days - rnd.randint(4, 12)))
         if number_ == "PHM-01":
             while results[-1][0] > today - dt.timedelta(days=days + 5):
@@ -535,8 +537,8 @@ def build(people: dict[str, str], departments: dict[str, str], tz: ZoneInfo, now
         results = [r for r in results if not (r[1] == "BAL-02" and abs((r[0] - local(balance["seen"])).days) < 45)]
         results.append([local(balance["seen"]), "BAL-02", B, balance["number"]])
     results.sort(key=lambda r: (r[0], r[1]))
-    for i, (on, asset, kind, ref) in enumerate(results):
-        nominals, error, tolerance, standard = POINTS[kind]
+    for i, (on, asset, instrument, ref) in enumerate(results):
+        nominals, error, tolerance, standard = POINTS[instrument]
         points = [{"nominal": n, "as_found": round(n + (0.03 if ref and n == 20.0 else rnd.uniform(-error, error)), 4), "tolerance": tolerance} for n in nominals]
         reviewed = min(moment(on, 16), cut)
         out["calibrations"].append({"id": new_id(), "number": number("calibrations", i, reviewed), "asset_id": asset_id[asset], "points": points, "standard_ref": standard,

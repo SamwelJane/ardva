@@ -52,7 +52,7 @@ class DataTrustService:
         changed = {c["table_name"]: c["changed_at"] for c in db.all("ex_last_changes", tables=every)}
         agreed = {s["source"]: s for s in db.all("ex_data_sources")}
         now = dt.datetime.now(dt.timezone.utc)
-        out = []
+        out: list[dict[str, Any]] = []
         for s, (name, module, link) in SOURCES.items():
             if not uses[s]["kpis"]:
                 continue
