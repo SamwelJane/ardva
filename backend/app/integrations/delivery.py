@@ -47,7 +47,7 @@ def signature(secret: str, timestamp: int, body: bytes) -> str:
 
 def text_for(event: str, payload: dict, company: str) -> str:
     words = EVENT_TEXT.get(event, event).format(number=payload.get("number", ""), point=payload.get("point", ""), asset=payload.get("asset", ""))
-    return f"{company}: {words}. Open Ad Solutions for the details."
+    return f"{company}: {words}. Open Ardva Solutions for the details."
 
 
 class Sender(Protocol):

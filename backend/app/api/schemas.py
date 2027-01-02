@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 Reason = Field(min_length=3, max_length=500, description="Why the change is made; kept in the audit trail")
 
@@ -55,6 +55,7 @@ class MeOut(BaseModel):
     modules: list[dict[str, Any]]
     session_idle_minutes: int
     signature_needs_code: bool
+    branding: dict[str, Any] | None = None  # None: the platform's own look
 
 
 # ---- administration ----------------------------------------------------------
@@ -145,6 +146,21 @@ class SettingsUpdateIn(Model):
     mfa_required: bool | None = None
     signature_second_factor: bool | None = None
     row_version: int
+    reason: str = Reason
+
+
+Colour = Annotated[str, StringConstraints(to_lower=True, pattern=r"^#[0-9A-Fa-f]{6}$")]
+
+
+class BrandingIn(Model):
+    """An empty colour or picture is the platform's own."""
+    primary_colour: Colour | None = None
+    secondary_colour: Colour | None = None
+    accent_colour: Colour | None = None
+    font: Literal["system", "arial", "verdana", "georgia"] = "system"
+    logo_file_id: uuid.UUID | None = None
+    icon_file_id: uuid.UUID | None = None
+    row_version: int = Field(ge=0)
     reason: str = Reason
 
 

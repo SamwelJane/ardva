@@ -124,7 +124,7 @@ def pdf(title: str, number: str, blocks: list[tuple[str, object]], signers: list
     st = _styles()
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=18 * mm, bottomMargin=18 * mm,
-                            title=f"{number} {title}", author="Ardva Solutions", creator="Ad Solutions validation", initialFontName=FONT)
+                            title=f"{number} {title}", author="Ardva Solutions", creator="Ardva Solutions validation", initialFontName=FONT)
     story: list = [Paragraph(title, st["title"]), Paragraph(number, st["centre"]), Spacer(1, 8)]
     grid = [("FONTNAME", (0, 0), (-1, -1), FONT), ("FONTSIZE", (0, 0), (-1, -1), 7.5), ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#999999")), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEEEEE"))]
@@ -207,7 +207,7 @@ def main() -> int:
     oq_number = f"OQ-{stamp.replace('-', '')}"
     suite_rows = [[k, v.get("checks", ""), v.get("exit", "")] for k, v in run["suites"].items()]
     lines = [f"# Operational qualification report {oq_number}", "",
-             f"System: Ad Solutions {a.version}. Run {run['run_at']} by {run['run_by']} on {run['host']} ({run['platform']}, Python {run['python']}); "
+             f"System: Ardva Solutions {a.version}. Run {run['run_at']} by {run['run_by']} on {run['host']} ({run['platform']}, Python {run['python']}); "
              f"commit {run['commit']}.", "",
              "## Suites", md_table(["Suite", "Checks", "Exit code"], suite_rows),
              "## Results", f"{len(results)} checks: {outcomes['passed']} passed, {outcomes['failed']} failed, {outcomes['not executed']} not executed.", "",
@@ -221,7 +221,7 @@ def main() -> int:
     (out / "oq-report.md").write_text("\n".join(lines))
     (out / "oq-report.pdf").write_bytes(pdf(
         "Operational qualification report", oq_number,
-        [("p", f"Ad Solutions {a.version}. Run {run['run_at']} by {run['run_by']} on {run['host']}; commit {run['commit']}."),
+        [("p", f"Ardva Solutions {a.version}. Run {run['run_at']} by {run['run_by']} on {run['host']}; commit {run['commit']}."),
          ("h", "Results"), ("p", f"{len(results)} checks: {outcomes['passed']} passed, {outcomes['failed']} failed, {outcomes['not executed']} not executed. "
                                  f"{len(reqs)} requirements: " + ", ".join(f"{n} {k}" for k, n in req_out.most_common()) + "."),
          ("t", (["Module", "Passed", "Part in CI", "Not executed", "Failed"],
@@ -239,7 +239,7 @@ def main() -> int:
                 "The release decision is Ardva QA's, recorded with the signatures below.")
     vs_number = f"VSR-{stamp.replace('-', '')}"
     summary = [f"# Validation summary report {vs_number}", "",
-               f"Ad Solutions {a.version}, a configurable product (GAMP 5 category 4) with custom parts (category 5), validated with risk-based "
+               f"Ardva Solutions {a.version}, a configurable product (GAMP 5 category 4) with custom parts (category 5), validated with risk-based "
                "computer software assurance. Requirements: validation/requirements.csv; risk and depth: requirements-and-risk.md; "
                f"results: {oq_number}; traceability: traceability-matrix.md; Part 11 and Annex 11: part11-annex11-matrix.md.", "",
                "## Results", f"{len(reqs)} requirements: " + ", ".join(f"{n} {k}" for k, n in req_out.most_common()) + ".", "",

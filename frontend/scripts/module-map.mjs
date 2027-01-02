@@ -6,7 +6,7 @@ const { MODULES } = await import("../src/lib/modules.ts");
 const out = process.argv[2] ?? "../docs/modules.md";
 const nameOf = Object.fromEntries(MODULES.map((m) => [m.code, m.name]));
 const lines = ["# Modules and sub-modules", "",
-  "How Ad Solutions is classified, generated from `frontend/src/lib/modules.ts` (the list the sidebar is made from).",
+  "How Ardva Solutions is classified, generated from `frontend/src/lib/modules.ts` (the list the sidebar is made from).",
   "Seven modules, in this order, each with the numbered sub-modules of the approved design. The platform foundation",
   "(sign-in, users and roles, signatures, audit trail, company set-up) is part of the system, not a module: it sits",
   "under Administration and Audit trail in the menu.", "",

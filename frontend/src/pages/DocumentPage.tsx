@@ -19,6 +19,7 @@ import { formatDateTime, useApi } from "../lib/useApi";
 import { FileChoice, UploadBar, sendFile } from "./NewDocument";
 import { AccessPanel, ChainSteps, CopyRequest, CopyRequests, type DocExtra, ReviewPanel, type VersionExtra } from "./DocumentPanels";
 import { AnnexureList, type Laid } from "./DocumentWriter";
+import { SopContext } from "../components/SopContext";
 import { QuestionsPanel } from "./Training";
 
 /** Why the server would refuse this person's signature, by its own rule: every step of a version has another signer. */
@@ -101,6 +102,7 @@ export function DocumentPage({ id }: { id: string }) {
   // A paper print of a version that is not in use is for the people who work on it, as the server decides.
   const canPdf = !["superseded", "retired"].includes(v.status) && (v.status === "effective" || can("docs.author") || can("docs.review") || can("docs.approve") || can("docs.release"));
   const shown = content.data?.id === v.id ? content.data : undefined;
+  const approved = v.signatures.filter((s) => s.meaning === "approved").at(-1);
   const before = versions.find((x) => x.version_no < v.version_no);
   const role = DOC_STEPS.find((s) => s.status === v.status)?.role;
 
@@ -130,7 +132,7 @@ export function DocumentPage({ id }: { id: string }) {
                     { label: GROUPS.find((g) => g.code === doc.group_code)?.name ?? "Documents", to: `/modules/documents?group=${doc.group_code}` },
                     { label: type, to: `/modules/documents?group=${doc.group_code}&type=${doc.doc_type}` }]}
                   intro={doc.status === "retired" ? "This document is retired. Do not use it." : effective ? `Version ${effective.version_no} is in use. Next periodic review: ${formatDate(doc.review_due)}.` : "No version is in use yet."}
-                  actions={can("docs.author") && !open && doc.status !== "retired" && <Button variant="primary" icon="plus" onClick={() => setNewVersion(true)}>New version</Button>} />
+                  actions={<>{(can("code.read") || can("code.generate")) && <Link className="btn btn-secondary" to={`/codes/of/documents/${id}`}>Codes</Link>}{can("docs.author") && !open && doc.status !== "retired" && <Button variant="primary" icon="plus" onClick={() => setNewVersion(true)}>New version</Button>}</>} />
       {notice && <Banner tone="success">{notice}</Banner>}
       <ErrorBanner error={detail.error ?? content.error} />
       {effective && v.id !== effective.id && <div className={`version-note${["superseded", "retired"].includes(v.status) ? " out" : ""}`}><Icon name="info" />
@@ -174,6 +176,7 @@ export function DocumentPage({ id }: { id: string }) {
             <dt>Department</dt><dd>{doc.department_name ?? "All departments"}</dd>
             <dt>Author</dt><dd>{v.author_name}</dd>
             <dt>What changed</dt><dd>{v.change_summary}</dd>
+            <dt>Approved</dt><dd>{approved ? `${formatDate(approved.signed_at, zone)} by ${approved.signer_name}` : "—"}{approved && !v.effective_at && <div className="hint">Approved is not in use: it comes into use when it is effective.</div>}</dd>
             <dt>Effective</dt><dd>{v.effective_at ? formatDate(v.effective_at, zone) : v.effective_from ? `from ${formatDate(v.effective_from)}` : "—"}</dd>
             {v.ended_at && <><dt>{v.status === "retired" ? "Retired" : "Replaced"}</dt><dd>{formatDate(v.ended_at, zone)}</dd></>}
             <dt>Periodic review</dt><dd>{doc.review_due ? <>{formatDate(doc.review_due)} <Due date={doc.review_due} zone={zone} /></> : "—"}<div className="hint">every {doc.review_period_months} months</div></dd>
@@ -187,6 +190,7 @@ export function DocumentPage({ id }: { id: string }) {
                   <div className="hint">{formatDateTime(s.signed_at, zone)}</div>{s.reason && <div className="hint">“{s.reason}”</div>}</div></li>)}</ul>}
             {can("audit.read") && <p className="card-more"><Link to={`/audit?table=docs.document_version&record=${v.id}`}>Audit trail of this version</Link></p>}
           </section>
+          <SopContext key={`${id}-${v.status}`} id={id} retired={doc.status === "retired"} inUse={Boolean(effective)} />
           <ReviewPanel doc={doc as DocExtra} effective={effective} reload={detail.reload} />
           <AccessPanel id={id} />
         </aside>

@@ -1,6 +1,6 @@
 # Client validation pack
 
-What Ardva gives each client for its own validation of Ad Solutions (GAMP 5, second edition; risk-based
+What Ardva gives each client for its own validation of Ardva Solutions (GAMP 5, second edition; risk-based
 computer software assurance):
 
 | Document | Where |

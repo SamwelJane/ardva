@@ -3,6 +3,7 @@
 
 export type Stage = "mfa" | "mfa_enrol" | "change_password" | "done";
 
+import type { Branding } from "../lib/theme";
 export type Me = {
   stage: Stage;
   user: { id: string; username: string; full_name: string };
@@ -11,6 +12,7 @@ export type Me = {
   modules: { code: string; name: string; sort: number }[];
   session_idle_minutes: number;
   signature_needs_code: boolean;
+  branding?: Branding | null;  // the company's look; none: the platform's own
 };
 
 export type RoleRef = {

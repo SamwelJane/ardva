@@ -70,8 +70,23 @@ one department, site, role or person the right to read, with the reason. It neve
    in a new edition or a retirement. More time is asked for once, or as often as your QMS settings say, and an approver decides.
 3. **Index of documents**: open the review for the period, mark each line, write the conclusion and sign.
 4. **Signatures and initials**: give your specimen; somebody else confirms it.
-5. **SOP coverage register**: take the titles that apply to you from the catalogue, name an owner and a date, and write the SOP from the line. The
-   figures show what is written, not that you comply with GMP.
+
+### Which SOPs you need, and what covers them
+
+1. **SOP coverage register → Take from the library**: say what your company does and take the SOPs. Those for work you do not do come in as not
+   applicable, and you sign for that. Add your own with **Add a required SOP**.
+2. Name a department, a person and a date with **Change details**. An author writes the SOP from the line, or chooses the required SOP in **New document**.
+3. When a version is in use, the line says "In use, to be confirmed". Quality assurance opens it, checks that the document answers the
+   requirement, and signs **Confirm the SOP**. Only then does it count as covered.
+4. A decision is not edited or deleted. **End the decision** with the reason, and decide again.
+5. **Overview** shows the percentage and what it is a percentage of, what needs attention, and each department. Every figure opens the records it
+   counts. It counts documents; it does not show that you comply with GMP.
+6. **Regulatory references → a reference → Record a check**: look at the issuer's own page, then record the edition, where you found it and what you
+   looked at. Until somebody does, it says "Pending verification". Ardva does not follow the issuers for you.
+7. A newer version opens an **impact assessment**. Decide for each SOP, several at a time if the reason is the same: no change needed, or to be
+   revised. Raise the change request from there. Close the assessment with a signature when every SOP is decided.
+8. **SOPs by department** shows what a department owns or shares, where each version stands and who it waits for.
+9. On the page of an SOP: what it covers, its regulations, training, and quality events. Link a deviation, CAPA or change by its number.
 
 ## Logbooks
 
@@ -170,6 +185,19 @@ Start at **Warehouse overview**: each figure opens the records behind it.
 - **Scanning.** Scan a code works with a handheld reader that types what it reads.
 
 Set up once, in this order: locations, stock levels on the materials, approved sources, the currency and the company's rules (Procedures and settings). Once the first location is registered, lots can be kept only in registered ones.
+
+## Codes and labels
+
+1. Scan: *Scan a code* in the menu or at the top of every page. Use the camera, a handheld reader, or type the number. Green means
+   that nothing in the records speaks against the item, yellow that you must read the note first, red that you do not use or
+   supply it. "Not checked" means that there was no connection: nothing is known about the item yet.
+2. A scan never proves that something is genuine. A code can be copied; compare the item itself with the record.
+3. Make codes: choose the kind of record and the kind of code, then the records, one or all. Records that cannot get a code are
+   listed with the reason. Then make the labels.
+4. Print the file at its real size (100 %, not "fit to page"). Scan one printed label before you use the others.
+5. A label that is made again needs a reason. Destroy the damaged one.
+6. Lost labels: the person who controls codes suspends or replaces the code, and every old label then says stop.
+7. The public page is off until the company switches it on, and shows only the products and lots marked public one by one.
 
 ## Engineering
 

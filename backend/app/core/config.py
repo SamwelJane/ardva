@@ -46,7 +46,7 @@ class Settings:
     max_upload_bytes: int = field(default_factory=lambda: int(os.environ.get("ARDVA_MAX_UPLOAD_BYTES", str(50 * 1024 * 1024))))
     cookie_secure: bool = field(default_factory=lambda: _bool("ARDVA_COOKIE_SECURE", True))
     session_hours: int = field(default_factory=lambda: int(os.environ.get("ARDVA_SESSION_HOURS", "12")))
-    issuer: str = field(default_factory=lambda: os.environ.get("ARDVA_ISSUER", "Ad Solutions"))
+    issuer: str = field(default_factory=lambda: os.environ.get("ARDVA_ISSUER", "Ardva Solutions"))
     allowed_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
         o.strip() for o in os.environ.get("ARDVA_ALLOWED_ORIGINS", "").split(",") if o.strip()))
     environment: str = field(default_factory=lambda: os.environ.get("ARDVA_ENVIRONMENT", "development"))

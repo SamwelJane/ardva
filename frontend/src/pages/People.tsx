@@ -2,6 +2,8 @@
 import React, { useState } from "react";
 import { ApiError, api, query } from "../api/client";
 import type { Department, Role, User } from "../api/types";
+import { DataTable } from "../components/DataTable";
+import { Some } from "../components/Lists";
 import { ReasonDialog } from "../components/ReasonDialog";
 import { Banner, Button, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextField } from "../components/ui";
 import { useCan, useSession } from "../lib/session";
@@ -36,22 +38,13 @@ export function People() {
       {users.loading && !users.data ? <Loading /> : users.data && users.data.length === 0 ? (
         <Empty title="No one matches these filters">Clear the search or choose another status.</Empty>
       ) : (
-        <table className="table">
-          <thead><tr><th>Name</th><th>User name</th><th>Department</th><th>Roles</th><th>Status</th><th>Last sign-in</th></tr></thead>
-          <tbody>
-            {users.data?.map((u) => (
-              <tr key={u.id}>
-                <td><button className="link-btn" onClick={() => setSelected(u)}>{u.full_name}</button>
-                  {u.id === me.user.id && <span className="hint"> (you)</span>}</td>
-                <td>{u.username}</td>
-                <td>{u.department_name ?? "—"}</td>
-                <td>{u.roles.map((r) => r.role_name).join(", ")}</td>
-                <td><Chip tone={STATUS_TONE[u.status]}>{u.status}</Chip>{!u.mfa_enabled && <Chip tone="info">no authenticator</Chip>}</td>
-                <td>{formatDateTime(u.last_sign_in_at, me.tenant.time_zone) || "Never"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable label="People" rows={users.data ?? []} rowKey={(u) => u.id} busy={users.loading} columns={[
+          { key: "name", label: "Name", sort: (u) => u.full_name, cell: (u) => <><button className="link-btn" onClick={() => setSelected(u)}>{u.full_name}</button>{u.id === me.user.id && <span className="hint"> (you)</span>}</> },
+          { key: "user", label: "User name", sort: (u) => u.username, cell: (u) => u.username },
+          { key: "department", label: "Department", sort: (u) => u.department_name ?? "", cell: (u) => u.department_name ?? "—" },
+          { key: "roles", label: "Roles", cell: (u) => <Some words={u.roles.map((r) => r.role_name)} /> },
+          { key: "status", label: "Status", sort: (u) => u.status, cell: (u) => <span className="chips"><Chip tone={STATUS_TONE[u.status]}>{u.status}</Chip>{!u.mfa_enabled && <Chip tone="info">no authenticator</Chip>}</span> },
+          { key: "seen", label: "Last sign-in", className: "col-date", sort: (u) => u.last_sign_in_at, cell: (u) => formatDateTime(u.last_sign_in_at, me.tenant.time_zone) || "Never" }]} />
       )}
       <AddPerson open={adding} onClose={() => setAdding(false)} departments={departments.data ?? []}
                  roles={roles.data ?? []} onDone={(name, temp) => {

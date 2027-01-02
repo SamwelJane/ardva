@@ -36,8 +36,8 @@ class W:
     pass
 
 
-def first_sign_in(x, username, temporary):
-    result = x.auth.sign_in("ALPHA", username, temporary, META)
+def first_sign_in(x, username, temporary, company="ALPHA"):
+    result = x.auth.sign_in(company, username, temporary, META)
     pending = Pending()
     with x.auth.request(result.token, stages=("change_password",)) as (db, st):
         x.auth.change_password(db, st, temporary, PW, pending)

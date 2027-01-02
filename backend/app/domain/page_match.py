@@ -142,7 +142,7 @@ def lines_agree(found: list[float], wanted: list[float]) -> float:
 class LayoutMatcher:
     """The built-in checker: Pillow for the picture, the text reader's words for the identification."""
 
-    engine = "Ad Solutions page check 1"
+    engine = "Ardva Solutions page check 1"
 
     def compare(self, image: bytes, lines: list[Line], expected: Expected) -> PageMatch:
         text = _norm(" ".join(line.text for line in lines))

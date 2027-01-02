@@ -40,6 +40,8 @@ PEOPLE = [
     ("esther.wanjiru", "Esther Wanjiru", ["doc_controller"]),
     ("frank.odhiambo", "Frank Odhiambo", ["doc_reader", "logbook_user"]),
     ("henry.mutua", "Henry Mutua", ["doc_reader"]),
+    ("irene.achieng", "Irene Achieng", ["label_officer", "material_controller", "engineering_planner"]),
+    ("julia.wambui", "Julia Wambui", ["company_admin", "material_controller"]),
     ("grace.auditor", "Grace Auditor", ["auditor", "doc_reader"]),
 ]
 
@@ -55,7 +57,7 @@ def main() -> None:
     for username, name, roles in PEOPLE:
         person(x, username, name, roles)
     key = base64.b64encode(os.urandom(32)).decode()
-    settings = Settings(environment="development", secret_box_key=key, badge_pepper=key, cookie_secure=False, file_storage_dir=tempfile.mkdtemp(),
+    settings = Settings(environment="development", secret_box_key=key, badge_pepper=key, cookie_secure=False, file_storage_dir=tempfile.mkdtemp(), public_url=os.environ.get("ARDVA_PUBLIC_URL", f"http://127.0.0.1:{port}"),
                         database_url=f"postgresql+psycopg://ardva_app@{os.environ.get('PGHOST', 'localhost')}:{os.environ.get('PGPORT', '5432')}/{DB}",
                         platform_database_url=f"postgresql+psycopg://ardva_platform@{os.environ.get('PGHOST', 'localhost')}:{os.environ.get('PGPORT', '5432')}/{DB}")
     box = SecretBox(key)

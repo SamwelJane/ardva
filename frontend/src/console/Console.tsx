@@ -1,5 +1,6 @@
 // The Ardva console: a workspace of its own, with its own accounts, for the people at Ardva who set companies up. It
 // shows how a company is arranged, never what it records, and nothing here approves anything for a company.
+import { PlatformLogo } from "../components/Brand";
 import { ROLE, type Role } from "./types";
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ApiError, api, onSignedOut } from "../api/client";
@@ -30,7 +31,7 @@ function Gate() {
   const out = async () => { try { await api.post("/platform/v1/sign-out"); } finally { setStaff(null); setStage("password"); } };
   if (stage === "loading") return <Loading />;
   if (stage === "in" && staff) return <StaffContext.Provider value={staff}><Frame onSignOut={out}><Screens /></Frame></StaffContext.Provider>;
-  return <main className="auth-page"><div className="auth-card"><div className="brand-mark" aria-hidden="true">A</div><p className="brand-name">Ardva console</p>
+  return <main className="auth-page"><div className="auth-card"><PlatformLogo large /><p className="brand-name">Ardva console</p>
     {notice && <Banner tone="warning">{notice}</Banner>}
     {stage === "password" ? <Credentials onDone={(s) => { setNotice(""); setStage(s); }} /> : stage === "code" ? <Code onDone={load} onBack={() => void out()} /> : <><h1>Choose your own password</h1><OwnPassword onDone={load} /></>}</div></main>;
 }
@@ -80,7 +81,7 @@ function Frame({ children, onSignOut }: { children: React.ReactNode; onSignOut: 
   useEffect(() => { if (first.current) { first.current = false; return; } main.current?.focus({ preventScroll: true }); }, [path]);
   const here = (to: string) => (to === "/console" ? path === to : path.startsWith(to) || (to.endsWith("requests") && path.startsWith("/console/adaptations")) ? true : undefined) || undefined;
   return <div className="console-shell"><a className="skip" href="#main">Skip to the page</a>
-    <header className="topbar"><Link to="/console" className="brand"><span className="brand-mark small" aria-hidden="true">A</span> <span className="brand-text">Ardva console</span></Link><span className="spacer" />
+    <header className="topbar"><Link to="/console" className="brand"><PlatformLogo alt="" /> <span className="brand-text">Ardva console</span></Link><span className="spacer" />
       <span className="company">{staff.full_name} · {ROLE[staff.role]}</span><Button variant="ghost" icon="signout" onClick={onSignOut}>Sign out</Button></header>
     <nav className="console-nav" aria-label="Console">{MENU.filter((m) => !m.roles || m.roles.includes(staff.role)).map((m) => <Link key={m.to} to={m.to} aria-current={here(m.to) ? "page" : undefined}>{m.label}</Link>)}</nav>
     <main id="main" className="console-page" ref={main} tabIndex={-1}><PageInfoContext.Provider value={setInfo}>{children}</PageInfoContext.Provider></main></div>;

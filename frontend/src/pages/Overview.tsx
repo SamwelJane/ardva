@@ -1,10 +1,10 @@
 // The quality command centre on Home: what needs attention across the records, and the figures of each area the person
 // may read. Every figure is counted by the server from the records and opens the list behind it; nothing is estimated.
 import { useState } from "react";
-import type { Overview } from "../api/types";
+import type { DocumentSummary, Overview } from "../api/types";
 import { PanelChart, type Panel } from "../components/PanelChart";
 import { Icon, type IconName } from "../components/icons";
-import { Chip, ErrorBanner } from "../components/ui";
+import { Chip, ErrorBanner, Loading } from "../components/ui";
 import { Link } from "../lib/router";
 import { useCan } from "../lib/session";
 import type { useApi } from "../lib/useApi";
@@ -73,14 +73,18 @@ const ALERTS: [AreaCode, string, string, string, string, IconName][] = [
 const counts = (o: Overview, code: AreaCode) => o[code]?.counts;
 type OverviewApi = ReturnType<typeof useApi<Overview>>;
 
-export function NeedsAttention({ data }: { data: Overview }) {
+/** documents: the count of the document register, when the person may read it. */
+export function NeedsAttention({ data, documents }: { data: Overview; documents?: ReturnType<typeof useApi<DocumentSummary>> }) {
   const [all, setAll] = useState(false);
   if (!AREAS.some((a) => counts(data, a.code))) return null;
   const items = ALERTS.map(([area, key, one, many, to, icon]) => ({ key: area + key, n: counts(data, area)?.[key] ?? 0, one, many, to, icon })).filter((x) => x.n > 0);
+  const reviews = documents?.data?.review_overdue ?? 0;
+  if (reviews > 0) items.push({ key: "documents", n: reviews, one: "document past its periodic review", many: "documents past their periodic review", to: "/modules/documents?state=overdue&sort=review", icon: "clock" });
   return (
     <section className="card attention">
       <h2>Needs attention</h2>
-      {items.length === 0 ? <p className="all-done"><Icon name="check" />Nothing is overdue or critical in the records you may read.</p>
+      {items.length === 0 && documents && !documents.data ? (documents.error ? <p className="hint">Nothing in the quality records. The documents could not be counted; reload the page to try again.</p> : <Loading />)
+        : items.length === 0 ? <p className="all-done"><Icon name="check" />Nothing is overdue or critical in the records you may read.</p>
         : <ul className="plain">{(all ? items : items.slice(0, 7)).map((x) => <li key={x.key}><Link to={x.to}><Icon name={x.icon} size={18} /><strong>{x.n}</strong> {x.n === 1 ? x.one : x.many}</Link></li>)}</ul>}
       {items.length > 7 && <p className="card-more"><button type="button" className="link-btn" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${items.length}`}</button></p>}
     </section>
@@ -115,17 +119,20 @@ export function Areas({ overview, docs }: { overview: OverviewApi; docs: boolean
 }
 
 const words = (s: string) => s.replace(/_/g, " ");
+/** The register of deviations with the filters that give exactly what the bar counts: the charts leave out cancelled ones. */
+const ofMonth = (m: { month: string; reported: number }) => (m.reported > 0 ? `/modules/quality?all=1&view=valid&f_month=${m.month}` : null);
+const ofDepartment = (name: string) => `/modules/quality?f_department=${encodeURIComponent(name)}`;
 function QualityCharts({ q }: { q: NonNullable<Overview["quality"]> }) {
   const dev = q.deviation_months, capa = q.capa_months;
   const span = "last 12 months";
   const panels: Panel[] = [
-    { name: "home-deviations", kind: "stacked", months: true, title: "Deviations reported, by class", unit: "deviations", period: span, categories: dev.map((m) => m.month), series: [
+    { name: "home-deviations", kind: "stacked", months: true, title: "Deviations reported, by class", unit: "deviations", period: span, categories: dev.map((m) => m.month), to: dev.map(ofMonth), opens: "deviations", series: [
       { name: "Minor", values: dev.map((m) => m.minor), tone: "c1" }, { name: "Major", values: dev.map((m) => m.major), tone: "warning" },
       { name: "Critical", values: dev.map((m) => m.critical), tone: "critical" }, { name: "Not classified yet", values: dev.map((m) => m.unclassified), tone: "neutral" }] },
     { name: "home-capas", kind: "grouped", months: true, title: "CAPAs done, and checked for effect", unit: "CAPAs", period: span, categories: capa.map((m) => m.month), series: [
       { name: "Recorded as done", values: capa.map((m) => m.implemented), tone: "c1" }, { name: "Found effective", values: capa.map((m) => m.effective), tone: "good" },
       { name: "Not effective", values: capa.map((m) => m.not_effective), tone: "critical" }] },
-    { name: "home-departments", kind: "ranked", title: "Open deviations by department", unit: "deviations", period: "today", categories: q.open_by_department.map((d) => d.label), series: [{ name: "Open", values: q.open_by_department.map((d) => d.n) }] },
+    { name: "home-departments", kind: "ranked", title: "Open deviations by department", unit: "deviations", period: "today", categories: q.open_by_department.map((d) => d.label), to: q.open_by_department.map((d) => ofDepartment(d.label)), opens: "deviations", series: [{ name: "Open", values: q.open_by_department.map((d) => d.n) }] },
     { name: "home-recurring", kind: "ranked", title: "Recurring deviations", unit: "deviations", period: span, note: "The same kind with the same kind of root cause, more than once", categories: q.recurring.map((r) => `${words(r.category)}: ${words(r.root_cause_category)}`),
       series: [{ name: "Deviations", values: q.recurring.map((r) => r.n) }] },
   ];

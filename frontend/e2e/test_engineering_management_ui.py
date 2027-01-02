@@ -100,6 +100,11 @@ class Api:
             if "qualification.manage" in perms and self.impact and self.impact["status"] == "open":
                 t["impacts_to_assess"] = [self.impact]
             return reply(200, {**t, "total": sum(len(v) for v in t.values())})
+        if path == "/api/v1/codes/scan":
+            hit = body["code"].upper() == "FBD-01"
+            return reply(200, {"outcome": "ok" if hit else "unknown", "text": body["code"], "read": {"kind": "plain", "parts": [], "number": None}, "findings": [], "pack": None, "code": None, "earlier": None, "note": None,
+                               "scanned_at": "2027-01-01T08:00:00Z", "records": [{"kind": "assets", "kind_label": "Equipment", "id": "a1", "number": "FBD-01", "title": ASSET["name"], "status": None, "facts": [], "findings": [],
+                                                                                "actions": [{"label": "Report a breakdown", "to": "/modules/engineering/work_orders?new=1&p_asset_number=FBD-01"}]}] if hit else []})
         rest = path.removeprefix(E + "/").split("/")
         if method == "GET" and path.startswith(E) and (out := self.read(rest, q)) is not None:
             return reply(200, out)
@@ -132,9 +137,6 @@ class Api:
                 period = code == "performance"
                 return {"title": code.capitalize(), "basis": {"assets": "current", "performance": "past", "forecast": "forecast"}[code], "rows": rows, "date_from": "2026-01-01" if period else None, "date_to": "2026-12-31" if period else None,
                         "basis_text": "An estimate from five or more breakdowns, not a promise." if code == "forecast" else "Counted from the records."}
-            case ["scan"]:
-                code = q["code"][0].upper()
-                return {"read": code, "found": [{"kind": "assets", "id": "a1", "number": "FBD-01", "title": ASSET["name"]}] if code == "FBD-01" else []}
             case ["procedures"]:
                 return self.links
             case ["lookups", which]:
@@ -332,7 +334,7 @@ def run(viewport, label, shots: Path):
         page.goto(f"{BASE}/modules/engineering/scan")
         main.get_by_label("Code").fill("NOPE-1")
         page.keyboard.press("Enter")
-        main.get_by_text("No record has this number.").wait_for()
+        main.get_by_text("No record has this number").wait_for()
         main.get_by_label("Code").fill("fbd-01")
         page.keyboard.press("Enter")
         main.get_by_role("link", name="FBD-01").wait_for()

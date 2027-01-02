@@ -1,13 +1,14 @@
 // Dashboards and one KPI with the records behind it. Every figure comes from the
 // server's single calculation per KPI; this page only shows it.
 import { useState } from "react";
-import { ApiError, api } from "../api/client";
+import { ApiError, api, query as toQuery } from "../api/client";
 import { MonthChart, monthLabel, type MonthPoint } from "../components/MonthChart";
+import { Icon } from "../components/icons";
 import { PanelChart, type Panel } from "../components/PanelChart";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
-import { Banner, Button, Dialog, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
+import { Banner, Button, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
 import { Download, recordPath } from "../lib/analytics";
-import { Link, useRouter } from "../lib/router";
+import { Link, pathOnly, useRouter } from "../lib/router";
 import { useCan, useSession } from "../lib/session";
 import { useApi } from "../lib/useApi";
 import { KpiDefinition } from "./KpiScorecard";
@@ -61,9 +62,17 @@ function PeriodPicker({ month, onChange, departments, department, onDepartment }
       : <p className="hint filter-note">All sites and departments.</p>}</div>;
 }
 
+/** The change on the month before, in words: how much, and whether the target asks for more or for less of it. */
+function Change({ now, before, unit, target, month }: { now: number; before: number; unit: string; target: Target; month: string }) {
+  const by = Number((now - before).toFixed(2));
+  if (by === 0) return <p className="hint">Same as {monthLabel(month)}</p>;
+  const better = (by > 0) === (target.kind === "min" || target.kind === "rising"), size = Math.abs(by);
+  return <p className={`change ${better ? "change-good" : "change-bad"}`}><Icon name={by > 0 ? "up" : "down"} size={14} />
+    {by > 0 ? "Up" : "Down"} {unit === "%" ? `${size} ${size === 1 ? "point" : "points"}` : fmtValue(size, unit)} on {monthLabel(month)}, {better ? "better" : "worse"}</p>;
+}
+
 function TileCard({ t, month, department }: { t: Tile; month: string; department: string }) {
   const v = t.value, p = t.previous;
-  const change = v.value !== null && p.value !== null ? v.value - p.value : null;
   return (
     <Link to={`/analytics/kpis/${t.id}?month=${month}${department ? `&department=${department}` : ""}`} className="tile kpi-tile">
       <h3>{t.name}</h3>
@@ -71,31 +80,46 @@ function TileCard({ t, month, department }: { t: Tile; month: string; department
       {t.unit === "%" && v.denominator !== null && v.numerator !== null && <p className="hint">{v.numerator} of {v.denominator}</p>}
       <StateMark state={v.state} />
       <p className="hint">Target {targetText(t.target, t.unit)}</p>
-      {change !== null && <p className="hint">{change === 0 ? "Same as" : change > 0 ? `Up ${fmtValue(Math.abs(Number(change.toFixed(2))), t.unit)} on` : `Down ${fmtValue(Math.abs(Number(change.toFixed(2))), t.unit)} on`} {monthLabel(p.month)}</p>}
+      {v.value !== null && p.value !== null && (v.partial ? <p className="hint">{monthLabel(p.month)}: {fmtValue(p.value, t.unit)}</p>
+        : <Change now={v.value} before={p.value} unit={t.unit} target={t.target} month={p.month} />)}
       {v.value === null && v.state_note && <p className="hint">{v.state_note}</p>}
       {department && !t.by_department && <p className="hint">Site figure</p>}
     </Link>
   );
 }
 
+/** How many figures met their target; press one to see only those. */
+function Results({ tiles, only, onOnly }: { tiles: Tile[]; only: string; onOnly: (state: string) => void }) {
+  const states = Object.keys(STATE).map((s) => ({ s, n: tiles.filter((t) => t.value.state === s).length })).filter((x) => x.n > 0 || x.s === only);
+  if (tiles.length < 2) return null;
+  return <div className="tallies" role="group" aria-label="Figures by result">
+    <button type="button" className="tally" aria-pressed={!only} onClick={() => onOnly("")}><span>All</span> <strong>{tiles.length}</strong></button>
+    {states.map(({ s, n }) => <button key={s} type="button" className="tally" aria-pressed={only === s} onClick={() => onOnly(only === s ? "" : s)}><span aria-hidden="true">{STATE[s][0]}</span><span>{STATE[s][1]}</span> <strong>{n}</strong></button>)}</div>;
+}
+
 export function DashboardPage({ code }: { code: string }) {
   const { navigate, path } = useRouter();
   const q = new URLSearchParams(path.split("?")[1] ?? "");
-  const [month, setMonth] = useState(q.get("month") ?? lastMonths(1)[0]);
-  const [department, setDepartment] = useState(q.get("department") ?? "");
+  const usual = lastMonths(1)[0], month = q.get("month") ?? usual, department = q.get("department") ?? "", only = q.get("result") ?? "";
+  // In the address, so Back from a figure comes to the same month and department, and the view can be shared.
+  const set = (change: Record<string, string>) => navigate(pathOnly(path) + toQuery({ ...Object.fromEntries(q.entries()), ...change }), { replace: true });
+  const setMonth = (m: string) => set({ month: m === usual ? "" : m }), setDepartment = (v: string) => set({ department: v });
   const [control, setControl] = useState<[string, string] | null>(null);
   const query = `month=${month}${department ? `&department=${department}` : ""}`;
   const d = useApi<Dashboard>(`/api/v1/analytics/dashboards/${code}?${query}${control ? `&spec=${encodeURIComponent(control[0])}&test=${encodeURIComponent(control[1])}` : ""}`);
   const kpiLink = (id: string, m: string) => `/analytics/kpis/${id}?month=${m}${department ? `&department=${department}` : ""}`;
   return (
     <>
-      <PageHeader title={d.data?.title ?? "Dashboard"} intro="Every figure is worked out from the company's records for complete months; open a tile or a month to see the records behind it."
+      <PageHeader title={d.data?.title ?? DASHBOARD_LIST.find(([c]) => c === code)?.[1] ?? "Dashboard"} intro="Every figure is worked out from the company's records for complete months; open a tile or a month to see the records behind it."
                   actions={<Download href={`/api/v1/analytics/scorecard?format=csv&month=${month}${department ? `&department=${department}` : ""}`}>All KPIs (CSV)</Download>} />
       <PeriodPicker month={month} onChange={setMonth} departments={d.data?.departments} department={department} onDepartment={setDepartment} />
+      {(month !== usual || department || only) && <p className="dash-reset"><Button variant="ghost" onClick={() => set({ month: "", department: "", result: "" })}>Back to {monthLabel(usual)}, all departments</Button></p>}
       {department && <p className="hint dept-note">Figures whose records carry a department are for the chosen department; the rest are marked "Site figure".</p>}
       {d.error && <ErrorBanner error={d.error} />}
       {!d.data ? <Loading /> : <>
-        <section aria-label="Headline KPIs" className="tiles kpi-tiles">{d.data.tiles.map((t) => <TileCard key={t.id} t={t} month={month} department={department} />)}</section>
+        <Results tiles={d.data.tiles} only={only} onOnly={(r) => set({ result: r })} />
+        {only && !d.data.tiles.some((t) => t.value.state === only) && <Empty title={`No figure is “${STATE[only]?.[1] ?? only}” in ${monthLabel(month)}`}><Button onClick={() => set({ result: "" })}>Show all figures</Button></Empty>}
+        <section aria-label="Headline KPIs" className="tiles kpi-tiles">{d.data.tiles.filter((t) => !only || t.value.state === only).map((t) => <TileCard key={t.id} t={t} month={month} department={department} />)}</section>
         <div className="chart-grid">
           {d.data.panels.filter((p) => p.name === "scorecard").map((p) => <PanelChart key={p.name} p={p} />)}
           {d.data.charts.map((c) => (

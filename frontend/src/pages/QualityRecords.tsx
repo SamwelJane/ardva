@@ -282,6 +282,9 @@ export function CapaChip({ status }: { status: string }) {
 
 type Open = { step: StepSpec; row?: Rec };
 
+/** Kinds of records whose things carry a label (backend/app/domain/identification.py). */
+const CODED = new Set(["materials", "lots", "locations", "dispatches", "batches", "samples", "reagents", "assets", "areas", "standards"]);
+
 export function QualityRecord({ kind, id, specs = SPECS }: { kind: string; id: string; specs?: Record<string, KindSpec> }) {
   const spec = specs[kind];
   const { me } = useSession();
@@ -353,7 +356,7 @@ export function QualityRecord({ kind, id, specs = SPECS }: { kind: string; id: s
     <>
       <PageHeader title={`${rec.number} ${spec.heading(rec)}`} intro={spec.subtitle?.(rec, zone)}
                   status={<StatusChip spec={spec} rec={rec} />}
-                  actions={<>{links?.map((l) => (l.file ? <a key={l.label} href={l.to} className="btn btn-secondary">{l.label}</a> : <Link key={l.label} to={l.to} className="btn btn-secondary">{l.label}</Link>))}
+                  actions={<>{CODED.has(kind) && (can("code.read") || can("code.generate")) && <Link to={`/codes/of/${kind}/${id}`} className="btn btn-secondary">Codes</Link>}{links?.map((l) => (l.file ? <a key={l.label} href={l.to} className="btn btn-secondary">{l.label}</a> : <Link key={l.label} to={l.to} className="btn btn-secondary">{l.label}</Link>))}
                     <Link to={`${b.list}/${kind}`} className="btn btn-secondary">All {spec.plural.toLowerCase()}</Link></>} />
       {notice && <Banner tone="success">{notice}</Banner>}
       {spec.banner?.(rec) && <Banner tone="warning">{spec.banner(rec)}</Banner>}

@@ -96,12 +96,14 @@ class Api:
         if path == f"{base}/trace":
             ref = q["ref"][0].upper()
             if ref != "S-77":
-                return reply(200, {"ref": ref, "found": False, "start": [], "lots": [], "uses": [], "batches": [], "shipments": [], "quality": [], "cut_short": False})
+                return reply(200, {"ref": ref, "found": False, "start": [], "lots": [], "uses": [], "batches": [], "shipments": [], "quality": [], "equipment": [], "samples": [], "left_out": [], "cut_short": False})
             return reply(200, {"ref": ref, "found": True, "start": ["l1"], "lots": [LOT, MADE], "batches": ["B2026-0001"], "cut_short": False,
                                "uses": [{"lot_id": "l1", "batch": "B2026-0001", "batch_id": "b1", "product": "Tablets 500 mg (demo)", "batch_status": "released"}],
                                "shipments": [{"dispatch_id": "d1", "dispatch_number": "DSP-2026-0001", "lot_id": "l2", "lot_number": MADE["number"], "customer_id": "c1", "customer": "City Pharmacy (demo)",
                                               "contact": None, "quantity": "40.000", "unit": "packs", "sales_order": "SO-2026-0001", "shipped_at": "2026-11-02T07:00:00Z", "delivered_on": "2026-11-03"}],
-                               "quality": [{"kind": "deviations", "id": "q1", "number": "DEV-2026-0001", "title": "Damaged drum", "status": "open"}]})
+                               "quality": [{"kind": "deviations", "id": "q1", "number": "DEV-2026-0001", "title": "Damaged drum", "status": "open"}],
+                               "equipment": [{"batch": "B2026-0001", "asset_id": "a1", "number": "FBD-01", "name": "Dryer (demo)", "used_for": "drying", "first_at": "2026-10-01T07:00:00Z", "last_at": "2026-10-01T09:00:00Z"}],
+                               "samples": [], "left_out": ["tests"]})
         if path == f"{base}/reports":
             return reply(200, [{"code": "stock", "title": "Stock by lot", "basis": "current", "period": False}, {"code": "consumption", "title": "Consumption", "basis": "past", "period": True},
                                {"code": "reorder", "title": "What to reorder", "basis": "forecast", "period": False}])
@@ -113,11 +115,11 @@ class Api:
             return reply(200, {"title": code.capitalize(), "basis": {"stock": "current", "consumption": "past", "reorder": "forecast"}[code], "rows": rows,
                                "basis_text": "An estimate from the use of the last 90 days, not a promise." if code == "reorder" else "Counted from the records.",
                                "date_from": q.get("date_from", ["2026-01-01"])[0] if code == "consumption" else None, "date_to": "2026-12-31" if code == "consumption" else None})
-        if path == f"{base}/scan":
-            if q["code"][0].startswith("01"):
-                return reply(200, {"read": {"gtin": "09506000134352", "serial": "ABC1"}, "found": [{"kind": "lots", "id": "l2", "number": MADE["number"]}],
-                                   "pack": {"verdict": "do_not_supply", "message": "Do not supply: the pack was decommissioned."}})
-            return reply(200, {"read": {"number": q["code"][0]}, "found": [], "pack": None})
+        if path == "/api/v1/codes/scan":  # all modules scan on one page; tests/test_codes_ui has the rest of it
+            return reply(200, {"outcome": "stop", "text": body["code"], "read": {"kind": "gs1", "number": None, "parts": [{"ai": "01", "name": "GTIN", "value": "09506000134352"}]},
+                               "findings": [{"level": "stop", "code": "decommissioned", "text": "Do not supply: the pack was decommissioned."}], "pack": None, "code": None, "earlier": None,
+                               "records": [{"kind": "lots", "kind_label": "Lot", "id": "l2", "number": MADE["number"], "title": "", "status": "released", "facts": [], "findings": [], "actions": []}],
+                               "scanned_at": "2027-01-01T08:00:00Z", "note": None})
         if path == f"{base}/settings":
             if method == "GET":
                 return reply(200, self.rules)
@@ -296,6 +298,9 @@ def run(viewport, label, shots: Path):
         page.get_by_role("heading", name="Shipped to customers").wait_for()
         text = main.inner_text()
         check(f"{label}: from a supplier lot to the customer", all(x in text for x in ("LOT-2026-00001", "B2026-0001", "LOT-2026-00002", "City Pharmacy (demo)", "DEV-2026-0001")), text[:400])
+        flow = page.get_by_role("region", name="The way of the goods").inner_text()
+        check(f"{label}: the way from supplier to customer", [x for x in ("Supplier One (demo)", "LOT-2026-00001", "B2026-0001", "LOT-2026-00002", "City Pharmacy (demo)") if x not in flow] == [], flow[:400])
+        check(f"{label}: equipment is shown, and what is left out is said", page.get_by_role("link", name="FBD-01").count() == 1 and "may not read it: tests" in text)
         check(f"{label}: the address can be shared", "ref=s-77" in page.url, page.url)
         looked_at("trace")
         page.get_by_label("Number").fill("NOPE")
@@ -320,8 +325,8 @@ def run(viewport, label, shots: Path):
         check(f"{label}: a reader can type at once", page.evaluate("() => document.activeElement?.tagName") == "INPUT")
         page.keyboard.type("0109506000134352")
         page.keyboard.press("Enter")
-        page.locator(".banner-danger").wait_for()
-        check(f"{label}: a pack not to be supplied is said so", "Do not supply" in page.locator(".banner-danger").inner_text() and page.get_by_role("link", name="LOT-2026-00002").count() == 1)
+        page.locator(".verdict-bad").wait_for()
+        check(f"{label}: a pack not to be supplied is said so", "Do not supply" in page.locator(".verdict-bad").inner_text() and page.get_by_role("link", name="LOT-2026-00002").count() == 1)
         looked_at("scan")
 
         # ---- the rules

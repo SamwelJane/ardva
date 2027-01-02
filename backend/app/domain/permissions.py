@@ -21,6 +21,10 @@ FOUNDATION_PERMISSIONS: dict[str, str] = {
     "config.propose": "Propose changes to the company profile, QMS settings, templates and forms",
     "config.review": "Review a proposed configuration change",
     "config.approve": "Approve configuration changes and put them into effect",
+    "code.read": "See the codes of records, what was printed and what was scanned",
+    "code.generate": "Make codes for records and print their labels",
+    "code.control": "Suspend, reinstate, revoke and replace codes",
+    "code.settings": "Set up label templates and what people without an account may see",
 }
 
 # Permissions of the modules built so far, by module. Must match platform.permission.

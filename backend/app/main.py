@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import ext
 from app.api.deps import Services
-from app.api.v1 import (admin, sso, analytics, auth, company, console, documents, engineering, governance, intelligence, logbook_formats, logbook_requests, output, overview, paper, personnel, platform, production, quality, reports, risk, sop, migration, integrations, validation,
+from app.api.v1 import (admin, sso, analytics, auth, codes, company, console, documents, engineering, governance, intelligence, logbook_formats, logbook_requests, output, overview, paper, personnel, platform, production, quality, reports, risk, sop, sop_register, migration, integrations, validation,
                         quality_records, training, training_records, warehouse)
 from app.core.config import CLIENT_HEADER, Settings
 from app.db.base import TxFactory
@@ -21,6 +21,7 @@ from app.services.admin import (ModuleService, NumberingService, OrgService, Rol
                                 SignatureService, SupportService, UserService)
 from app.services.audit_files import AuditService, FileService, make_storage
 from app.services.auth import AuthService
+from app.services.branding import BrandingService
 from app.services.configuration import ConfigurationService, OrganisationService
 from app.services.documents import DocumentService
 from app.services.logbooks import LogbookService
@@ -29,6 +30,7 @@ from app.services.output import OutputService
 from app.services.overview import OverviewService
 from app.services.risk import RiskService
 from app.services.sop import SopService
+from app.services.sop_register import SopRegisterService
 from app.services.standard_forms import StandardFormService
 from app.services.tasks import TaskService
 from app.services.paper import PaperPageService
@@ -41,6 +43,8 @@ from app.services.data_trust import DataTrustService
 from app.services.governance import GovernanceService
 from app.services.intelligence import IntelligenceService
 from app.services.reports import ReportService
+from app.services.identification import IdentificationService
+from app.services.scanning import ScanningService
 from app.services.migration import MigrationService
 from app.services.integrations import IntegrationService
 from app.services.validation import ValidationService
@@ -96,20 +100,23 @@ def build_services(settings: Settings, app_tx: TxFactory, platform_tx: TxFactory
     configuration = ConfigurationService(auth_service, signatures)
     formats = LogbookFormatService(auth_service, signatures, files)
     sop_service = SopService(auth_service, signatures, docs)
+    sop_register_service = SopRegisterService(auth_service, signatures, records_service)
     risk_service = RiskService(auth_service, signatures)
     platform_service = PlatformService(platform_tx, box)
     logbooks = LogbookService(auth_service, signatures)
     requests_service = LogbookRequestService(logbooks, files)
+    identification = IdentificationService(files, settings.public_url)
     return Services(
+        identification=identification, scanning=ScanningService(identification, warehouse_service, auth_service),
         settings=settings, auth=auth_service, sso=SsoService(app_tx, box, settings, auth_service),
         platform=platform_service, console=ConsoleService(platform_service, files, box, settings.issuer), logbook_requests=requests_service, users=users,
-        roles=RoleService(), org=OrgService(), company_settings=SettingsService(), signatures=signatures,
+        roles=RoleService(), org=OrgService(), company_settings=SettingsService(), branding=BrandingService(files), signatures=signatures,
         modules=ModuleService(auth_service, signatures), numbering=NumberingService(), support=SupportService(),
         audit=AuditService(), files=files, configuration=configuration, organisation=OrganisationService(), paper=PaperPageService(auth_service, signatures, files),
-        documents=docs, logbooks=logbooks, logbook_formats=formats, sop=sop_service,
+        documents=docs, logbooks=logbooks, logbook_formats=formats, sop=sop_service, sop_register=sop_register_service,
         standard_forms=StandardFormService(files), risk=risk_service, training=training_service, training_records=training_records,
         personnel=personnel_service,
-        output=OutputService(files), overview=OverviewService(), tasks=TaskService(quality_service, records_service, [warehouse_service, production_service, engineering_service, governance_service, validation_service, training_records, formats, sop_service, risk_service, requests_service]),
+        output=OutputService(files), overview=OverviewService(), tasks=TaskService(quality_service, records_service, [warehouse_service, production_service, engineering_service, governance_service, validation_service, training_records, formats, sop_service, sop_register_service, risk_service, requests_service]),
         quality=quality_service,
         quality_records=records_service, warehouse=warehouse_service, production=production_service,
         engineering=engineering_service, analytics=analytics_service,
@@ -131,7 +138,7 @@ def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None
         if reporting_tx is None and settings.reporting_database_url:
             reporting_tx = SqlAlchemyTxFactory(settings.reporting_database_url, pool_size=4)
 
-    app = FastAPI(title="Ad Solutions API", version="1.0.0-p1",
+    app = FastAPI(title="Ardva Solutions API", version="1.0.0-p1",
                   docs_url="/api/docs" if settings.environment == "development" else None,
                   openapi_url="/api/openapi.json" if settings.environment == "development" else None)
     app.state.services = build_services(settings, app_tx, platform_tx, reporting_tx)
@@ -143,7 +150,7 @@ def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None
         # cannot be sent cross-site without a CORS pre-flight, which is refused.
         if request.method in UNSAFE and request.headers.get(CLIENT_HEADER) != "web":
             return JSONResponse({"error": {"code": "client_header_missing",
-                                           "message": "Requests must come from the Ad Solutions web app."}},
+                                           "message": "Requests must come from the Ardva Solutions web app."}},
                                 status_code=403)
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
@@ -180,6 +187,7 @@ def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None
     app.include_router(quality.router)
     app.include_router(quality_records.router)
     app.include_router(sop.router)
+    app.include_router(sop_register.router)
     app.include_router(risk.router)
     app.include_router(warehouse.router)
     app.include_router(production.router)
@@ -195,6 +203,8 @@ def create_app(settings: Settings | None = None, app_tx: TxFactory | None = None
     app.include_router(output.router)
     app.include_router(overview.router)
     app.include_router(logbook_requests.router)
+    app.include_router(codes.router)
+    app.include_router(codes.public)
     app.include_router(platform.router)
     app.include_router(console.router)
     return app

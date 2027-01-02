@@ -2,7 +2,7 @@
 // never off the screen. A list the server pages (documents) passes `server`; the others are sorted and paged here.
 import React, { useEffect, useState } from "react";
 import { Icon } from "./icons";
-import { Button } from "./ui";
+import { Button, TextField } from "./ui";
 
 export type Column<T> = {
   key: string;
@@ -24,15 +24,19 @@ function compare(a: string | number | null | undefined, b: string | number | nul
   return descending ? -d : d;
 }
 
-export function DataTable<T>({ label, rows, columns, rowKey, rowClass, className, server, pageSize = PAGE, busy, quiet }: {
+export function DataTable<T>({ label, rows, columns, rowKey, rowClass, className, server, pageSize = PAGE, busy, quiet, find }: {
   label: string; rows: T[]; columns: Column<T>[]; rowKey: (row: T) => string; rowClass?: (row: T) => string | undefined; className?: string;
   server?: ServerSide; pageSize?: number; busy?: boolean;
   /** a table inside a record: no count under it while it fits on one page */
   quiet?: boolean;
+  /** The words of a row to search in: a list of more than fifteen then gets a search box of its own. */
+  find?: (row: T) => (string | null | undefined)[];
 }) {
   const [own, setOwn] = useState<Sorting | null>(null);
-  const [ownPage, setOwnPage] = useState(0);
-  useEffect(() => { setOwnPage(0); }, [rows.length]);
+  const [ownPage, setOwnPage] = useState(0), [words, setWords] = useState("");
+  useEffect(() => { setOwnPage(0); }, [rows.length, words]);
+  const all = rows.length, wanted = words.trim().toLowerCase();
+  if (find && wanted) rows = rows.filter((r) => find(r).some((v) => v?.toLowerCase().includes(wanted)));
   const sorting = server ? server.sorting : own;
   const by = !server && own ? columns.find((c) => c.key === own.key)?.sort : undefined;
   const sorted = typeof by === "function" && own ? [...rows].sort((a, b) => compare(by(a), by(b), own.descending)) : rows;
@@ -46,6 +50,8 @@ export function DataTable<T>({ label, rows, columns, rowKey, rowClass, className
   const go = (p: number) => { if (server) server.onPage(p); else setOwnPage(p); };
   return (
     <div className="data" aria-busy={busy || undefined}>
+      {find && (all > 15 || words) && <div className="table-find"><TextField label="Search in this list" type="search" value={words} onChange={setWords} /></div>}
+      {wanted && rows.length === 0 ? <div className="empty"><h2>Nothing in this list matches “{words.trim()}”</h2><Button onClick={() => setWords("")}>Clear the search</Button></div> : <>
       <div className="table-scroll">
         <table className={`table data-table${className ? ` ${className}` : ""}`} role="table" aria-label={label}>
           <thead role="rowgroup"><tr role="row">{columns.map((c) => {
@@ -63,7 +69,7 @@ export function DataTable<T>({ label, rows, columns, rowKey, rowClass, className
           </tbody>
         </table>
       </div>
-      {!(quiet && total <= pageSize) && <Pages page={page} pageSize={pageSize} total={total} onPage={go} whole={!server} />}
+      {!(quiet && total <= pageSize) && <Pages page={page} pageSize={pageSize} total={total} onPage={go} whole={!server} />}</>}
     </div>
   );
 }

@@ -31,6 +31,15 @@ export function ChangeTable({ rows }: { rows: ChangeRow[] }) {
     { key: "s", label: "Status", sort: (c) => c.status, cell: (c) => <><ChangeStatus s={c.status} />{c.waiting_for && <div className="hint">{c.waiting_for}{c.due_on && `, by ${formatDate(c.due_on)}`}</div>}</> }, { key: "b", label: "Proposed by", cell: (c) => c.created_by_name }, { key: "e", label: "Takes effect", sort: (c) => c.effective_on, cell: (c) => formatDate(c.effective_on) }]} />;
 }
 
+/** For an administrator whose role does not have the permissions yet: they came with a later release than the role. */
+export function ConfigClosed({ title }: { title: string }) {
+  const can = useCan();
+  return <><PageHeader title={title} /><Empty title="Your role cannot open this yet">
+    <p>It needs the permission to see the company configuration, which is newer than the roles of your company.{" "}
+      {can("roles.manage") ? "You can add it: on the Roles page, under “Updates to standard roles”." : "Somebody who manages roles can add it, on the Roles page under “Updates to standard roles”."}</p>
+    {can("users.read") && <Link className="btn btn-secondary" to="/admin/roles">Open Roles</Link>}</Empty></>;
+}
+
 export function CompanyProfile() {
   const o = useApi<Overview>("/api/v1/company");
   const can = useCan();

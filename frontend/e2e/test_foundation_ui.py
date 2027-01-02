@@ -84,7 +84,7 @@ class FakeApi:
             self.signed_in = True
             return reply(200, {"stage": self.stage})
         if path == "/api/v1/auth/mfa/enrol/start":
-            return reply(200, {"secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", "uri": "otpauth://totp/Ad%20Solutions:admin.alpha?secret=JBSWY3DP"})
+            return reply(200, {"secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", "uri": "otpauth://totp/Ardva%20Solutions:admin.alpha?secret=JBSWY3DP"})
         if path == "/api/v1/auth/mfa/enrol/confirm":
             if body.get("code") != "123456":
                 return error(401, "mfa_failed", "The code is not correct. Check the time on your phone and try again.")
@@ -150,7 +150,7 @@ def serve_static(route: Route) -> None:
     path = urlparse(route.request.url).path
     file = DIST / path.lstrip("/")
     if path.startswith("/assets/") and file.is_file():
-        kind = "text/css" if path.endswith(".css") else "application/javascript"
+        kind = "text/css" if path.endswith(".css") else "image/svg+xml" if path.endswith(".svg") else "application/javascript"
         route.fulfill(status=200, body=file.read_bytes(), content_type=kind)
     else:
         route.fulfill(status=200, body=(DIST / "index.html").read_bytes(), content_type="text/html")

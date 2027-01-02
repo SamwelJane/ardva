@@ -1,6 +1,6 @@
 # Modules and sub-modules
 
-How Ad Solutions is classified, generated from `frontend/src/lib/modules.ts` (the list the sidebar is made from).
+How Ardva Solutions is classified, generated from `frontend/src/lib/modules.ts` (the list the sidebar is made from).
 Seven modules, in this order, each with the numbered sub-modules of the approved design. The platform foundation
 (sign-in, users and roles, signatures, audit trail, company set-up) is part of the system, not a module: it sits
 under Administration and Audit trail in the menu.
@@ -16,7 +16,7 @@ Controlled documents, templates, e-logbooks, batch record masters, issuance and 
 
 | Sub-module | Menu group: screen |
 | --- | --- |
-| 1.1 SOPs and controlled documents | SOPs and batch records: SOPs and controlled documents; SOPs and batch records: Index of documents; SOPs and batch records: Signatures and initials; Protocols and specifications: Protocols and test procedures; Protocols and specifications: Specifications (records in Production and QC laboratory) |
+| 1.1 SOPs and controlled documents | SOPs and batch records: SOPs and controlled documents; SOPs and batch records: SOPs by department; SOPs and batch records: Index of documents; SOPs and batch records: Signatures and initials; Protocols and specifications: Protocols and test procedures; Protocols and specifications: Specifications (records in Production and QC laboratory) |
 | 1.2 Templates and forms library | Logbooks and records: Logbook templates; Logbooks and records: Requests to Ardva; Logbooks and records: Formats to review; Logbooks and records: Document templates; Logbooks and records: Standard forms; Logbooks and records: Records and forms |
 | 1.3 eLogbooks | Logbooks and records: Logbooks |
 | 1.4 Historical paper logbooks | Logbooks and records: Logbooks; Logbooks and records: Scanned pages set aside |
@@ -26,9 +26,9 @@ Controlled documents, templates, e-logbooks, batch record masters, issuance and 
 | 1.8 Revision history | SOPs and batch records: SOPs and controlled documents; SOPs and batch records: Periodic reviews |
 | 1.9 Quality manual and site master file | Site documents: Quality manual and site master file |
 | 1.10 Artwork and labels | No screen yet |
-| 1.11 SOP coverage register | SOPs and batch records: SOP coverage register |
+| 1.11 SOP coverage register | SOPs and batch records: SOP coverage register; SOPs and batch records: Regulatory references |
 
-Menu: **Site documents** (Quality manual and site master file); **SOPs and batch records** (SOPs and controlled documents, SOP coverage register, Periodic reviews, Controlled copies, Index of documents, Signatures and initials, Master batch records); **Protocols and specifications** (Protocols and test procedures, Specifications); **Logbooks and records** (Logbooks, Logbook templates, Requests to Ardva, Scanned pages set aside, Formats to review, Document templates, Standard forms, Records and forms).
+Menu: **Site documents** (Quality manual and site master file); **SOPs and batch records** (SOPs and controlled documents, SOP coverage register, Regulatory references, SOPs by department, Periodic reviews, Controlled copies, Index of documents, Signatures and initials, Master batch records); **Protocols and specifications** (Protocols and test procedures, Specifications); **Logbooks and records** (Logbooks, Logbook templates, Requests to Ardva, Scanned pages set aside, Formats to review, Document templates, Standard forms, Records and forms).
 
 ## 2. Quality management
 

@@ -157,7 +157,8 @@ ENG_OPTIONAL = set("""agent area_id assessment asset_id assigned_to blocks_use c
 
 # Company configuration, SOP management, forms, risk assessments, the console: planned here (names, types, privileges), and
 # run for real in tests/test_configuration.py, test_logbook_formats.py, test_sop.py and test_console.py.
-DOCUMENTATION_QUERIES = {name for f in ("configuration.sql", "sop.sql", "forms.sql", "risk.sql", "console.sql") for name in re.findall(r"^-- name: (\w+)", (QUERIES_DIR / f).read_text(encoding="utf-8"), re.M)}
+# The codes of identification.sql: run for real in tests/test_identification.py.
+DOCUMENTATION_QUERIES = {name for f in ("identification.sql", "configuration.sql", "sop.sql", "sop_register.sql", "forms.sql", "risk.sql", "console.sql") for name in re.findall(r"^-- name: (\w+)", (QUERIES_DIR / f).read_text(encoding="utf-8"), re.M)}
 
 
 TRAINING_QUERIES = {name for f in ("training_records.sql", "training_insight.sql") for name in re.findall(r"^-- name: (\w+)", (QUERIES_DIR / f).read_text(encoding="utf-8"), re.M)}
@@ -194,7 +195,7 @@ def value_for(name: str, query: str, ids: dict) -> str | None:
         "issuer": "https://login.example/t", "client_id": "ardva", "client_secret_enc": "sealed", "trust_mfa": "false",
         "protocol_id": str(uuid.uuid4()), "run_id": str(uuid.uuid4()), "script_id": str(uuid.uuid4()),
         "late_only": "false", "ref": "DEV-2026-0001", "measures": "Mass, 1 mg to 200 g", "on_hold": "true",
-        "words": "%DEV%", "can_read": "true",
+        "words": "%DEV%", "can_read": "true", "font": "system", "primary_colour": "#0057ff", "secondary_colour": "#0b0d12", "accent_colour": None, "logo_file_id": None, "icon_file_id": None,
         "user_id": ids["user"], "signer_user_id": ids["user"], "granted_by": ids["user"], "created_by": ids["user"],
         "staff_id": ids["staff"], "actor": "Ops Person", "target": "ALPHA", "tenant_id": ids["tenant"], "role_id": ids["role"],
         "token_hash": "a" * 64, "badge_hash": "b" * 64, "sha256": "c" * 64, "content_sha256": "d" * 64,

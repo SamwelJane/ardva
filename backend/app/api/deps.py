@@ -13,6 +13,7 @@ from app.services.admin import (ModuleService, NumberingService, OrgService, Rol
                                 SignatureService, SupportService, UserService)
 from app.services.audit_files import AuditService, FileService
 from app.services.auth import AuthService
+from app.services.branding import BrandingService
 from app.services.common import RequestMeta
 from app.services.configuration import ConfigurationService, OrganisationService
 from app.services.documents import DocumentService
@@ -20,6 +21,7 @@ from app.services.logbooks import LogbookService
 from app.services.logbook_formats import LogbookFormatService
 from app.services.risk import RiskService
 from app.services.sop import SopService
+from app.services.sop_register import SopRegisterService
 from app.services.standard_forms import StandardFormService
 from app.services.output import OutputService
 from app.services.overview import OverviewService
@@ -34,6 +36,8 @@ from app.services.data_trust import DataTrustService
 from app.services.governance import GovernanceService
 from app.services.intelligence import IntelligenceService
 from app.services.reports import ReportService
+from app.services.identification import IdentificationService
+from app.services.scanning import ScanningService
 from app.services.migration import MigrationService
 from app.services.integrations import IntegrationService
 from app.services.validation import ValidationService
@@ -60,6 +64,7 @@ class Services:
     roles: RoleService
     org: OrgService
     company_settings: SettingsService
+    branding: BrandingService
     signatures: SignatureService
     modules: ModuleService
     numbering: NumberingService
@@ -72,6 +77,7 @@ class Services:
     logbooks: LogbookService
     logbook_formats: LogbookFormatService
     sop: SopService
+    sop_register: SopRegisterService
     standard_forms: StandardFormService
     risk: RiskService
     training: TrainingService
@@ -95,6 +101,8 @@ class Services:
     output: OutputService
     tasks: TaskService
     overview: OverviewService
+    identification: IdentificationService
+    scanning: ScanningService
 
 
 def services(request: Request) -> Services:

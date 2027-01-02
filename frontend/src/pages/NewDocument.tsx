@@ -10,6 +10,7 @@ import { DOC_STEPS } from "../lib/docStatus";
 import { TYPES } from "../lib/documentTypes";
 import { useCan } from "../lib/session";
 import { useApi } from "../lib/useApi";
+import type { Line } from "../components/SopParts";
 
 const ACCEPT = ".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.csv,.txt";
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
@@ -56,9 +57,16 @@ export function NewDocument({ group, onClose, onCreated, start = {} }: { group: 
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const options = useApi<Options>("/api/v1/sop/options");
+  const waiting = !options.data && !options.error;  // until the templates are known the draft would silently start without one
   const fits = (options.data?.templates ?? []).filter((t) => t.doc_types.includes(form.doc_type) && (!t.department_ids.length || t.department_ids.includes(form.department_id)));
   const template = form.template === "" ? undefined : fits.find((t) => t.code === form.template) ?? fits[0];  // the company's own layout unless the author says otherwise
   const rule = options.data?.review, months = form.review_period_months || String(rule?.period_by_type[form.doc_type] ?? rule?.period_months ?? 24);
+  // A required SOP without a document can be named here, so that the register follows the draft from its first day.
+  const [answers, setAnswers] = useState(start.requirement_id ?? "");
+  const cover = useApi<{ rows: Line[] }>(form.doc_type === "sop" ? "/api/v1/sop/coverage" : null), open = (cover.data?.rows ?? []).filter((l) => l.id === answers || (l.state === "none" && !l.decision_id && (!form.department_id || !l.department_id || l.department_id === form.department_id)));
+  const answer = (id: string) => { const l = open.find((x) => x.id === id); setAnswers(id); if (l) setForm({ ...form, title: form.title.trim() ? form.title : l.title, department_id: form.department_id || (l.department_id ?? ""), reach: l.site_wide && form.reach === "normal" ? "site" : form.reach }); };
+  const same = (cover.data?.rows ?? []).find((l) => l.document_title && l.document_status !== "retired" && l.document_title.trim().toLowerCase() === form.title.trim().toLowerCase());
+  const line = form.doc_type === "sop" ? cover.data?.rows.find((l) => l.id === answers) : undefined;
   const badReach = form.reach === "restricted" && !form.department_id;
   const badTitle = form.title.trim().length < 3;
   const save = async () => {
@@ -69,7 +77,7 @@ export function NewDocument({ group, onClose, onCreated, start = {} }: { group: 
       const out = await api.post<{ id: string }>("/api/v1/documents", {
         title: form.title, doc_type: form.doc_type, department_id: form.department_id || null,
         review_period_months: Number(months), body: template ? "" : form.body, change_summary: "First issue", file_id: fileId, template_code: template?.code ?? null,
-        site_wide: form.reach === "site", restricted: form.reach === "restricted", requirement_id: start.requirement_id ?? null });
+        site_wide: form.reach === "site", restricted: form.reach === "restricted", requirement_id: (form.doc_type === "sop" && answers) || null });
       onCreated(out.id, !!template);
     } catch (e) { setError(e as ApiError); setBusy(false); } finally { setPart(null); }
   };
@@ -79,13 +87,17 @@ export function NewDocument({ group, onClose, onCreated, start = {} }: { group: 
     <Dialog open title="New document" onClose={onClose} wide footer={<>
       <Button onClick={onClose}>Cancel</Button><span className="spacer" />
       {step > 1 && <Button icon="back" disabled={busy} onClick={() => setStep(step - 1)}>Back</Button>}
-      {step < 3 ? <Button variant="primary" onClick={next}>Next</Button> : <Button variant="primary" busy={busy} onClick={() => void save()}>Create draft</Button>}</>}>
+      {step < 3 ? <Button variant="primary" busy={waiting} onClick={next}>Next</Button> : <Button variant="primary" busy={busy} onClick={() => void save()}>Create draft</Button>}</>}>
       <ol className="form-steps" aria-label="Steps">{names.map((n, i) => <li key={n} aria-current={step === i + 1 ? "step" : undefined} className={step > i + 1 ? "done" : undefined}>
         <span aria-hidden="true">{step > i + 1 ? <Icon name="check" size={14} /> : i + 1}</span>{n}</li>)}</ol>
       <ErrorBanner error={error} />
+      {options.error && <Banner tone="warning">The document templates could not be read: {options.error.message} A draft made now starts as plain text. <Button variant="ghost" onClick={() => void options.reload()}>Try again</Button></Banner>}
       {step === 1 && <>
+        {form.doc_type === "sop" && open.length > 0 && <SelectField find label="Required SOP it answers" value={answers} onChange={answer} hint="From the coverage register: those without a document yet. Leave it open for an SOP that is not in the register."
+                       options={[{ value: "", label: "None" }, ...open.map((l) => ({ value: l.id, label: `${l.code} ${l.title}` }))]} />}
         <TextField label="Title" value={form.title} onChange={(v) => setForm({ ...form, title: v })} maxLength={200} required
                    hint="What the document is about, as it will stand on every page." error={tried && badTitle ? "Give a title of at least 3 characters." : undefined} />
+        {same && <Banner tone="warning">{same.document_number} already has this title. Open it and write a new version instead, if it is the same SOP.</Banner>}
         <div className="two-col">
           <SelectField label="Type" value={form.doc_type} onChange={(v) => setForm({ ...form, doc_type: v })}
                        options={Object.entries(TYPES).map(([code, [, name]]) => ({ value: code, label: name }))}
@@ -93,7 +105,7 @@ export function NewDocument({ group, onClose, onCreated, start = {} }: { group: 
           <SelectField label="Owning department" value={form.department_id} onChange={(v) => setForm({ ...form, department_id: v })}
                        options={[{ value: "", label: "All departments" }, ...(departments.data ?? []).map((d) => ({ value: d.id, label: d.name }))]} />
           <SelectField label="Layout" value={template?.code ?? ""} onChange={(v) => setForm({ ...form, template: v })}
-                       options={[{ value: "", label: fits.length ? "Plain text, without a template" : "No approved template for this type" }, ...fits.map((t) => ({ value: t.code, label: `${t.name}, version ${t.version_no}` }))]} />
+                       options={[{ value: "", label: waiting ? "Reading the templates…" : fits.length ? "Plain text, without a template" : "No approved template for this type" }, ...fits.map((t) => ({ value: t.code, label: `${t.name}, version ${t.version_no}` }))]} />
           <SelectField label="Who may read it" value={form.reach} onChange={(v) => setForm({ ...form, reach: v })} error={tried && badReach ? "Choose the owning department first." : undefined}
                        options={[{ value: "normal", label: "By role and department" }, { value: "site", label: "Everybody on the site" }, { value: "restricted", label: "Only its department" }]} />
           <SelectField label="Periodic review" value={months} onChange={(v) => setForm({ ...form, review_period_months: v })}
@@ -110,6 +122,7 @@ export function NewDocument({ group, onClose, onCreated, start = {} }: { group: 
         <dl className="facts">
           <dt>Title</dt><dd>{form.title}</dd><dt>Type</dt><dd>{TYPES[form.doc_type][1]}</dd>
           <dt>Owning department</dt><dd>{departments.data?.find((d) => d.id === form.department_id)?.name ?? "All departments"}</dd>
+          {line && <><dt>Required SOP</dt><dd>{line.code} {line.title}</dd><dt>Regulatory basis</dt><dd>{line.basis || "None given"}</dd></>}
           <dt>Periodic review</dt><dd>Every {months} months</dd>
           <dt>Layout</dt><dd>{template ? template.name : "Plain text"}</dd>
           <dt>Attached file</dt><dd>{file ? `${file.name} (${size(file.size)})` : "None"}</dd></dl>

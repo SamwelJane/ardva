@@ -87,7 +87,7 @@ class _Draw:
         self.c = pdfcanvas.Canvas(self.buffer, pagesize=(self.w * mm, self.h * mm), initialFontName=FONT)
         self.c.setTitle(f"{book.format_no} {book.title}".strip())
         self.c.setAuthor(company_lines(book.identities[0])[0])
-        self.c.setCreator("Ad Solutions")
+        self.c.setCreator("Ardva Solutions")
         self.parts = sheets(self.lay, book.columns)
         fs = self.lay.font_size
         self.cell = ParagraphStyle("cell", fontName=FONT, fontSize=fs, leading=fs * 1.2, textColor=INK)

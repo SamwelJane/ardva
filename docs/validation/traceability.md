@@ -29,7 +29,7 @@ lead reviews and owns this file from gate G1.
 | Accurate time stamps | Annex 11 §9; Part 11 §11.10(e) | `clock_timestamp()` on the database server, stored in UTC, shown in the company's time zone | `test_domain::test_manifestation...`; NTP is an operations control |
 | Record numbers never repeat | GMP documentation | `core.next_number` with row lock | `db/tests` sec. 7; `test_against_database` number formats |
 | Modules switched on only by an approved, signed change | Change control (validated state) | `ModuleService.set` with signature and reason | `test_services::test_06`, `test_07`; browser test |
-| Requests come from the Ad Solutions app | OWASP ASVS V4/V13 (CSRF) | `X-Ardva-Client` header and SameSite=Strict cookies | CI `test_api`; browser test checks every request |
+| Requests come from the Ardva Solutions app | OWASP ASVS V4/V13 (CSRF) | `X-Ardva-Client` header and SameSite=Strict cookies | CI `test_api`; browser test checks every request |
 | **Document management** | | | |
 | Documents are approved by appropriate people before use | EU GMP Chapter 4 §4.3; Part 211.100 | Signed submit, review, approve, release; permissions per step | `test_documents_logbooks::test_03`; browser test |
 | Each step of a version is signed by a different person | Segregation of duties | Service check plus `core.e_signature_before` for the author | `test_documents_logbooks::test_03` |

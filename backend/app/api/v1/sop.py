@@ -1,5 +1,5 @@
 """/api/v1/sop: SOP management around the document register (access, annexures,
-copies, reviews, specimen signatures, coverage, standard forms, previews)."""
+copies, reviews, specimen signatures, standard forms, previews)."""
 
 from __future__ import annotations
 
@@ -120,37 +120,6 @@ class SpecimenIn(s.Model):
 
 class VersionOnly(s.Model):
     row_version: int
-
-
-class AdoptIn(s.Model):
-    codes: list[str] | None = Field(default=None, max_length=400)
-    operations: list[Literal["sterile", "cs", "serial"]] = Field(default_factory=list)
-    site_id: uuid.UUID | None = None
-
-
-class RequirementIn(s.Model):
-    code: str = Field(min_length=1, max_length=40)
-    title: str = Field(min_length=3, max_length=200)
-    area: str = Field(default="Company additions", min_length=2, max_length=120)
-    basis: str = Field(default="", max_length=300)
-    site_id: uuid.UUID | None = None
-    department_id: uuid.UUID | None = None
-    site_wide: bool = False
-    owner_id: uuid.UUID | None = None
-    target_date: dt.date | None = None
-
-
-class RequirementEdit(s.Model):
-    title: str = Field(min_length=3, max_length=200)
-    department_id: uuid.UUID | None = None
-    site_wide: bool = False
-    owner_id: uuid.UUID | None = None
-    target_date: dt.date | None = None
-    applicable: bool = True
-    not_applicable_reason: str | None = Field(default=None, max_length=500)
-    document_id: uuid.UUID | None = None
-    row_version: int
-    reason: str = Why
 
 
 class PreviewIn(s.Model):
@@ -356,38 +325,6 @@ def give_specimen(body: SpecimenIn, request: Request, svc: Services = Depends(se
 def verify_specimen(specimen_id: uuid.UUID, body: VersionOnly, request: Request, svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):
         return svc.sop.verify_specimen(db, st.principal, specimen_id, body.row_version)
-
-
-# ---- coverage --------------------------------------------------------------------------------------------------------------
-@router.get("/coverage")
-def coverage(request: Request, state: str | None = Query(None, max_length=30), department_id: uuid.UUID | None = None, site_id: uuid.UUID | None = None, search: str | None = Query(None, max_length=100),
-             svc: Services = Depends(services)):
-    with svc.auth.request(token(request)) as (db, st):
-        return svc.sop.coverage(db, st.principal, state=state, department_id=department_id, site_id=site_id, search=search)
-
-
-@router.get("/catalogue")
-def catalogue(request: Request, svc: Services = Depends(services)):
-    with svc.auth.request(token(request)) as (db, st):
-        return svc.sop.catalogue(db, st.principal)
-
-
-@router.post("/coverage/adopt", status_code=201)
-def adopt(body: AdoptIn, request: Request, svc: Services = Depends(services)):
-    with svc.auth.request(token(request)) as (db, st):
-        return svc.sop.adopt(db, st.principal, **body.model_dump())
-
-
-@router.post("/coverage", status_code=201)
-def add_requirement(body: RequirementIn, request: Request, svc: Services = Depends(services)):
-    with svc.auth.request(token(request)) as (db, st):
-        return svc.sop.add_requirement(db, st.principal, body.model_dump())
-
-
-@router.patch("/coverage/{requirement_id}")
-def update_requirement(requirement_id: uuid.UUID, body: RequirementEdit, request: Request, svc: Services = Depends(services)):
-    with svc.auth.request(token(request)) as (db, st):
-        return svc.sop.update_requirement(db, st.principal, requirement_id, body.model_dump())
 
 
 # ---- standard forms -----------------------------------------------------------------------------------------------------------

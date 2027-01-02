@@ -1,5 +1,5 @@
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ApiError, api, onSignedOut } from "./api/client";
 import type { Me, Stage } from "./api/types";
 import { Shell } from "./components/Shell";
@@ -7,6 +7,7 @@ import { Banner, Empty, Loading, PageHeader } from "./components/ui";
 import { Link, Router, pathOnly, useRouter } from "./lib/router";
 import { TasksProvider } from "./lib/tasks";
 import { SessionContext, useCan, useSession } from "./lib/session";
+import { applyTheme } from "./lib/theme";
 import { Find } from "./pages/Find";
 import { Help } from "./pages/Help";
 import { Home } from "./pages/Home";
@@ -15,6 +16,10 @@ import { People } from "./pages/People";
 import { Departments, DocumentLayout, ModuleSwitches, NumberingPage, Roles, SecuritySettings, SupportAccess } from "./pages/admin";
 import { AuditTrail } from "./pages/Audit";
 import { CALLBACK_PATH, CompanyAccount, SsoSettingsPage, finishSso } from "./pages/sso";
+import { BrandingPage } from "./pages/Branding";
+import { CodePage, CodeRegister, CodeSettings, CodesOverview, LabelTemplates, MakeCodes, PrintHistory, RecordCodes, ScanHistory } from "./pages/Codes";
+import { PublicCode, isCodeAddress } from "./pages/PublicCode";
+import { ScanPage } from "./pages/Scan";
 import { ChangePassword, MfaEnrol, MfaVerify, SignIn } from "./pages/auth";
 import { DocumentPage } from "./pages/DocumentPage";
 import { Documents } from "./pages/Documents";
@@ -22,10 +27,12 @@ import { LogbookPage, Logbooks } from "./pages/Logbooks";
 import { FormatPage, LogbookTemplates } from "./pages/LogbookFormats";
 import { AdaptationReview, LogbookRequests, RequestDetail, RequestForm } from "./pages/LogbookRequests";
 import { FormatReviews, PagesSetAside } from "./pages/LogbookKeeping";
-import { CompanyChange, CompanyChanges, CompanyProfile, ConfigEdit, QmsSettingsPage } from "./pages/Company";
+import { CompanyChange, CompanyChanges, ConfigClosed, CompanyProfile, ConfigEdit, QmsSettingsPage } from "./pages/Company";
 import { AccessDenials, Arrangements, Deputies } from "./pages/Organisation";
 import { CopyRegister, DocTemplates, IndexReviewPage, MasterIndex, PeriodicReviews, Specimens, StandardForms } from "./pages/SopRegisters";
 import { Coverage } from "./pages/Coverage";
+import { SopDepartments } from "./pages/SopDepartments";
+import { SopImpactPage, SopReferencePage, SopReferences } from "./pages/SopReferences";
 import { DocumentWriter } from "./pages/DocumentWriter";
 import { KIND_NAME, type Kind } from "./lib/company";
 import { RISK } from "./pages/riskSpecs";
@@ -43,10 +50,10 @@ import { SPECS } from "./pages/qualitySpecs";
 import { PRODUCTION, STREAM_C } from "./pages/streamCSpecs";
 import { Instruments, ProductionOverview, ProductionReports, ProductionSchedule, ProductionSettings, StabilitySchedule } from "./pages/ProductionPages";
 import { CheckPack, ProcessTrends } from "./pages/StreamCPages";
-import { ProceduresAndSettings, ScanCode, StockRegister, Traceability, WarehouseOverview, WarehouseReports } from "./pages/SupplyPages";
+import { ProceduresAndSettings, StockRegister, Traceability, WarehouseOverview, WarehouseReports } from "./pages/SupplyPages";
 import { ENG } from "./pages/engSpecs";
 import { Reliability } from "./pages/EngPages";
-import { EngineeringCalendar, EngineeringOverview, EngineeringProcedures, EngineeringReports, EngineeringScan, Utilities, WorkBoard } from "./pages/EngInsight";
+import { EngineeringCalendar, EngineeringOverview, EngineeringProcedures, EngineeringReports, Utilities, WorkBoard } from "./pages/EngInsight";
 import { DASHBOARD_LIST, DashboardPage, KpiDetail } from "./pages/Analytics";
 import { DataOperationsPage, DataQualityPage } from "./pages/DataTrust";
 import { ForecastsPage } from "./pages/Forecasts";
@@ -72,7 +79,11 @@ function Session() {
   const [state, setState] = useState<"loading" | "signed-out" | "ready">("loading");
   const [notice, setNotice] = useState<string | undefined>();
   const [linkProblem, setLinkProblem] = useState<string | undefined>();
-  const { navigate } = useRouter();
+  const { navigate, path } = useRouter();
+  const [staff, setStaff] = useState(false);  // somebody who read a code and has an account
+
+  // The company's own look, from its signed-in session and gone with it. Before the paint, so the page does not change colour.
+  useLayoutEffect(() => { applyTheme(state === "ready" ? me?.branding : null); }, [me, state]);
 
   const load = useCallback(async () => {
     try {
@@ -103,6 +114,7 @@ function Session() {
   };
 
   if (state === "loading") return <Loading />;
+  if ((state === "signed-out" || !me) && isCodeAddress(path) && !staff) return <PublicCode address={path} onSignIn={() => setStaff(true)} />;
   if (state === "signed-out" || !me) return <SignIn onStage={onStage} notice={notice} />;
   if (me.stage === "mfa_enrol") return <MfaEnrol onStage={onStage} />;
   if (me.stage === "mfa") return <MfaVerify onStage={onStage} />;
@@ -123,6 +135,17 @@ function Pages() {
   if (path === "/tasks") return <MyTasks />;
   if (path === "/help") return <Help />;
   if (path === "/find") return <Find />;
+  // one page with one key: it takes the code out of the address and keeps the answer
+  if (path === "/scan" || isCodeAddress(full)) return <ScanPage key="scan" start={path === "/scan" ? undefined : window.location.origin + full} />;
+  if (path === "/codes/scans") return <ScanHistory />;
+  if (path === "/codes/make" && can("code.generate")) return <MakeCodes />;
+  if (path === "/codes/templates" && (can("code.settings") || can("code.generate"))) return <LabelTemplates />;
+  if (path === "/codes/settings" && (can("code.settings") || can("code.read"))) return <CodeSettings />;
+  if (path.startsWith("/codes/of/") && path.split("/")[4]) return <RecordCodes key={path} kind={path.split("/")[3]} id={path.split("/")[4]} />;
+  if (can("code.read") && path === "/codes") return <CodesOverview />;
+  if (can("code.read") && path === "/codes/register") return <CodeRegister key={full.includes("status=") ? "s" : "a"} />;
+  if (can("code.read") && path === "/codes/prints") return <PrintHistory />;
+  if (/^\/codes\/[0-9a-f-]{36}$/.test(path)) return <CodePage key={path} id={path.split("/")[2]} />;
   if (me.modules.some((m) => m.code === "analytics") && can("analytics.read")) {
     if (path === "/modules/analytics") return <IntelligenceHome />;
     if (path === "/modules/analytics/insights") return <InsightsPage />;
@@ -145,7 +168,8 @@ function Pages() {
   }
   if (path === "/admin/people" && can("users.read")) return <People />;
   if (path === "/admin/roles" && can("users.read")) return <Roles />;
-  const seg = path.split("/"), config = ["config.read", "config.propose", "config.review", "config.approve", "settings.manage"].some(can);
+  const seg = path.split("/"), config = ["config.read", "config.propose", "config.review", "config.approve"].some(can);
+  if (!config && can("settings.manage") && (path === "/admin/qms" || path.startsWith("/admin/company"))) return <ConfigClosed title={path === "/admin/qms" ? "QMS settings" : "Company identity"} />;
   if (config && path === "/admin/company") return <CompanyProfile />;
   if (config && path === "/admin/company/changes") return <CompanyChanges />;
   if (config && path.startsWith("/admin/company/changes/")) return <CompanyChange key={path} id={seg[4]} />;
@@ -156,6 +180,7 @@ function Pages() {
   if (path === "/admin/ardva" && can("settings.manage")) return <Arrangements />;
   if (path === "/admin/departments") return <Departments />;
   if (path === "/admin/settings" && can("settings.manage")) return <SecuritySettings />;
+  if (path === "/admin/branding" && can("settings.manage")) return <BrandingPage />;
   if (path === "/admin/modules" && can("modules.manage")) return <ModuleSwitches />;
   if (path === "/admin/numbering" && can("numbering.manage")) return <NumberingPage />;
   if (path === "/admin/support" && can("support.grant")) return <SupportAccess />;
@@ -165,13 +190,18 @@ function Pages() {
   if (path === "/profile/company-account") return <CompanyAccount justLinked={full.includes("linked=1")} />;
   if (path === "/profile/password") return <ChangePassword forced={false} onStage={() => window.history.back()} />;
   const docsOn = me.modules.some((m) => m.code === "documents");
+  // Without the right to read documents the server refuses every register: say so, and do not ask it.
+  const readers = ["", "logbooks", "templates", "coverage", "reviews", "copies", "index", "forms"];
+  if (docsOn && !can("docs.read") && seg[1] === "modules" && seg[2] === "documents" && readers.includes(seg[3] ?? "")) return <ModulePending code="documents" />;
   if (docsOn && path === "/modules/documents") return <Documents />;
   if (docsOn && path === "/modules/documents/logbooks") return <Logbooks />;
   if (docsOn && path === "/modules/documents/templates") return <LogbookTemplates />;
   if (docsOn) {
-    const lists: Record<string, () => React.ReactNode> = { coverage: Coverage, reviews: PeriodicReviews, copies: CopyRegister, index: MasterIndex, specimens: Specimens, layouts: DocTemplates, forms: StandardForms, requests: LogbookRequests, scans: PagesSetAside, "format-reviews": FormatReviews };
+    const lists: Record<string, () => React.ReactNode> = { coverage: Coverage, departments: SopDepartments, references: SopReferences, reviews: PeriodicReviews, copies: CopyRegister, index: MasterIndex, specimens: Specimens, layouts: DocTemplates, forms: StandardForms, requests: LogbookRequests, scans: PagesSetAside, "format-reviews": FormatReviews };
     const List = seg[1] === "modules" && seg[2] === "documents" && !seg[4] ? lists[seg[3]] : undefined;
     if (List) return <List key={path} />;
+    if (path.startsWith("/modules/documents/references/")) return <SopReferencePage key={path} code={decodeURIComponent(seg[4])} />;
+    if (path.startsWith("/modules/documents/impacts/") && seg[4]) return <SopImpactPage key={path} id={seg[4]} />;
     if (seg[1] === "index-reviews" && seg[2]) return <IndexReviewPage key={path} id={seg[2]} />;
     if (seg[1] === "logbook-formats" && seg[2]) return <FormatPage key={full} id={seg[2]} />;
     if (seg[1] === "logbook-adaptations" && seg[2]) return <AdaptationReview key={path} id={seg[2]} />;
@@ -204,7 +234,7 @@ function Pages() {
     if (path === "/modules/warehouse/stock") return <StockRegister />;
     if (path === "/modules/warehouse/trace") return <Traceability key={full} />;
     if (path === "/modules/warehouse/reports") return <WarehouseReports />;
-    if (path === "/modules/warehouse/scan") return <ScanCode />;
+    if (path === "/modules/warehouse/scan") return <ScanPage />;
     if (path === "/modules/warehouse/procedures") return <ProceduresAndSettings />;
   }
   if (path.startsWith("/modules/engineering") && me.modules.some((m) => m.code === "engineering")) {
@@ -215,7 +245,7 @@ function Pages() {
       if (path === "/modules/engineering/board") return <WorkBoard />;
       if (path === "/modules/engineering/utilities") return <Utilities />;
       if (path === "/modules/engineering/reports") return <EngineeringReports />;
-      if (path === "/modules/engineering/scan") return <EngineeringScan />;
+      if (path === "/modules/engineering/scan") return <ScanPage />;
       if (path === "/modules/engineering/procedures") return <EngineeringProcedures />;
     }
   }
@@ -258,7 +288,7 @@ function Pages() {
   if (trainingOn && path === "/modules/training/visitors" && can("visitors.manage")) return <Visitors />;
   if (trainingOn && path.startsWith("/training/")) return <TrainingAssignment key={path} id={path.split("/")[2]} />;
   if (path.startsWith("/modules/")) return <ModulePending code={path.split("/")[2]} />;
-  return <Empty title="Page not found">This page does not exist or you do not have permission to see it. <Link to="/">Go home</Link></Empty>;
+  return <><PageHeader title="Page not found" /><Empty title="There is nothing to show at this address">This page does not exist or you do not have permission to see it. <Link to="/">Go home</Link></Empty></>;
 }
 
 function ModulePending({ code }: { code: string }) {

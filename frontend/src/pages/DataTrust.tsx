@@ -63,7 +63,7 @@ function SourceList() {
   return <>
     {notice && <Banner tone="success">{notice}</Banner>}
     <p className="hint fresh">The figures are worked out from these records each time a page opens. "Last change" is the last entry in the audit trail for the tables a KPI reads.</p>
-    <DataTable<SourceRow> label="Sources of data" rows={r.data.sources} rowKey={(s) => s.source} columns={[
+    <DataTable<SourceRow> label="Sources of data" find={(s) => [s.name, s.owner, s.note, STATE[s.state][0]]} rows={r.data.sources} rowKey={(s) => s.source} columns={[
       { key: "name", label: "Source", className: "col-title", sort: (s) => s.name, cell: (s) => <><Link to={s.link}>{s.name}</Link>{s.note && <div className="hint">{s.note}</div>}
         <details><summary>{s.kpis.length} {s.kpis.length === 1 ? "KPI" : "KPIs"}, {s.tables.length} {s.tables.length === 1 ? "table" : "tables"}</summary><p><Kpis ids={s.kpis} names={r.data!.names} /></p><ul className="plain">{s.tables.map((t) => <li key={t.name}><code>{t.name}</code> <span className="hint">{t.last_change ? formatDateTime(t.last_change, tz) : "no change recorded"}</span></li>)}</ul></details></> },
       { key: "last", label: "Last change", sort: (s) => s.last_change, cell: (s) => (s.last_change ? formatDateTime(s.last_change, tz) : <span className="hint">None</span>) },

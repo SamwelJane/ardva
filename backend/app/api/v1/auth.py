@@ -54,6 +54,7 @@ def me(request: Request, svc: Services = Depends(services)):
             "modules": db.all("enabled_modules") if st.stage == "done" else [],
             "session_idle_minutes": settings["session_idle_minutes"],
             "signature_needs_code": settings["signature_second_factor"],
+            "branding": svc.branding.theme(db) if st.stage == "done" else None,
         }
 
 

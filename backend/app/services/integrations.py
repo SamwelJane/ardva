@@ -140,7 +140,7 @@ class IntegrationService:
     # ---- delivery (the worker) ----------------------------------------------------------------------------
     def deliver(self, db: Db, sender: Sender, limit: int = 100) -> dict:
         done = {"sent": 0, "retry": 0, "dead": 0}
-        company = db.scalar("company_name") or "Ad Solutions"
+        company = db.scalar("company_name") or "Ardva Solutions"
         for m in db.all("outbox_due", limit=limit):
             payload = m["payload"] if isinstance(m["payload"], dict) else {}
             try:

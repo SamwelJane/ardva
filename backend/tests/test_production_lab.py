@@ -424,3 +424,16 @@ def test_14_prints_files_and_the_audit_trail(w):
     ask(w, w.op, "attach", "batches", w.batch["id"], f, "Printout of the press")
     refused("record_locked", ask, w, w.op, "attach", "batches", w.good["id"], f, "Too late for this")
     assert [x["title"] for x in get(w, "batches", w.batch["id"])["children"]["files"]] == ["Printout of the press"]
+
+
+def test_15_tracing_shows_equipment_and_tests_to_who_may_read_them(w):
+    everything, _ = person(w, "tracer.one", "Tracer One", ["production_manager", "engineering_planner", "warehouse_operator"])
+    with w.auth.request(everything) as (db, st):
+        t = w.wh.trace(db, st.principal, w.batch["number"])
+        tested = w.wh.trace(db, st.principal, w.good["number"])
+    used = {(e["number"], word.strip()) for e in t["equipment"] for word in e["used_for"].split(",")}
+    assert ("BAL-1", "dispensing") in used and all(e["batch"] == w.batch["number"] and e["first_at"] <= e["last_at"] for e in t["equipment"]), t["equipment"]
+    assert w.good["number"] in {s["source_ref"] for s in tested["samples"]} and not {"equipment", "tests"} & set(t["left_out"])
+    with w.auth.request(w.store) as (db, st):
+        t = w.wh.trace(db, st.principal, w.batch["number"])
+    assert t["equipment"] == [] and t["samples"] == [] and {"equipment", "tests"} <= set(t["left_out"]), "not shown, and said so"

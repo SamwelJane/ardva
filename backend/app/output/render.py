@@ -224,7 +224,7 @@ def version_pdf(*, layout: Layout, version: dict[str, Any], signatures: Sequence
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=26 * mm,
                             bottomMargin=24 * mm, title=f"{version['number']} v{version['version_no']} {version['title']}",
-                            author=layout.display_name, subject=status.label, creator="Ad Solutions",
+                            author=layout.display_name, subject=status.label, creator="Ardva Solutions",
                             initialFontName=FONT)
     story: list = [Paragraph(escape(version["title"]), styles["title"])]
     if layout.address:
@@ -279,7 +279,7 @@ def certificate_pdf(*, layout: Layout, trainee: str, assignment: dict[str, Any],
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=25 * mm, rightMargin=25 * mm, topMargin=30 * mm,
                             bottomMargin=25 * mm, title=f"Training record {assignment['number']} {trainee}",
-                            author=layout.display_name, creator="Ad Solutions", initialFontName=FONT)
+                            author=layout.display_name, creator="Ardva Solutions", initialFontName=FONT)
     local = printed_at.astimezone(ZoneInfo(layout.time_zone))
     sig_line = manifestation(meaning="trained", signer_name=signature["signer_name"],
                              signer_username=signature["signer_username"], signed_at=signature["signed_at"],
@@ -345,7 +345,7 @@ def report_pdf(*, layout: Layout, report: dict[str, Any], content: dict[str, Any
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=26 * mm, bottomMargin=24 * mm,
                             title=f"{report['number']} {report['title']}", author=layout.display_name, subject=copy.label,
-                            creator="Ad Solutions", initialFontName=FONT)
+                            creator="Ardva Solutions", initialFontName=FONT)
     small = styles["small"]
     grid = [("FONTNAME", (0, 0), (-1, -1), FONT), ("FONTSIZE", (0, 0), (-1, -1), 7.5), ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#999999")),
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEEEEE")), ("VALIGN", (0, 0), (-1, -1), "TOP")]
@@ -414,7 +414,7 @@ def validation_report_pdf(*, layout: Layout, protocol: dict[str, Any], scripts: 
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=26 * mm, bottomMargin=24 * mm,
                             title=f"{protocol['number']} {protocol['title']}", author=layout.display_name, subject=copy.label,
-                            creator="Ad Solutions", initialFontName=FONT)
+                            creator="Ardva Solutions", initialFontName=FONT)
     grid = [("FONTNAME", (0, 0), (-1, -1), FONT), ("FONTSIZE", (0, 0), (-1, -1), 7.5), ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#999999")),
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEEEEE")), ("VALIGN", (0, 0), (-1, -1), "TOP")]
 

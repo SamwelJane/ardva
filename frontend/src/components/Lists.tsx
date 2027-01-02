@@ -5,6 +5,13 @@ import { Button, Checkbox } from "./ui";
 
 export const moved = <T,>(a: T[], from: number, to: number) => { const b = [...a]; const [x] = b.splice(from, 1); b.splice(to, 0, x); return b; };
 
+/** A list of words in a table cell: the first few, and the rest when asked for. */
+export function Some({ words, most = 3 }: { words: string[]; most?: number }) {
+  if (words.length === 0) return <>—</>;
+  if (words.length <= most + 1) return <>{words.join(", ")}</>;
+  return <details className="some"><summary><span>{words.slice(0, most).join(", ")}</span> <span className="some-more">and {words.length - most} more</span></summary>{words.slice(most).join(", ")}</details>;
+}
+
 export function Rows<T>({ rows, onChange, make, add, name, children, max = 60, min = 0 }: { rows: T[]; onChange: (r: T[]) => void; make: () => T; add: string; name: (r: T, i: number) => string; children: (r: T, set: (p: Partial<T>) => void, i: number) => React.ReactNode; max?: number; min?: number }) {
   return <div className="edit-rows">{rows.map((r, i) => <fieldset key={i} className="edit-row"><legend>{name(r, i)}</legend>
       <div className="edit-row-tools"><button type="button" className="icon-btn" aria-label={`Move ${name(r, i)} up`} disabled={i === 0} onClick={() => onChange(moved(rows, i, i - 1))}><Icon name="up" size={16} /></button>

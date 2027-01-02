@@ -5,10 +5,10 @@ A forecast is always named as one, with what it is worked out from; everything e
 from __future__ import annotations
 
 import datetime as dt
-import re
 from typing import Any
 
 from app.db.base import Db
+from app.domain import gs1
 from app.domain.errors import Invalid, NotFound
 from app.domain.policy import Principal, can, require
 from app.output.labels import lot_label
@@ -54,22 +54,11 @@ def texts(values: Any) -> str:
 
 def read_code(text: str) -> dict[str, str]:
     """What a scanned code says: a GS1 code with its parts, or a number. Brackets and the FNC1 separator are both understood."""
-    raw = text.strip()
-    code = re.sub(r"\((\d\d)\)", lambda m: "\x1d" + m[1], raw).lstrip("\x1d]").removeprefix("d2").lstrip("\x1d")
-    if not re.match(r"01\d{14}", code):
-        return {"number": raw.upper()}
-    out, rest = {"gtin": code[2:16]}, code[16:]
-    names = {"17": "expiry", "10": "batch", "21": "serial", "11": "made"}
-    while rest := rest.lstrip("\x1d"):
-        ai, rest = rest[:2], rest[2:]
-        if ai not in names:
-            break
-        if ai in ("17", "11"):
-            out[names[ai]], rest = rest[:6], rest[6:]
-        else:
-            part, _, rest = rest.partition("\x1d")
-            out[names[ai]] = part
-    return out
+    r = gs1.read(text)
+    if "01" not in r.parts or r.number:
+        return {"number": text.strip().upper()}
+    names = {"01": "gtin", "17": "expiry", "10": "batch", "21": "serial", "11": "made"}
+    return {names[ai]: v for ai, v in r.parts.items() if ai in names}
 
 
 class InsightMixin(TradeMixin):
@@ -183,8 +172,13 @@ class InsightMixin(TradeMixin):
         if db.scalar("module_enabled", code="quality") and can(p, "quality.read") and rows:
             refs = {r["number"] for r in rows} | {r["supplier_lot"] for r in rows if r["supplier_lot"]} | batches
             quality = db.all("lot_quality_records", refs=texts(refs))
+        # Equipment and tests belong to other modules: shown to who may read them, and it is said when they are left out.
+        makes = bool(db.scalar("module_enabled", code="production")) and can(p, "production.read")
+        sees = makes and bool(db.scalar("module_enabled", code="engineering")) and can(p, "eng.read")
         return {"ref": number, "found": bool(rows or batches), "start": sorted(str(i) for i in start), "lots": rows, "uses": list(uses.values()), "batches": sorted(batches),
-                "shipments": shipments, "quality": quality, "cut_short": len(lots) >= TRACE_LIMIT}
+                "shipments": shipments, "quality": quality, "equipment": db.all("trace_equipment", batches=texts(batches)) if sees and batches else [],
+                "samples": db.all("trace_samples", refs=texts({r["number"] for r in rows} | batches)) if makes and (rows or batches) else [],
+                "left_out": [name for name, ok in (("equipment", sees), ("tests", makes), ("quality records", can(p, "quality.read"))) if not ok], "cut_short": len(lots) >= TRACE_LIMIT}
 
     # ---- scanning -------------------------------------------------------------------------------------------------------
     def scan(self, db: Db, p: Principal, text: str) -> dict:

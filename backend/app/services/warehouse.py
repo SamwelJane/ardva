@@ -505,7 +505,7 @@ class WarehouseService(InsightMixin):
                           record_id=rec["id"], serial=serial, reason=data["reason"].strip(), user_id=p.user_id)
 
     def verify(self, db: Db, p: Principal, gtin: str, serial: str) -> dict:
-        """What a pack's GTIN and serial number say: genuine and suppliable, or why not."""
+        """What the records say of a pack's GTIN and serial number. A number can be copied, so this never proves that a pack is genuine."""
         require_module(db, self.MODULE)
         require(p, self.READ)
         if not gtin_ok(gtin):
@@ -518,10 +518,12 @@ class WarehouseService(InsightMixin):
             problems.append("the pack was decommissioned")
         if row["lot_status"] in ("blocked", "rejected"):
             problems.append(f"lot {row['lot_number']} is {row['lot_status']}")
+        elif row["lot_status"] == "quarantine":
+            problems.append(f"lot {row['lot_number']} is not released")
         if row["expired"]:
             problems.append("the pack is past its expiry date")
         return {"found": True, **row, "verdict": "do_not_supply" if problems else "ok",
-                "message": ("Do not supply: " + "; ".join(problems) + ".") if problems else "Genuine and suppliable."}
+                "message": ("Do not supply: " + "; ".join(problems) + ".") if problems else "The pack is in the records, and nothing in them speaks against supplying it. A code can be copied: this does not prove that the pack is genuine."}
 
     # ---- Waiting for you ------------------------------------------------------------------------
     def tasks(self, db: Db, p: Principal) -> dict[str, list[dict]]:

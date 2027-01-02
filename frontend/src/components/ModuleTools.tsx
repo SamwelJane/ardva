@@ -1,5 +1,5 @@
-// Pages that more than one module has, each over its own part of the API: reports with their file, finding a record by a
-// scanned code, and the controlled procedures for the work of the module.
+// Pages that more than one module has, each over its own part of the API: reports with their file, and the
+// controlled procedures for the work of the module.
 import { useState } from "react";
 import type React from "react";
 import { ApiError, api } from "../api/client";
@@ -67,36 +67,6 @@ export function ReportsPage({ apiBase, first, title = "Reports and forecasts", h
         <div className="card-head"><h2>{r.title}</h2><Chip tone={BASIS[r.basis][1]}>{BASIS[r.basis][0]}</Chip></div>
         {r.basis === "forecast" ? <Banner tone="warning">{r.basis_text}</Banner> : <p className="hint">{r.basis_text}{r.date_from && r.date_to ? ` ${formatDate(r.date_from)} to ${formatDate(r.date_to)}.` : ""}</p>}
         {r.rows.length === 0 ? <p>Nothing to report.</p> : <DataTable label={r.title} rows={r.rows} rowKey={(x) => String(r.rows.indexOf(x))} columns={columns} />}</section>}
-    </>
-  );
-}
-
-// ---- scanning -------------------------------------------------------------------------------------------------------------------------
-type Scan = { read: Record<string, string> | string; found: { kind: string; id: string; number: string; title?: string }[]; pack?: { verdict: string; message: string } | null };
-const PARTS: Record<string, string> = { gtin: "GTIN", expiry: "Expiry", batch: "Batch", serial: "Serial number", made: "Made", number: "Number" };
-
-export function ScanPage({ apiBase, intro, actions }: { apiBase: string; intro: string; actions?: (found: Scan["found"][number]) => React.ReactNode }) {
-  const [code, setCode] = useState("");
-  const [out, setOut] = useState<Scan | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const read = async () => {
-    setError(null); setOut(null);
-    try { setOut(await api.get<Scan>(`${apiBase}/scan?code=${encodeURIComponent(code)}`)); setCode(""); } catch (e) { setError(e as ApiError); }
-  };
-  return (
-    <>
-      <PageHeader title="Scan a code" intro={intro} />
-      <section className="card">
-        <form className="inline-form" onSubmit={(e) => { e.preventDefault(); if (code.trim().length > 1) void read(); }}>
-          <TextField label="Code" value={code} onChange={setCode} maxLength={200} autoFocus autoComplete="off" />
-          <Button variant="primary" type="submit" disabled={code.trim().length < 2}>Find</Button></form>
-        <ErrorBanner error={error} />
-        {out && <div role="status">
-          <dl className="facts">{Object.entries(typeof out.read === "string" ? { number: out.read } : out.read).flatMap(([k, v]) => [<dt key={k}>{PARTS[k] ?? k}</dt>, <dd key={`${k}-v`}>{v}</dd>])}</dl>
-          {out.pack && <Banner tone={out.pack.verdict === "ok" ? "success" : "danger"}>{out.pack.message}</Banner>}
-          {out.found.length === 0 ? <p>No record has this number.</p>
-            : <ul className="plain link-row">{out.found.map((f) => <li key={`${f.kind}-${f.id}`}>{RECORD_KINDS[f.kind]?.label ?? w(f.kind)} {openRecord(f.kind, f.id, f.number)}{f.title && ` ${f.title}`}{actions?.(f)}</li>)}</ul>}</div>}
-      </section>
     </>
   );
 }

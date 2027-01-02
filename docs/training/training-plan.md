@@ -19,6 +19,6 @@ company while the trainer watches.
 | Managers | Dashboard viewer, KPI owner, report author/reviewer/approver | Dashboards and reports | 1.5 h | Open a KPI's records; prepare and sign RPT-512 |
 | Validation | Validation lead, validation tester | Validation | 2 h | Prepare a PQ from a template; execute a script; raise a test deviation |
 
-Records: each trainee signs read and understood on the client's SOP for the use of Ad Solutions in its own
+Records: each trainee signs read and understood on the client's SOP for the use of Ardva Solutions in its own
 Training module, with an assessment where the SOP asks for one. Accounts in the production company are given
 only to people whose training is recorded.

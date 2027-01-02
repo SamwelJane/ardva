@@ -10,21 +10,16 @@ Generated from the routes by `python -m app.api.listing ../docs/api.md` (from `b
 - An `input` with `row_version` is refused with 409 when somebody else changed the record in the meantime.
 - On a development installation the full schema is at `/api/openapi.json`. In production it is switched off (SEC-005).
 
-427 operations.
+465 operations.
 
 ## SOP management
 
 | Operation | Input (`?` may be left out) |
 | --- | --- |
-| `GET /api/v1/sop/catalogue` |  |
 | `GET /api/v1/sop/copies` | query document_id?, query open_only? |
 | `POST /api/v1/sop/copies/{copy_id}/{step}` | row_version, reason? |
 | `GET /api/v1/sop/copy-requests` | query document_id?, query open_only? |
 | `POST /api/v1/sop/copy-requests/{request_id}/decide` | decision, note?, holder?, row_version |
-| `GET /api/v1/sop/coverage` | query state?, query department_id?, query site_id?, query search? |
-| `POST /api/v1/sop/coverage` | code, title, area?, basis?, site_id?, department_id?, site_wide?, owner_id?, target_date? |
-| `POST /api/v1/sop/coverage/adopt` | codes?, operations?, site_id? |
-| `PATCH /api/v1/sop/coverage/{requirement_id}` | title, department_id?, site_wide?, owner_id?, target_date?, applicable?, not_applicable_reason?, document_id?, row_version, reason |
 | `GET /api/v1/sop/documents/{document_id}/access` |  |
 | `PATCH /api/v1/sop/documents/{document_id}/access` | restricted, site_wide, site_id?, row_version, reason |
 | `POST /api/v1/sop/documents/{document_id}/access` | kind, target, reason |
@@ -55,6 +50,31 @@ Generated from the routes by `python -m app.api.listing ../docs/api.md` (from `b
 | `PATCH /api/v1/sop/versions/{version_id}/annexures/{annexure_id}` | title, kind, body?, file_id?, form_code?, template_code?, row_version |
 | `POST /api/v1/sop/versions/{version_id}/preview` | title?, content |
 
+## SOP register
+
+| Operation | Input (`?` may be left out) |
+| --- | --- |
+| `GET /api/v1/sop/catalogue` |  |
+| `GET /api/v1/sop/coverage` |  |
+| `POST /api/v1/sop/coverage` | code, title, area?, basis?, site_id?, department_id?, site_wide?, owner_id?, target_date?, reference_codes? |
+| `POST /api/v1/sop/coverage/adopt` | codes?, operations?, site_id?, signature? |
+| `GET /api/v1/sop/coverage/export` |  |
+| `GET /api/v1/sop/coverage/{requirement_id}` |  |
+| `PATCH /api/v1/sop/coverage/{requirement_id}` | title, department_id?, site_wide?, owner_id?, target_date?, reference_codes?, row_version, reason |
+| `POST /api/v1/sop/coverage/{requirement_id}/decisions` | kind, document_id?, reason, signature |
+| `POST /api/v1/sop/decisions/{decision_id}/end` | reason, row_version, signature |
+| `GET /api/v1/sop/department-sops` |  |
+| `GET /api/v1/sop/documents/{document_id}/context` |  |
+| `POST /api/v1/sop/documents/{document_id}/events` | number, note |
+| `POST /api/v1/sop/documents/{document_id}/events/{link_id}/end` | reason |
+| `GET /api/v1/sop/impacts/{impact_id}` |  |
+| `POST /api/v1/sop/impacts/{impact_id}/change` | item_ids, number?, proposal? |
+| `POST /api/v1/sop/impacts/{impact_id}/close` | conclusion, row_version, signature |
+| `POST /api/v1/sop/impacts/{impact_id}/decide` | items, decision, rationale |
+| `GET /api/v1/sop/references` |  |
+| `GET /api/v1/sop/references/{code}` |  |
+| `POST /api/v1/sop/references/{code}/checks` | status, version_label?, published_on?, effective_on?, source_url, note |
+
 ## Administration
 
 | Operation | Input (`?` may be left out) |
@@ -62,6 +82,8 @@ Generated from the routes by `python -m app.api.listing ../docs/api.md` (from `b
 | `GET /api/v1/audit` | query table_name?, query record_id?, query user_id?, query action?, query date_from?, query date_to?, query before_id?, query limit? |
 | `GET /api/v1/audit/export` | query format?, query date_from?, query date_to? |
 | `POST /api/v1/audit/verify` |  |
+| `GET /api/v1/branding` |  |
+| `PUT /api/v1/branding` | primary_colour?, secondary_colour?, accent_colour?, font?, logo_file_id?, icon_file_id?, row_version, reason |
 | `GET /api/v1/departments` |  |
 | `POST /api/v1/departments` | code, name, site_id? |
 | `PATCH /api/v1/departments/{department_id}` | name, site_id?, active?, row_version, reason |
@@ -137,6 +159,31 @@ Generated from the routes by `python -m app.api.listing ../docs/api.md` (from `b
 | `POST /api/v1/auth/password` | current_password, new_password |
 | `POST /api/v1/auth/sign-in` | company_code, username, password |
 | `POST /api/v1/auth/sign-out` |  |
+
+## Codes
+
+| Operation | Input (`?` may be left out) |
+| --- | --- |
+| `GET /api/v1/codes` | query kind?, query status?, query q?, query record_id? |
+| `GET /api/v1/codes/candidates` | query kind, query q?, query without? |
+| `GET /api/v1/codes/catalogue` |  |
+| `POST /api/v1/codes/generate` | kind, symbology, record_ids, public? |
+| `POST /api/v1/codes/labels` | code_ids, template_id?, layout?, format?, copies?, sheet?, reason?, serial_count?, serials? |
+| `GET /api/v1/codes/overview` |  |
+| `POST /api/v1/codes/preview` | kind, record_id, symbology, template_id?, layout? |
+| `GET /api/v1/codes/prints` |  |
+| `POST /api/v1/codes/scan` | code, method? |
+| `GET /api/v1/codes/scans` | query mine?, query outcome? |
+| `GET /api/v1/codes/settings` |  |
+| `PUT /api/v1/codes/settings` | public_enabled, public_note?, public_contact?, row_version?, reason |
+| `GET /api/v1/codes/templates` |  |
+| `POST /api/v1/codes/templates` | name, kind, width_mm, height_mm, dpi?, symbology, fields?, show_company?, show_logo?, active?, row_version?, reason |
+| `PUT /api/v1/codes/templates/{template_id}` | name, kind, width_mm, height_mm, dpi?, symbology, fields?, show_company?, show_logo?, active?, row_version?, reason |
+| `GET /api/v1/codes/{code_id}` |  |
+| `GET /api/v1/codes/{code_id}/image.{form}` |  |
+| `POST /api/v1/codes/{code_id}/public` | public, row_version, reason |
+| `POST /api/v1/codes/{code_id}/replace` | row_version, reason |
+| `POST /api/v1/codes/{code_id}/status` | status, row_version, reason |
 
 ## Company configuration
 
@@ -425,6 +472,12 @@ Generated from the routes by `python -m app.api.listing ../docs/api.md` (from `b
 | `POST /api/v1/production/{kind}/{record_id}/attachments` | file_id, title |
 | `GET /api/v1/production/{kind}/{record_id}/label` |  |
 | `POST /api/v1/production/{kind}/{record_id}/{action}` |  |
+
+## Public codes
+
+| Operation | Input (`?` may be left out) |
+| --- | --- |
+| `GET /api/v1/public/code` | query text |
 
 ## Quality
 

@@ -2,12 +2,14 @@
 // time, breadcrumbs, the page, and the idle-session warning. Each switched-on module is a group of its own, in the
 // order of the design (document management first, training and personnel last), with its screens under the headings of
 // its sub-modules; the foundation's own screens sit under Administration and Audit trail.
+import { PlatformLogo } from "./Brand";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, pathOnly, useRouter } from "../lib/router";
 import { useCan, useSession } from "../lib/session";
 import { dueText } from "../lib/dates";
 import { menuFor, placeOf, subTitle, type NavModule } from "../lib/modules";
 import { useTasks, type Task } from "../lib/tasks";
+import { picture } from "../lib/theme";
 import { Icon, type IconName } from "./icons";
 import { QuickFind } from "./QuickFind";
 import { Banner, PageInfoContext, type Crumb, type PageInfo } from "./ui";
@@ -50,6 +52,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                        Object.fromEntries(me.modules.map((m) => [m.code, m.name])));
   const groups: Group[] = [
     ...menu.map(asGroup),
+    // Codes stand for records of every module, so they are not part of one. Anybody may scan.
+    { id: "codes", label: "Codes and labels", icon: "codes" as IconName, items: [
+      { to: "/scan", label: "Scan a code" }, { to: "/codes", label: "Overview", permission: "code.read" }, { to: "/codes/make", label: "Make codes", permission: "code.generate" },
+      { to: "/codes/register", label: "Register of codes", permission: "code.read" }, { to: "/codes/prints", label: "Labels made", permission: "code.read" }, { to: "/codes/scans", label: "Scans" },
+      { to: "/codes/templates", label: "Label templates", permission: ["code.settings", "code.generate"] }, { to: "/codes/settings", label: "What the public sees", permission: ["code.settings", "code.read"] }].filter((i) => allowed(i, can)) },
     {
       id: "admin", label: "Administration", icon: "admin" as IconName, items: [
         { to: "/admin/people", label: "People", permission: "users.read" },
@@ -60,6 +67,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         { to: "/admin/deputies", label: "Deputies" },
         { to: "/admin/denials", label: "Refused attempts", permission: "audit.read" },
         { to: "/admin/ardva", label: "Arrangements with Ardva", permission: "settings.manage" },
+        { to: "/admin/branding", label: "Branding", permission: "settings.manage" },
         { to: "/admin/settings", label: "Security settings", permission: "settings.manage" },
         { to: "/admin/sso", label: "Single sign-on", permission: "settings.manage" },
         { to: "/admin/modules", label: "Module switches", permission: "modules.manage" },
@@ -85,7 +93,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     if (first.current) { first.current = false; return; }
     main.current?.focus({ preventScroll: true });
   }, [path]);
-  useEffect(() => { document.title = info?.title ? `${info.title} · Ad Solutions` : "Ad Solutions"; }, [info]);
+  useEffect(() => { document.title = info?.title ? `${info.title} · Ardva Solutions` : "Ardva Solutions"; }, [info]);
   const tell = useCallback((i: PageInfo | null) => setInfo(i), []);
   const [folded, setFolded] = useState(readFolded);
   const fold = (label: string) => { const next = folded.includes(label) ? folded.filter((x) => x !== label) : [...folded, label]; setFolded(next); try { window.localStorage.setItem(FOLDED, JSON.stringify(next)); } catch { /* not kept */ } };
@@ -100,11 +108,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="topbar">
         <button className="icon-btn menu-btn" aria-label="Menu" aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((v) => !v)}><Icon name={menuOpen ? "close" : "menu"} /></button>
-        <Link to="/" className="brand"><span className="brand-mark small" aria-hidden="true">A</span> <span className="brand-text">Ad Solutions</span></Link>
+        <Link to="/" className="brand">{me.branding?.logo_file_id
+          ? <><img className="brand-logo" src={picture(me.branding.logo_file_id)} alt="" /><span className="sr-only">Ardva Solutions, home</span></>
+          : <PlatformLogo alt="Ardva Solutions, home" />}</Link>
         <span className="company">{me.tenant.name}{me.tenant.is_demo && <span className="chip chip-info">Demo data</span>}</span>
         <span className="spacer" />
         <div className={`find-slot${finding ? " open" : ""}`}><QuickFind menu={menu} onDone={() => setFinding(false)} focus={finding} /></div>
         <button className="tb-btn find-btn" aria-label="Find a document, record or screen" aria-expanded={finding} onClick={() => setFinding((v) => !v)}><Icon name="search" /></button>
+        <Link to="/scan" className="tb-btn scan-btn" title="Scan a code" aria-label="Scan a code"><Icon name="codes" /></Link>
         <Reminders />
         <Link to="/tasks" className="tb-btn tasks-btn" title="My tasks" aria-label={`My tasks: ${tasks.length}`}><Icon name="tasks" />{tasks.length > 0 && <Count n={tasks.length} />}</Link>
         <Link to="/help" className="tb-btn help-btn" title="Help" aria-label="Help"><Icon name="help" /></Link>

@@ -9,7 +9,7 @@ import { Banner, Button, Dialog, ErrorBanner, TextArea, TextField } from "./ui";
 export type SignatureInput = { reason: string; signature: { password: string; code?: string } };
 
 export function SignatureDialog({ open, title, meaning, summary, signerName, needsCode, onSign, onClose,
-  reasonRequired = true, reasonLabel = "Reason", askReason = true, children }: {
+  reasonRequired = true, reasonLabel = "Reason", askReason = true, blocked, children }: {
   open: boolean;
   title: string;
   meaning: string;
@@ -21,6 +21,8 @@ export function SignatureDialog({ open, title, meaning, summary, signerName, nee
   reasonRequired?: boolean;
   reasonLabel?: string;
   askReason?: boolean;  // false where the record has its own fields for it, so that nothing typed here is lost
+  /** something in the dialog still has to be chosen */
+  blocked?: boolean;
   children?: React.ReactNode;
 }) {
   const [reason, setReason] = useState("");
@@ -49,7 +51,7 @@ export function SignatureDialog({ open, title, meaning, summary, signerName, nee
     }
   };
 
-  const ready = (!reasonRequired || reason.trim().length >= 3) && password.length > 0 && (!needsCode || /^\d{6}$/.test(code));
+  const ready = !blocked && (!reasonRequired || reason.trim().length >= 3) && password.length > 0 && (!needsCode || /^\d{6}$/.test(code));
 
   return (
     <Dialog open={open} title={title} onClose={close} footer={

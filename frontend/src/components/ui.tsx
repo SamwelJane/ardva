@@ -87,8 +87,9 @@ export function Checkbox({ label, checked, onChange, hint }:
   );
 }
 
-export function Dialog({ open, title, onClose, children, footer, wide }:
-  { open: boolean; title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
+export function Dialog({ open, title, onClose, children, footer, wide, side }:
+  { open: boolean; title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean;
+    /** a record beside its list, along the right edge */ side?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   // Something was typed here: Escape and the cross ask before it is thrown away. A password is not work to lose.
@@ -116,7 +117,7 @@ export function Dialog({ open, title, onClose, children, footer, wide }:
   // signature). Only a dialog that should still be open was closed by the user (Escape).
   const closedByUser = () => { if (open && !ref.current?.open) onClose(); };
   return (
-    <dialog ref={ref} className={`dialog${wide ? " dialog-wide" : ""}`} onClose={closedByUser} aria-labelledby={heading}
+    <dialog ref={ref} className={`dialog${wide ? " dialog-wide" : ""}${side ? " dialog-side" : ""}`} onClose={closedByUser} aria-labelledby={heading}
             onCancel={(e) => { if (typed && e.target === e.currentTarget) { e.preventDefault(); setAsking(true); } }}>
       {open && (
         <form method="dialog" onSubmit={(e) => e.preventDefault()}

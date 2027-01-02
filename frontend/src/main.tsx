@@ -7,6 +7,9 @@ import "./styles/app.css";
 import "./styles/records.css";
 import "./styles/analytics.css";
 import "./styles/designer.css";
+import "./styles/branding.css";
+import "./styles/codes.css";
+import "./styles/sop.css";
 
 // The Ardva console is a workspace of its own, with its own accounts and session.
 const ardva = /^\/console(\/|$)/.test(window.location.pathname);

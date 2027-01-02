@@ -46,7 +46,7 @@ class _Page:
         self.layout = layout
         self.info = {"company": layout.display_name, "number": number, "version": version, "version_word": version_word, "title": title, "status": copy, "footer_text": layout.footer_text,
                      "effective": None, "printed": f"Printed by {printed_by} on {local:%Y-%m-%d %H:%M} {local.tzname()} from the electronic record, which is the original."}
-        self.meta = {"title": f"{number} {title}", "author": layout.display_name, "subject": copy.label, "creator": "Ad Solutions"}
+        self.meta = {"title": f"{number} {title}", "author": layout.display_name, "subject": copy.label, "creator": "Ardva Solutions"}
         self.story: list = [Paragraph(escape(title), self.styles["title"]), Spacer(1, 4)]
 
     def para(self, text: Any) -> Paragraph:

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ApiError, api } from "../api/client";
 import { DataTable, type Column } from "../components/DataTable";
 import { PanelChart } from "../components/PanelChart";
-import { ProceduresPage, ReportsPage, ScanPage, openRecord as open } from "../components/ModuleTools";
+import { ProceduresPage, ReportsPage, openRecord as open } from "../components/ModuleTools";
 import { useListAddress } from "../components/RecordFilters";
 import { Banner, Button, Checkbox, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
 import { formatDate } from "../lib/dates";
@@ -143,7 +143,22 @@ export function StockRegister() {
 }
 
 // ---- traceability -------------------------------------------------------------------------------------------------------------
-type Trace = { ref: string; found: boolean; start: string[]; lots: Rec[]; uses: Rec[]; batches: string[]; shipments: Rec[]; quality: Rec[]; cut_short: boolean };
+type Trace = { ref: string; found: boolean; start: string[]; lots: Rec[]; uses: Rec[]; batches: string[]; shipments: Rec[]; quality: Rec[]; equipment: Rec[]; samples: Rec[]; left_out: string[]; cut_short: boolean };
+
+/** The way of the goods as the records hold it, from left to right. A step without a record is left empty: nothing is guessed. */
+function Flow({ t, inputs, made }: { t: Trace; inputs: Rec[]; made: Rec[] }) {
+  type Item = { key: string; text: React.ReactNode; note?: string; bad?: boolean; asked?: boolean };
+  const uniq = (items: Item[]) => [...new Map(items.map((i) => [i.key, i])).values()];
+  const lot = (l: Rec): Item => ({ key: String(l.id), text: open("lots", l.id, l.number), note: `${l.material_name}, ${w(l.status)}`, bad: ["rejected", "blocked"].includes(l.status), asked: t.start.includes(String(l.id)) });
+  const steps: [string, Item[]][] = [
+    ["Suppliers", uniq(inputs.filter((l) => l.supplier_name).map((l) => ({ key: l.supplier_name, text: l.supplier_name })))], ["Material lots", inputs.map(lot)],
+    ["Batches", t.batches.map((b) => { const u = t.uses.find((x) => x.batch === b && x.batch_id), l = made.find((x) => x.batch_number === b), id = u?.batch_id ?? l?.batch_id, status = u?.batch_status ?? l?.batch_status;
+      return { key: b, text: id ? open("batches", id, b) : b, note: w(status), bad: status === "rejected", asked: b === t.ref }; })],
+    ["Product lots", made.map(lot)], ["Customers", uniq(t.shipments.map((s) => ({ key: String(s.customer), text: s.customer_id ? open("customers", s.customer_id, s.customer) : s.customer })))]];
+  return <section className="card" aria-label="The way of the goods"><h2>The way of the goods</h2><div className="flow">{steps.map(([name, items]) => <div key={name} className="flow-step"><h3>{name}</h3>
+    {items.length === 0 ? <p className="hint">None recorded</p> : <ul>{items.slice(0, 8).map((i) => <li key={i.key} className={`${i.bad ? "bad" : ""}${i.asked ? " asked" : ""}`}>{i.text}{i.asked && <span className="sr-only"> (asked about)</span>}{i.note && <div className="hint">{i.note}</div>}</li>)}</ul>}
+    {items.length > 8 && <p className="hint">and {items.length - 8} more, listed below</p>}</div>)}</div></section>;
+}
 
 export function Traceability() {
   const address = useListAddress();
@@ -175,6 +190,8 @@ export function Traceability() {
         <section className="figures" aria-label="What was found">
           {[["Material lots", inputs.length], ["Batches", t.batches.length], ["Product lots", made.length], ["Customers reached", new Set(t.shipments.map((s) => s.customer)).size]].map(([label, value]) =>
             <div key={label} className="figure"><span className="figure-label">{label}</span><span className="figure-value">{value}</span></div>)}</section>
+        {t.left_out.length > 0 && <Banner>Not shown, because the module is switched off or you may not read it: {t.left_out.join(", ")}.</Banner>}
+        <Flow t={t} inputs={inputs} made={made} />
         {inputs.length > 0 && <section className="card"><h2>Material received</h2>{lotTable("Material received", inputs)}</section>}
         {t.batches.length > 0 && <section className="card"><h2>Used in batches</h2>
           <DataTable quiet label="Used in batches" rows={t.batches.map((b) => ({ batch: b, uses: t.uses.filter((u) => u.batch === b) }))} rowKey={(r) => r.batch} columns={[
@@ -190,6 +207,12 @@ export function Traceability() {
                 { key: "l", label: "Lot", cell: (s) => open("lots", s.lot_id, s.lot_number) }, { key: "q", label: "Quantity", cell: (s) => `${n(s.quantity)} ${s.unit}` },
                 { key: "d", label: "Dispatch", cell: (s) => <>{open("dispatches", s.dispatch_id, s.dispatch_number)}{s.sales_order && <div className="hint">{s.sales_order}</div>}</> },
                 { key: "w", label: "Shipped", cell: (s) => formatDateTime(s.shipped_at, me.tenant.time_zone) }, { key: "r", label: "Delivered", cell: (s) => (s.delivered_on ? formatDate(s.delivered_on) : "—") }]} />}</section>
+        {t.equipment.length > 0 && <section className="card"><h2>Equipment used</h2>
+          <DataTable quiet label="Equipment used" rows={t.equipment} rowKey={(e) => `${e.batch}-${e.asset_id}`} columns={[{ key: "a", label: "Equipment", cell: (e) => <>{open("assets", e.asset_id, e.number)}<div className="hint">{e.name}</div></> },
+            { key: "b", label: "Batch", cell: (e) => e.batch }, { key: "u", label: "Used for", cell: (e) => w(e.used_for) }, { key: "f", label: "First", cell: (e) => formatDateTime(e.first_at, me.tenant.time_zone) }, { key: "l", label: "Last", cell: (e) => formatDateTime(e.last_at, me.tenant.time_zone) }]} /></section>}
+        {t.samples.length > 0 && <section className="card"><h2>Tests</h2>
+          <DataTable quiet label="Tests" rows={t.samples} rowKey={(s) => String(s.id)} columns={[{ key: "n", label: "Sample", cell: (s) => open("samples", s.id, s.number) }, { key: "r", label: "Of", cell: (s) => s.source_ref },
+            { key: "p", label: "Specification", cell: (s) => s.specification }, { key: "s", label: "Status", cell: (s) => w(s.status) }, { key: "d", label: "Sampled", cell: (s) => formatDateTime(s.sampled_at, me.tenant.time_zone) }]} /></section>}
         {t.quality.length > 0 && <section className="card"><h2>Quality records that name these lots or batches</h2>
           <DataTable quiet label="Quality records" rows={t.quality} rowKey={(q) => `${q.kind}-${q.id}`} columns={[{ key: "n", label: "Record", cell: (q) => open(q.kind, q.id, q.number) },
             { key: "k", label: "Kind", cell: (q) => RECORD_KINDS[q.kind]?.label ?? w(q.kind) }, { key: "t", label: "About", cell: (q) => q.title }, { key: "s", label: "Status", cell: (q) => w(q.status) }]} /></section>}
@@ -200,7 +223,6 @@ export function Traceability() {
 
 // ---- reports, scanning, procedures and settings ---------------------------------------------------------------------------
 export const WarehouseReports = () => <ReportsPage apiBase={API} first="stock" />;
-export const ScanCode = () => <ScanPage apiBase={API} intro="Click in the box and scan with a handheld reader, or type the number. Our labels, delivery and dispatch numbers, supplier lots and GS1 codes on packs are understood." />;
 
 const SUBJECTS: [string, string][] = [["receiving", "Receiving and inspection"], ["storage", "Storage"], ["stocktaking", "Stocktaking"], ["dispensing", "Dispensing and issue"], ["dispatch", "Packing and dispatch"], ["returns", "Returns"]];
 export const ProceduresAndSettings = () => <ProceduresPage apiBase={API} subjects={SUBJECTS} may="location.manage" title="Procedures and settings"

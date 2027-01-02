@@ -1,4 +1,4 @@
-# Running Ad Solutions on your desktop
+# Running Ardva Solutions on your desktop
 
 This runs the whole system on your own computer (Windows, macOS or Linux) with Docker: the database, the API, the
 background worker and the web app. It is for trying the system and demonstrations, not for GMP use.

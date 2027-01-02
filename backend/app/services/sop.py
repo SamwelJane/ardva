@@ -1,7 +1,7 @@
 """SOP management around the document register: who may read a document, its
 annexures, copy requests and receipts, periodic review and its extension, the
-quarterly review of the index, specimen signatures, the coverage register and
-the standard forms. The database checks every rule again."""
+quarterly review of the index, specimen signatures and the standard forms. The
+coverage register is in sop_register.py. The database checks every rule again."""
 
 from __future__ import annotations
 
@@ -23,8 +23,6 @@ from .documents import DocumentService, readable
 
 MODULE = "documents"
 STALE = "The record was changed by someone else, or is already decided. Reload it."
-OPERATIONS = {"sterile": "Sterile manufacture", "cs": "Controlled substances", "serial": "Serialisation"}
-COVERAGE = ("required", "not_created", "draft", "under_review", "awaiting_approval", "approved", "effective", "under_revision", "obsolete", "not_applicable")
 
 
 def add_months(day: dt.date, n: int) -> dt.date:
@@ -445,61 +443,6 @@ class SopService:
         require(p, "docs.manage")
         db.set_reason("Specimen signature compared with the person and confirmed")
         out = self._done(db.scalar("verify_specimen", specimen_id=specimen_id, row_version=row_version))
-        db.set_reason(None)
-        return out
-
-    # ---- coverage --------------------------------------------------------------------------------------------------------------------
-    def coverage(self, db: Db, p: Principal, *, state: str | None = None, department_id: uuid.UUID | None = None, site_id: uuid.UUID | None = None, search: str | None = None) -> dict:
-        require_module(db, MODULE)
-        self._scope(p)
-        rows = db.all("coverage", state=None, department_id=department_id, site_id=site_id, search=(search or "").strip() or None)
-        needed = [r for r in rows if r["coverage"] != "not_applicable"]
-        done = ("effective", "under_revision")
-
-        def tally(items: list[dict]) -> dict:
-            return {"needed": len(items), "effective": sum(r["coverage"] in done for r in items), "late": sum(r["late"] for r in items)}
-
-        def by(key: str, label: str) -> list[dict]:
-            names = sorted({r[key] or label for r in needed})
-            return [{"name": n, **tally([r for r in needed if (r[key] or label) == n])} for n in names]
-
-        return {"rows": [r for r in rows if state is None or r["coverage"] == state], "counts": {k: sum(r["coverage"] == k for r in rows) for k in COVERAGE}, "total": tally(needed),
-                "by_department": by("department_name", "No department yet"), "by_site": by("site_name", "Whole company"), "by_area": by("area", ""), "can_manage": can(p, "docs.manage"),
-                "note": "Counts of documents against your own list. They do not show compliance with GMP: that needs inspection and validation."}
-
-    def catalogue(self, db: Db, p: Principal) -> dict:
-        require_module(db, MODULE)
-        self._scope(p)
-        return {"titles": db.all("catalogue"), "operations": OPERATIONS}
-
-    def adopt(self, db: Db, p: Principal, *, codes: list[str] | None, operations: list[str], site_id: uuid.UUID | None) -> dict:
-        require_module(db, MODULE)
-        require(p, "docs.manage")
-        return {"added": len(db.all("adopt_catalogue", codes=codes, operations=operations, site_id=site_id))}
-
-    def add_requirement(self, db: Db, p: Principal, data: dict) -> dict:
-        require_module(db, MODULE)
-        require(p, "docs.manage")
-        if any(r["code"].lower() == data["code"].strip().lower() and r["site_id"] == data["site_id"] for r in db.all("coverage", state=None, department_id=None, site_id=None, search=data["code"].strip())):
-            raise Conflict("This code is already in the register.", code="duplicate", details={"fields": {"code": "Already used."}})
-        return db.must("add_sop_requirement", **{**data, "code": data["code"].strip(), "title": data["title"].strip()})
-
-    def update_requirement(self, db: Db, p: Principal, requirement_id: uuid.UUID, data: dict) -> dict:
-        require_module(db, MODULE)
-        require(p, "docs.manage")
-        row = db.one("sop_requirement", requirement_id=requirement_id)
-        if row is None:
-            raise NotFound("The requirement was not found.")
-        if data["document_id"] is not None:
-            self._doc(db, p, data["document_id"])
-        if not data["applicable"]:
-            if len((data["not_applicable_reason"] or "").strip()) < 5:
-                raise Invalid("Say why it does not apply to your company.", code="reason_required", details={"fields": {"not_applicable_reason": "Needed."}})
-        else:
-            data["not_applicable_reason"] = None
-        reason = need_reason(data.pop("reason"))
-        db.set_reason(reason)
-        out = self._done(db.scalar("update_sop_requirement", requirement_id=requirement_id, **data))
         db.set_reason(None)
         return out
 

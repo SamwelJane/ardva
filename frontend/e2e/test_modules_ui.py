@@ -69,8 +69,8 @@ def run(viewport, label, shots: Path):
         open_menu()
         heads = [t.strip() for t in nav.locator(".nav-group-head").all_inner_texts()]
         heads = [h.rstrip("▾▸").strip() for h in heads]
-        check(f"{label}: the seven modules in the design's order, then Administration and Audit trail",
-              heads == ORDER + ["Administration", "Audit trail"], str(heads))
+        check(f"{label}: the seven modules in the design's order, then Codes and labels, Administration and Audit trail",
+              heads == ORDER + ["Codes and labels", "Administration", "Audit trail"], str(heads))
         check(f"{label}: the foundation is not listed as a module", "Foundation" not in heads and "Modules" not in heads)
         check(f"{label}: the page's module is the open group",
               nav.get_by_role("button", name="Document management").get_attribute("aria-expanded") == "true")

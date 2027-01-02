@@ -586,7 +586,109 @@ def conversion(w: World) -> None:
     refused(lambda: scan(w, book, 2, Image.new("L", (900, 600), 255)), 409, 422, 400)
 
 
-JOURNEYS = [identity, numbering, template, procedure, logbook, console, sharing, scans, conversion]
+def branding(w: World) -> None:
+    """An administrator gives the company its look; a reader gets it, may not change it, and a red main colour is refused."""
+    admin, reader = w("admin.alpha"), w("frank.odhiambo")
+    token = "n => getComputedStyle(document.documentElement).getPropertyValue(n).trim()"
+    look = {"font": "arial", "logo_file_id": None, "icon_file_id": None, "secondary_colour": None, "accent_colour": None}
+    body = refused(lambda: admin.call("PUT", "/api/v1/branding", {**look, "primary_colour": "#b42318", "row_version": 0, "reason": "Trying a red"}), 400, 422)
+    assert "Too close to the red" in body, body
+    refused(lambda: reader.call("PUT", "/api/v1/branding", {**look, "primary_colour": "#4338ca", "row_version": 0, "reason": "Not mine to do"}))
+    p = admin.go("/admin/branding")
+    p.get_by_role("radio", name="Indigo").check()
+    logo = Image.new("RGB", (240, 64), "#4338ca")
+    p.get_by_label("Logo", exact=True).set_input_files({"name": "logo.png", "mimeType": "image/png", "buffer": png(logo)})
+    expect(p.get_by_role("img", name="Logo chosen")).to_be_visible()
+    admin.reason("Save branding", "Agreed by the management", confirm="Save")
+    expect(p.get_by_text("Branding saved.")).to_be_visible()
+    assert p.evaluate(token, "--brand") == "#4338ca"
+    q = reader.go("/")
+    assert q.evaluate(token, "--brand") == "#4338ca" and q.evaluate(token, "--bad") == "#b42318"
+    assert q.locator(".brand-logo").evaluate("e => e.complete && e.naturalWidth") == 240, "the reader does not see the logo"
+    row = admin.get("/api/v1/audit?table_name=core.tenant_branding")[0]
+    assert row["reason"] == "Agreed by the management" and row["changes"]["primary_colour"], row
+    admin.reason("Restore the default look", "The trial is over", confirm="Restore")
+    expect(p.get_by_text("The platform's own look is back.")).to_be_visible()
+    assert reader.go("/").evaluate(token, "--brand") == "#0057ff"
+
+
+def read_picture(p, im: Image.Image) -> str | None:
+    """What the browser's own code reader of this system (/assets/scanner.js) finds on a picture."""
+    im = im.convert("RGBA")
+    return p.evaluate("""async ([w, h, data]) => { const { decode } = await import('/assets/scanner.js'); const bytes = Uint8ClampedArray.from(atob(data), (c) => c.charCodeAt(0));
+        return decode({ width: w, height: h, data: bytes }); }""", [im.width, im.height, base64.b64encode(im.tobytes()).decode()])
+
+
+def codes(w: World) -> None:
+    """A code made on the screen, printed, read from the printed label and followed; a lost label; and the page for the public."""
+    label, reader, admin = w("irene.achieng"), w("frank.odhiambo"), w("admin.alpha")
+    asset = label.post("/api/v1/engineering/assets", {"number": "MIX-77", "name": "Mixer seventy-seven", "kind": "equipment", "location": "Room 7", "gmp_critical": False})
+    p = label.go("/codes/make?kind=assets")
+    p.get_by_label("Choose MIX-77").check()
+    label.press("Make 1 code")
+    expect(p.get_by_role("heading", name="1 code made")).to_be_visible()
+
+    def printed(again: str | None = None) -> bytes:
+        d = p.get_by_role("dialog")
+        expect(d.get_by_role("img", name="Preview of the label")).to_be_visible()
+        assert d.get_by_role("img", name="Preview of the label").evaluate("e => e.complete && e.naturalWidth > 100"), "the preview is not shown"
+        if again:
+            d.get_by_role("button", name="Make the file").click()
+            d.get_by_label("Why are they needed again?").fill(again)
+        with p.expect_download() as got:
+            d.get_by_role("button", name="Make the file").click()
+        d.get_by_role("button", name="Close", exact=True).last.click()
+        return Path(got.value.path()).read_bytes()
+
+    label.press("Make the labels")
+    pdf = printed()
+    assert "MIX-77" in words(pdf) and "Mixer seventy-seven" in words(pdf), words(pdf)
+    picture = pypdfium2.PdfDocument(pdf)[0].render(scale=300 / 72).to_pil()
+    address = read_picture(p, picture)
+    assert address and re.fullmatch(re.escape(URL) + r"/c/[0-9A-HJKMNP-TV-Z]{16}", address), address
+    # a telephone opens the address
+    p = label.go(address.removeprefix(URL))
+    answer = p.get_by_role("region", name="What the scan says")
+    expect(answer.get_by_role("link", name="MIX-77")).to_be_visible()
+    assert p.url == URL + "/scan"
+    q = reader.go(address.removeprefix(URL))
+    expect(q.get_by_role("heading", name="You may not see this record")).to_be_visible()
+    assert "Mixer" not in q.locator("main").inner_text(), "a person without the right sees what it is"
+    stranger = w.browser.new_context().new_page()
+    stranger.goto(address)
+    expect(stranger.get_by_text("There is no public information for this code.")).to_be_visible()
+    assert "Mixer" not in stranger.locator("body").inner_text()
+    # the label is lost: printed again only with a reason; the code is suspended, and the old label says stop
+    code = next(c for c in label.get("/api/v1/codes?kind=assets") if c["number"] == "MIX-77")
+    p = label.go(f"/codes/{code['id']}")
+    label.press("Make a label")
+    printed("The first one fell off")
+    assert [x["again"] for x in label.get(f"/api/v1/codes/{code['id']}")["prints"]] == [True, False]
+    label.reason("Suspend", "The label was seen on another machine")
+    expect(p.get_by_text("The label was seen on another machine")).to_be_visible()
+    p = label.go("/scan")
+    p.get_by_label("Code", exact=True).fill(address)
+    p.keyboard.press("Enter")
+    expect(p.get_by_role("heading", name="Do not use or supply it")).to_be_visible()
+    # a product for the public: nothing until the company says so
+    gtin = "09506000134369"
+    product = label.post("/api/v1/warehouse/materials", {"code": "PUB-500", "name": "Tablets for everybody 500 mg", "kind": "finished", "unit": "packs", "shelf_life_months": 24, "gtin": gtin})
+    made = label.post("/api/v1/codes/generate", {"kind": "materials", "symbology": "gs1_link", "record_ids": [product["id"]]})["results"][0]
+    stranger.goto(f"{URL}/01/{gtin}")
+    expect(stranger.get_by_text("There is no public information for this code.")).to_be_visible()
+    s = admin.get("/api/v1/codes/settings")
+    admin.call("PUT", "/api/v1/codes/settings", {"public_enabled": True, "public_note": "", "public_contact": "+254 700 000 000", "row_version": s["row_version"], "reason": "On the market"})
+    c = label.get(f"/api/v1/codes/{made['code_id']}")
+    refused(lambda: label.post(f"/api/v1/codes/{c['id']}/public", {"public": True, "row_version": c["row_version"], "reason": "Not mine to do"}))
+    refused(lambda: admin.post(f"/api/v1/codes/{c['id']}/public", {"public": True, "row_version": c["row_version"], "reason": "Cannot open the product"}), 404)
+    w("julia.wambui").post(f"/api/v1/codes/{c['id']}/public", {"public": True, "row_version": c["row_version"], "reason": "On the market"})
+    stranger.reload()
+    expect(stranger.get_by_text("Tablets for everybody 500 mg")).to_be_visible()
+    assert "can be copied" in stranger.locator("main").inner_text()
+    assert asset["id"] in json.dumps(admin.get("/api/v1/audit?table_name=ident.code")), "the audit trail does not show the code"
+
+
+JOURNEYS = [identity, numbering, template, procedure, logbook, console, sharing, scans, conversion, branding, codes]
 
 
 def main() -> None:

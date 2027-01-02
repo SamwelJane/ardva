@@ -131,7 +131,7 @@ class Api:
                 return reply(200, {"found": False, "verdict": "unknown", "message": "No pack has this GTIN and serial number."})
             bad = s["status"] == "decommissioned"
             return reply(200, {"found": True, "verdict": "do_not_supply" if bad else "ok", "status": s["status"],
-                               "message": "Do not supply: the pack was decommissioned." if bad else "Genuine and suppliable.",
+                               "message": "Do not supply: the pack was decommissioned." if bad else "The pack is in the records, and nothing in them speaks against supplying it.",
                                "product": "Tablets 500 mg, 30 (demo)", "lot_number": "LOT-2026-00007", "expiry_date": "2028-12-31"})
         if len(parts) >= 5 and parts[3] in ("production", "warehouse", "quality"):
             kind = parts[4]
@@ -333,7 +333,7 @@ def run(viewport, label, shots: Path):
               and "decommissioned" in page.locator(".banner-danger").inner_text())
         page.get_by_label("Serial number").fill("BCDEFGHJ3456")
         page.get_by_role("button", name="Check").click()
-        page.get_by_text("Genuine and suppliable", exact=True).wait_for()
+        page.get_by_text("Recognised", exact=True).wait_for()
 
         # ---- recall filled from shipments
         as_user("qc", "/quality/recalls/recalls1")

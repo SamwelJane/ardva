@@ -9,6 +9,7 @@ import { ReasonDialog } from "../components/ReasonDialog";
 import { FilterBar, useListAddress, useRecordFilters, useSearch, type Filter } from "../components/RecordFilters";
 import { FormSteps, RecordHistory, SectionNav, StillNeeded, type Section } from "../components/RecordParts";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
+import { monthLabel } from "../components/MonthChart";
 import { Icon } from "../components/icons";
 import { Banner, Button, Checkbox, Chip, Dialog, Empty, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
 import { dueText, formatDate } from "../lib/dates";
@@ -118,23 +119,27 @@ function ReportDeviation({ open, onClose, about }: { open: boolean; onClose: () 
   );
 }
 
-const DEVIATION_FILTERS: Filter<DeviationRow>[] = [
+/** The month it was reported in, as the company's clock has it: the same month the charts count it in. */
+const monthOf = (iso: string, zone: string) => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", timeZone: zone }).format(new Date(iso));
+const deviationFilters = (zone: string): Filter<DeviationRow>[] => [
   { key: "class", label: "Class", of: (d) => d.classification ?? "none", word: (v) => (v === "none" ? "not classified yet" : v) },
-  { key: "category", label: "Kind", of: (d) => d.category }, { key: "department", label: "Department", of: (d) => d.department_name },
-  { key: "investigator", label: "Investigator", of: (d) => d.investigator_name }];
-const DEVIATION_VIEWS = [{ key: "late", label: "overdue", test: (d: DeviationRow) => d.overdue }];
+  { key: "category", label: "Kind", of: (d) => d.category }, { key: "department", label: "Department", of: (d) => d.department_name ?? "No department" },
+  { key: "investigator", label: "Investigator", of: (d) => d.investigator_name },
+  { key: "month", label: "Reported in", of: (d) => monthOf(d.reported_at, zone), word: monthLabel }];
+const DEVIATION_VIEWS = [{ key: "valid", label: "not cancelled", quiet: true, test: (d: DeviationRow) => d.status !== "cancelled" }, { key: "late", label: "overdue", test: (d: DeviationRow) => d.overdue }];
 
 export function Deviations() {
+  const { me } = useSession();
   const can = useCan();
   const address = useListAddress();
   const search = useSearch();
   const { typed, openOnly } = search;
   const list = useApi<DeviationRow[]>(`/api/v1/deviations?open_only=${openOnly}${typed ? `&search=${encodeURIComponent(typed)}` : ""}`);
   const mayReport = can("deviation.report");
-  const [reporting, setReporting] = useState(false);
+  const [reporting, setReporting] = useState(mayReport && new URLSearchParams(window.location.search).get("report") === "1");  // opened from a document
   const about = address.get("report"), wanted = address.get("new") === "1" || about !== "";  // report: a lot or batch the report is about
   useEffect(() => { if (wanted && mayReport) setReporting(true); }, [wanted]);
-  const filters = useRecordFilters(list.data, { statusOf: (d) => d.status, statusWord: (s) => STATUS[s as DeviationRow["status"]]?.label ?? s, filters: DEVIATION_FILTERS, views: DEVIATION_VIEWS });
+  const filters = useRecordFilters(list.data, { statusOf: (d) => d.status, statusWord: (s) => STATUS[s as DeviationRow["status"]]?.label ?? s, filters: deviationFilters(me.tenant.time_zone), views: DEVIATION_VIEWS });
   return (
     <>
       <PageHeader title="Deviations" intro="Anything that departs from an approved procedure, specification or standard. Report it as soon as you see it."

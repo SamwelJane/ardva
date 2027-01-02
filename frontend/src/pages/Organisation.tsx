@@ -61,10 +61,11 @@ function NameDeputy({ own, me, manage, onClose, onDone }: { own: Duty[]; me: str
     <p className="hint">The deputy must accept first. Nobody may approve their own work, also not as a deputy.</p></Dialog>;
 }
 
+const refused = (details: Record<string, unknown> | null) => Object.entries(details ?? {}).map(([k, v]) => `${k.replaceAll("_", " ")}: ${String(v)}`).join("; ");
 export function AccessDenials() {
   const r = useApi<{ at: string; user_id: string | null; full_name: string | null; details: Record<string, unknown> | null }[]>("/api/v1/company/access-denials"), { me } = useSession();
   return <><PageHeader title="Refused attempts" intro="When somebody asked for something their roles do not allow. The latest 500." /><ErrorBanner error={r.error} />
-    {!r.data ? !r.error && <Loading /> : r.data.length === 0 ? <Empty title="Nothing was refused" /> : <DataTable label="Refused attempts" rows={r.data.map((x, i) => ({ ...x, i }))} rowKey={(x) => String(x.i)} columns={[{ key: "t", label: "When", sort: (x) => x.at, cell: (x) => formatDateTime(x.at, me.tenant.time_zone) }, { key: "w", label: "Who", sort: (x) => x.full_name, cell: (x) => x.full_name ?? "—" }, { key: "d", label: "What", cell: (x) => Object.entries(x.details ?? {}).map(([k, v]) => `${k.replaceAll("_", " ")}: ${String(v)}`).join("; ") || "—" }]} />}</>;
+    {!r.data ? !r.error && <Loading /> : r.data.length === 0 ? <Empty title="Nothing was refused" /> : <DataTable label="Refused attempts" find={(x) => [x.full_name, refused(x.details)]} rows={r.data.map((x, i) => ({ ...x, i }))} rowKey={(x) => String(x.i)} columns={[{ key: "t", label: "When", sort: (x) => x.at, cell: (x) => formatDateTime(x.at, me.tenant.time_zone) }, { key: "w", label: "Who", sort: (x) => x.full_name, cell: (x) => x.full_name ?? "—" }, { key: "d", label: "What", cell: (x) => refused(x.details) || "—" }]} />}</>;
 }
 
 export function Arrangements() {

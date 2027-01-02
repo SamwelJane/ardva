@@ -167,7 +167,7 @@ def run(viewport, label, shots: Path):
         tile = page.locator(".kpi-tile").first
         t = tile.text_content()
         check(f"{label}: a tile shows value, x of y, state word, target and change", "95%" in t and "19 of 20" in t and "Met" in t
-              and "at least 90%" in t and "Up 1% on Oct 26" in t, t)
+              and "at least 90%" in t and "Up 1 point on Oct 26, better" in t, t)
         nm = page.locator(".kpi-tile").nth(2).text_content()
         check(f"{label}: a KPI not measured yet says why", "Not measured yet" in nm and "status board" in nm, nm)
         charts = page.locator(".chart-card:not(.panel-chart)")

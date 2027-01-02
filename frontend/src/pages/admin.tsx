@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { ApiError, api, query } from "../api/client";
 import type { CompanySettings, Department, ModuleSwitch, Numbering, Permission, Role, Site, SupportGrant } from "../api/types";
+import { DataTable } from "../components/DataTable";
+import { Some } from "../components/Lists";
 import { ReasonDialog } from "../components/ReasonDialog";
 import { SignatureDialog, type SignatureInput } from "../components/SignatureDialog";
 import { Banner, Button, Checkbox, Chip, Dialog, ErrorBanner, Loading, PageHeader, SelectField, TextArea, TextField } from "../components/ui";
@@ -23,18 +25,11 @@ export function Roles() {
                   actions={can("roles.manage") && <Button variant="primary" onClick={() => setEditing("new")}>New role</Button>} />
       <ErrorBanner error={roles.error} />
       {!roles.data ? <Loading /> : (
-        <table className="table">
-          <thead><tr><th>Role</th><th>Permissions</th><th>People</th><th>Status</th></tr></thead>
-          <tbody>{roles.data.map((r) => (
-            <tr key={r.id}>
-              <td>{can("roles.manage") ? <button className="link-btn" onClick={() => setEditing(r)}>{r.name}</button> : r.name}
-                {r.is_system && <Chip tone="info">standard</Chip>}<div className="hint">{r.description}</div></td>
-              <td>{r.permissions.length ? r.permissions.join(", ") : "—"}</td>
-              <td>{r.holders}</td>
-              <td><Chip tone={r.active ? "good" : "neutral"}>{r.active ? "active" : "inactive"}</Chip></td>
-            </tr>))}
-          </tbody>
-        </table>
+        <DataTable label="Roles" find={(r: Role) => [r.name, r.description, ...r.permissions]} rows={roles.data} rowKey={(r) => r.id} columns={[
+          { key: "role", label: "Role", className: "col-title", sort: (r) => r.name, cell: (r) => <>{can("roles.manage") ? <button className="link-btn" onClick={() => setEditing(r)}>{r.name}</button> : r.name}{r.is_system && <Chip tone="info">standard</Chip>}<div className="hint">{r.description}</div></> },
+          { key: "permissions", label: "Permissions", cell: (r) => <Some words={r.permissions} /> },
+          { key: "people", label: "People", sort: (r) => r.holders, cell: (r) => r.holders },
+          { key: "status", label: "Status", sort: (r) => String(!r.active), cell: (r) => <Chip tone={r.active ? "good" : "neutral"}>{r.active ? "active" : "inactive"}</Chip> }]} />
       )}
       {editing && <RoleEditor role={editing === "new" ? null : editing} permissions={perms.data ?? []}
                               onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void roles.reload(); }} />}
@@ -262,8 +257,11 @@ export function NumberingPage() {
     <>
       <PageHeader title="Record numbering" intro="How each kind of record is numbered. Numbers are issued by the database and never repeat." />
       <ErrorBanner error={error ?? list.error} />
-      <table className="table"><thead><tr><th>Key</th><th>Pattern</th><th>Next</th><th>Restarts each year</th></tr></thead>
-        <tbody>{list.data?.map((n) => <tr key={n.key}><td>{n.key}</td><td><code>{n.pattern}</code>{n.controlled && <div className="hint">set in the <Link to="/admin/qms">QMS settings</Link></div>}</td><td>{n.next_value}</td><td>{n.reset_yearly ? "Yes" : "No"}</td></tr>)}</tbody></table>
+      {list.data && <DataTable label="Record numbering" rows={list.data} rowKey={(n) => n.key} find={(n) => [n.key, n.pattern]} columns={[
+        { key: "key", label: "Key", sort: (n) => n.key, cell: (n) => n.key },
+        { key: "pattern", label: "Pattern", cell: (n) => <><code>{n.pattern}</code>{n.controlled && <div className="hint">set in the <Link to="/admin/qms">QMS settings</Link></div>}</> },
+        { key: "next", label: "Next", sort: (n) => n.next_value, cell: (n) => n.next_value },
+        { key: "yearly", label: "Restarts each year", cell: (n) => n.reset_yearly ? "Yes" : "No" }]} />}
       <div className="inline-form">
         <TextField label="Key" value={form.key} onChange={(v) => setForm({ ...form, key: v.toLowerCase() })} hint="e.g. quality.deviation" />
         <TextField label="Pattern" value={form.pattern} onChange={(v) => setForm({ ...form, pattern: v })}

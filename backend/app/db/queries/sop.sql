@@ -1,4 +1,4 @@
--- SOP management (0038): access, approval steps, annexures, copies, reviews, specimens, coverage, forms.
+-- SOP management (0038): access, approval steps, annexures, copies, reviews, specimens, forms. The coverage register is in sop_register.sql.
 
 -- name: may_read_document
 SELECT docs.may_read(:document_id, :user_id, CAST(:departments AS uuid[])) AS ok
@@ -212,48 +212,6 @@ INSERT INTO docs.signature_specimen (user_id, initials, file_id) VALUES (core.cu
 
 -- name: verify_specimen
 UPDATE docs.signature_specimen SET status = 'verified' WHERE id = :specimen_id AND status = 'given' AND row_version = :row_version RETURNING row_version
-
--- ---- coverage ------------------------------------------------------------------------------------------------------
--- name: coverage
-SELECT c.id, c.code, c.title, c.area, c.basis, c.catalogue_code, c.site_id, s.name AS site_name, c.department_id, d.name AS department_name, d.code AS department_code, c.site_wide, c.shared_with,
-       c.applicable, c.not_applicable_reason, c.owner_id, u.full_name AS owner_name, c.target_date, c.document_id, c.document_number, c.document_title, c.effective_edition, c.effective_version,
-       c.review_due, c.coverage, c.row_version, coalesce(c.target_date < current_date, false) AND c.coverage NOT IN ('effective', 'under_revision', 'not_applicable') AS late
-  FROM docs.sop_coverage c LEFT JOIN core.site s ON s.id = c.site_id LEFT JOIN core.department d ON d.id = c.department_id LEFT JOIN core.app_user u ON u.id = c.owner_id
- WHERE (CAST(:state AS text) IS NULL OR c.coverage = :state) AND (CAST(:department_id AS uuid) IS NULL OR c.department_id = :department_id) AND (CAST(:site_id AS uuid) IS NULL OR c.site_id = :site_id)
-   AND (CAST(:search AS text) IS NULL OR c.code ILIKE '%' || :search || '%' OR c.title ILIKE '%' || :search || '%')
- ORDER BY c.code, s.name
-
--- name: sop_requirement
-SELECT * FROM docs.sop_coverage WHERE id = :requirement_id
-
--- name: catalogue
-SELECT t.code, t.title, t.basis, t.requirement_code, q.title AS requirement_title, coalesce(q.area, 'Company additions') AS area, coalesce(q.applies_when, '') AS applies_when, t.owner_code, o.name AS owner_name, t.shared_codes, t.site_wide,
-       EXISTS (SELECT 1 FROM docs.sop_requirement r WHERE r.catalogue_code = t.code) AS adopted
-  FROM platform.sop_title t LEFT JOIN platform.sop_requirement q ON q.code = t.requirement_code JOIN platform.sop_department o ON o.code = t.owner_code ORDER BY t.code
-
--- name: adopt_catalogue
-INSERT INTO docs.sop_requirement (code, title, area, basis, catalogue_code, site_id, department_id, shared_with, site_wide, applicable, not_applicable_reason, created_by)
-SELECT t.code, t.title, coalesce(q.area, 'Company additions'), t.basis, t.code, CAST(:site_id AS uuid), (SELECT d.id FROM core.department d WHERE d.code = t.owner_code AND d.active LIMIT 1),
-       ARRAY(SELECT d.id FROM core.department d WHERE d.code = ANY (t.shared_codes) AND d.active), t.site_wide,
-       coalesce(q.applies_when, '') = '' OR q.applies_when = ANY (CAST(:operations AS text[])),
-       CASE WHEN coalesce(q.applies_when, '') = '' OR q.applies_when = ANY (CAST(:operations AS text[])) THEN NULL
-            ELSE CASE q.applies_when WHEN 'sterile' THEN 'No sterile manufacture at this company' WHEN 'cs' THEN 'No controlled substances at this company' ELSE 'No serialisation at this company' END END,
-       core.current_user_id()
-  FROM platform.sop_title t LEFT JOIN platform.sop_requirement q ON q.code = t.requirement_code
- WHERE (CAST(:codes AS text[]) IS NULL OR t.code = ANY (CAST(:codes AS text[])))
-ON CONFLICT DO NOTHING RETURNING id
-
--- name: add_sop_requirement
-INSERT INTO docs.sop_requirement (code, title, area, basis, site_id, department_id, site_wide, owner_id, target_date, created_by)
-VALUES (:code, :title, :area, :basis, :site_id, :department_id, :site_wide, :owner_id, :target_date, core.current_user_id()) RETURNING id
-
--- name: update_sop_requirement
-UPDATE docs.sop_requirement SET title = :title, department_id = :department_id, site_wide = :site_wide, owner_id = :owner_id, target_date = :target_date, applicable = :applicable,
-       not_applicable_reason = :not_applicable_reason, document_id = :document_id
- WHERE id = :requirement_id AND row_version = :row_version RETURNING row_version
-
--- name: link_sop_requirement
-UPDATE docs.sop_requirement SET document_id = :document_id WHERE id = :requirement_id AND document_id IS NULL AND applicable RETURNING id
 
 -- ---- standard forms ------------------------------------------------------------------------------------------------
 -- name: standard_forms

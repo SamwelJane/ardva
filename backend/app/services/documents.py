@@ -148,7 +148,7 @@ class DocumentService:
         if requirement_id is not None:
             db.set_reason(f"{doc['number']} written for this requirement")
             if db.scalar("link_sop_requirement", requirement_id=requirement_id, document_id=doc["id"]) is None:
-                raise Conflict("This requirement already has a document.", code="requirement_taken")
+                raise Conflict("This line of the coverage register already has a document or a decision.", code="requirement_taken")
             db.set_reason(None)
         return {"id": doc["id"], "number": doc["number"], "version_id": version["id"]}
 

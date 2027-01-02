@@ -103,10 +103,17 @@ export function AuditTrail() {
 }
 
 function Changes({ changes }: { changes: Record<string, unknown> | null }) {
-  if (!changes) return null;
+  const fields = Object.entries(changes ?? {});
+  if (fields.length <= FEW + 1) return <Fields fields={fields} />;
+  // A new record can have thirty fields: the first stand here, the rest one press away. The exports always have them all.
+  return <><Fields fields={fields.slice(0, FEW)} /><details className="some"><summary><span className="some-more">and {fields.length - FEW} more fields</span></summary><Fields fields={fields.slice(FEW)} /></details></>;
+}
+
+const FEW = 4;
+function Fields({ fields }: { fields: [string, unknown][] }) {
   return (
     <dl className="changes">
-      {Object.entries(changes).map(([field, value]) => {
+      {fields.map(([field, value]) => {
         const v = value as { old?: unknown; new?: unknown; changed?: boolean } | unknown;
         if (v && typeof v === "object" && ("old" in (v as object) || "new" in (v as object) || "changed" in (v as object))) {
           const c = v as { old?: unknown; new?: unknown; changed?: boolean };

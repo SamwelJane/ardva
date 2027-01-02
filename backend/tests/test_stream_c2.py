@@ -163,7 +163,8 @@ def test_04_serial_numbers(w):
         v = w.wh.verify(db, s.principal, GTIN, serials[0]["serial"].lower())
         assert v["verdict"] == "do_not_supply" and "decommissioned" in v["message"]
         assert w.wh.verify(db, s.principal, GTIN, "ZZZZZZZZZZZZ")["verdict"] == "unknown"
-        assert w.wh.verify(db, s.principal, GTIN, serials[1]["serial"])["verdict"] == "ok"
+        waiting = w.wh.verify(db, s.principal, GTIN, serials[1]["serial"])
+        assert waiting["verdict"] == "do_not_supply" and "is not released" in waiting["message"], "a lot in quarantine is not supplied"
         with pytest.raises(Invalid):
             w.wh.verify(db, s.principal, "09506000134353", serials[1]["serial"])
     qc = create(w, w.analyst, w.pr, "samples", spec_code="SPEC-TAB", source_kind="lot", source_ref=lot["number"], sampled_at=None)
@@ -171,6 +172,9 @@ def test_04_serial_numbers(w):
     act(w, w.analyst, w.pr, "samples", qc["id"], "submit")
     act(w, w.reviewer, w.pr, "samples", qc["id"], "review", approve=True, review_note=None, **SIG)
     act(w, w.qa, w.wh, "lots", lot["id"], "release", note=None, **SIG)
+    with w.auth.request(w.store) as (db, s):
+        v = w.wh.verify(db, s.principal, GTIN, serials[1]["serial"])
+        assert v["verdict"] == "ok" and "does not prove that the pack is genuine" in v["message"]
     d = create(w, w.store, w.wh, "dispatches", customer="Pharmacy One (demo)", order_ref="", material_code="TAB-FP",
                quantity=Decimal("4"))
     act(w, w.store, w.wh, "dispatches", d["id"], "pick")

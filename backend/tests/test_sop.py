@@ -1,5 +1,5 @@
 """SOP management through the services against a real PostgreSQL: templates and editions, approval chains, who may
-read, annexures, copies, reviews, coverage, standard forms and risk assessments."""
+read, annexures, copies, reviews, standard forms and risk assessments. The coverage register: test_sop_register.py."""
 
 from __future__ import annotations
 
@@ -319,40 +319,6 @@ def test_specimen_signatures(w):
     run(w, w.control, w.sop, "verify_specimen", s["id"], 1)
     run(w, w.author, w.sop, "give_specimen", initials="S.A.", file_id=None)
     assert [x["status"] for x in run(w, w.control, w.sop, "specimens", history=True)["specimens"]] == ["given", "replaced"]
-
-
-@requires_pg
-def test_coverage_follows_the_documents(w):
-    with pytest.raises(Forbidden):
-        run(w, w.reader, w.sop, "adopt", codes=None, operations=[], site_id=None)
-    n = run(w, w.control, w.sop, "adopt", codes=None, operations=["cs"], site_id=None)["added"]
-    assert n == 269 and run(w, w.control, w.sop, "adopt", codes=None, operations=["cs"], site_id=None)["added"] == 0
-    c = run(w, w.reader, w.sop, "coverage")
-    assert sum(c["counts"].values()) == 269 and c["counts"]["not_applicable"] > 0 and c["counts"]["effective"] == 0
-    line = next(r for r in c["rows"] if r["department_code"] == "PR" and r["coverage"] == "required")
-    d = new_sop(w, line["title"], requirement_id=line["id"])
-
-    def now():
-        return next(r for r in run(w, w.reader, w.sop, "coverage")["rows"] if r["id"] == line["id"])["coverage"]
-
-    assert now() == "draft"
-    with pytest.raises(Conflict):
-        new_sop(w, "Second document", requirement_id=line["id"])
-    step(w, w.author, d["version_id"], "submit")
-    assert now() == "under_review"
-    step(w, w.checker, d["version_id"], "review")
-    step(w, w.control_as_reviewer, d["version_id"], "review")
-    assert now() == "awaiting_approval"
-    step(w, w.head, d["version_id"], "approve")
-    assert now() == "approved"
-    step(w, w.control, d["version_id"], "release")
-    assert now() == "effective"
-    run(w, w.author, w.docs, "new_version", d["id"], change_summary="Second edition")
-    assert now() == "under_revision"
-    other = next(r for r in c["rows"] if r["coverage"] == "required" and r["id"] != line["id"])
-    with pytest.raises(Invalid):
-        run(w, w.control, w.sop, "update_requirement", other["id"], {"title": other["title"], "department_id": None, "site_wide": False, "owner_id": None, "target_date": None, "applicable": False,
-                                                                       "not_applicable_reason": "", "document_id": None, "row_version": 1, "reason": "No such line"})
 
 
 @requires_pg

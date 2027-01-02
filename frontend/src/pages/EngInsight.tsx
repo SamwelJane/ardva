@@ -3,7 +3,7 @@
 import type React from "react";
 import { CalendarPage } from "../components/CalendarPage";
 import { DataTable } from "../components/DataTable";
-import { ProceduresPage, ReportsPage, ScanPage, openRecord } from "../components/ModuleTools";
+import { ProceduresPage, ReportsPage, openRecord } from "../components/ModuleTools";
 import { PanelChart } from "../components/PanelChart";
 import { useListAddress } from "../components/RecordFilters";
 import { Banner, Chip, Empty, ErrorBanner, Loading, PageHeader, SelectField } from "../components/ui";
@@ -180,12 +180,6 @@ const HEADINGS: Record<string, string> = { gmp_critical: "GMP-critical", not_fit
 const CELLS: Record<string, (v: unknown) => React.ReactNode> = { not_fit_because: (v) => wordsOf(String(v)), criticality: (v) => <Criticality value={String(v)} />, qualification: w, priority: w, excursion: w, zone: w, category: w, cleaning_type: w, source: (v) => SOURCE[String(v)] ?? w(v),
   level: (v) => <Chip tone={LEVEL[String(v)]?.[1]}>{LEVEL[String(v)]?.[0] ?? w(v)}</Chip> };
 export const EngineeringReports = () => <ReportsPage apiBase={API} first="assets" headings={HEADINGS} cell={(k, v) => (typeof v === "string" ? CELLS[k]?.(v) : k === "too_few" && v ? <Chip tone="bad">Yes</Chip> : undefined)} />;
-
-export function EngineeringScan() {
-  const can = useCan();
-  return <ScanPage apiBase={API} intro="Scan the label on an asset with a handheld reader, or type its number or serial number. Work orders, monitoring points, areas, standards, permits and waste are found too."
-    actions={(f) => (f.kind === "assets" && can("maintenance.request") ? <> <Link className="btn btn-secondary" to={`${LIST}/work_orders?new=1&p_asset_number=${encodeURIComponent(f.number)}`}>Report a breakdown</Link></> : null)} />;
-}
 
 const SUBJECTS: [string, string][] = [["maintenance", "Maintenance"], ["calibration", "Calibration"], ["qualification", "Qualification"], ["monitoring", "Environmental and utility monitoring"], ["cleaning", "Cleaning"], ["pest", "Pest control"], ["waste", "Waste"], ["permits", "Permits to work"]];
 export const EngineeringProcedures = () => <ProceduresPage apiBase={API} subjects={SUBJECTS} may="asset.manage" title="Engineering procedures"

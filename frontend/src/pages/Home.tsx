@@ -25,6 +25,7 @@ export function Home() {
   const on = (code: string) => me.modules.some((m) => m.code === code);
   const docs = on("documents") && can("docs.read");
   const overview = useApi<Overview>(me.modules.length > 0 ? "/api/v1/overview" : null);
+  const documents = useApi<DocumentSummary>(docs ? "/api/v1/documents/summary" : null);
   const links = [
     { to: "/admin/people", label: "People", perm: "users.read" },
     { to: "/admin/modules", label: "Module switches", perm: "modules.manage" },
@@ -52,7 +53,7 @@ export function Home() {
         {actions.map(([, to, label, icon]) => <Link key={to + label} to={to} className="btn btn-secondary"><Icon name={icon} size={18} />{label}</Link>)}</div>}
       {me.modules.length > 0 && <div className={docs || figures ? "home-grid" : ""}>
         <WaitingForYou />
-        {(docs || figures) && <div className="home-side">{figures && <NeedsAttention data={figures} />}{docs && !figures && <DocumentNews />}</div>}
+        {(docs || figures) && <div className="home-side">{figures && <NeedsAttention data={figures} documents={docs ? documents : undefined} />}{docs && !figures && <DocumentNews />}</div>}
       </div>}
       {me.modules.length > 0 && <Areas overview={overview} docs={docs} />}
       {docs && figures && <DocumentNews />}

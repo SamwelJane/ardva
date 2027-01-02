@@ -92,7 +92,7 @@ export function CheckPack() {
         </form>
         <ErrorBanner error={error} />
         {out && <Banner tone={out.verdict === "ok" ? "success" : "danger"}>
-          <strong>{out.verdict === "ok" ? "Genuine and suppliable" : out.verdict === "unknown" ? "Not known" : "Do not supply"}</strong>. {out.message}
+          <strong>{out.verdict === "ok" ? "Recognised" : out.verdict === "unknown" ? "Not known" : "Do not supply"}</strong>. {out.message}
           {out.found && <div>{out.product}, lot {out.lot_number}, expiry {out.expiry_date}; pack {String(out.status).replace(/_/g, " ")}.</div>}
         </Banner>}
         <p className="hint">This checks our own records only; it is not connected to a national medicines verification system.</p>

@@ -17,3 +17,5 @@ OI-015,Screen for a person's mobile number (API exists),not built,built,Closed,F
 OI-016,Cloud package: first installation on AWS from the Helm chart and Terraform,test not executed,chart and Terraform are built and valid; first installation in an AWS account not done,Partly done,Operations,deploy/cloud/README.md
 OI-017,Trial of the scanned-page check with a real scanner; telephone photos and handwriting,test not executed,tried only with prints altered by program (docs/ux/15-documentation-result.md),Not done,Validation lead,
 OI-018,OQ of the requirements URS-214 to URS-236 on the committed release,test not executed,the tests pass on a developer's computer; the OQ run is still that of release 1.4.0,Not done,Ardva QA,
+OI-019,OQ of the requirements URS-240 to URS-246 (SOP coverage decisions and regulations) on the committed release,test not executed,the tests pass on a developer's computer (docs/ux/21-sop-management-result.md),Not done,Ardva QA,
+OI-020,Editions of the 43 regulations of the SOP library looked up at their issuers,data not verified,the library names them without an edition; the register shows Pending verification,Not done,Regulatory affairs,

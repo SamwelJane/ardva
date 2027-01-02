@@ -13,3 +13,4 @@ boto3>=1.36,<2           # S3-compatible file storage (app/integrations/object_s
 reportlab>=4.2
 python-docx>=1.1
 pikepdf[pdfa]>=10.16,<11   # PDF/A-2b output and its validation (app/output/pdfa.py)
+zxing-cpp>=3.2.3,<4      # writes and reads back bar codes and 2D codes (app/output/symbols.py)

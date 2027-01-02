@@ -1,7 +1,7 @@
 [project]
 name = "ardva-backend"
 version = "1.0.0-p1"
-description = "Ad Solutions eQMS backend: platform foundation"
+description = "Ardva Solutions eQMS backend: platform foundation"
 requires-python = ">=3.12"
 
 [tool.pytest.ini_options]

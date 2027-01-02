@@ -1,6 +1,6 @@
 {
   "version": "1.5.0-p4",
-  "alembic_head": "0033_platform_console",
+  "alembic_head": "0036_identification",
   "sql_files": {
     "0001_roles.sql": "ab41cddab2b0129e5bfdaa642340a5746bfa9b6b30dcd1a44ea3c291f4e01717",
     "0002_foundation.sql": "a7d2f255f7a9eca0323f3c6b2f53a2025376dd4a895abf0248a5215389d66984",
@@ -41,6 +41,9 @@
     "0037_logbook_formats.sql": "5939a64c0e173795b33d60dc8c412f5f53cbe4c6e95af107e342262ba2b3feab",
     "0038_sop_management.sql": "2c594fa44553e37aa58823c9fe4e6f781d1087db98db1c7102a809fcd4e42dde",
     "0039_platform_console.sql": "e9c61a21a1a4810fbcc32226e19c135948bc1f9b90252d2390ee51e12763a60f",
+    "0040_tenant_branding.sql": "3b5549c0fdca82e534d1830a3ff91cd05dae1c1ffad3e2b2677a713169b01813",
+    "0041_sop_experience.sql": "1f4005e1786bef9d237017ce8753e43fb3dbe58ce62cee5578f15847a7cf7972",
+    "0042_identification.sql": "aede24c3aa22e0a9112966a0717b23cf938b0ce3c8b0c3969a942795df9e0b66",
     "cluster_0002_worker_role.sql": "5577a51d04b75731c034b61118f3334ddb74ed9f916d4047aedae2e187e68b92",
     "cluster_0003_history_load.sql": "26028bde5c8ecaaa2652f592625ffb9b785da4ecbdf9b4eefaff80d7a16d9f8d"
   },
@@ -52,6 +55,6 @@
     "quality": 10,
     "training": 8,
     "warehouse": 9,
-    "": 5
+    "": 6
   }
 }

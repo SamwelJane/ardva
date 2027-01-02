@@ -3,16 +3,21 @@
 //   with its unit; two or more series have a legend; series take the categorical colours in a fixed order,
 //   states take the status colours with their word; hover or focus shows the value; "Show as table" gives
 //   the same figures.
+//   A panel with `to` opens the list behind a bar: the same records, counted in the same way. Without an exact list a
+//   bar is not made to look as if it could be opened.
 //   Kinds: grouped, stacked and stacked_grouped (vertical bars by month or band), stacked_h (the scorecard),
 //   heat (a table of counts by month, shaded in steps of one hue with every count printed), ranked (horizontal bars, largest first), dots (one dot per batch with the product average) and control
 //   (the laboratory control chart, drawn by TrendChart).
+import type React from "react";
 import { useState } from "react";
 import { monthLabel } from "./MonthChart";
+import { Link, useRouter } from "../lib/router";
 import { TrendChart } from "./TrendChart";
 
 type S = { name: string; values: number[]; tone?: string; stack?: string };
 export type Panel = {
   name: string; kind: string; title: string; unit: string; period: string; note?: string; categories: string[]; series?: S[];
+  to?: (string | null)[]; opens?: string;  // for each category the list behind it, and what that list is called
   months?: boolean; keep_order?: boolean; tones?: string[]; x_title?: string;
   points?: { label: string; value: number; rejected?: boolean }[][]; means?: number[];
   options?: { code: string; subject: string; test_key: string; test_name: string; unit: string | null }[];
@@ -49,11 +54,22 @@ function Legend({ series }: { series: S[] }) {
 function Table({ p }: { p: Panel }) {
   const series = p.series ?? [];
   return <table className="table"><thead><tr><th>{p.months ? "Month" : p.x_title ?? "Item"}</th>{series.map((s) => <th key={s.name}>{s.name}</th>)}</tr></thead>
-    <tbody>{p.categories.map((c, i) => <tr key={c}><td>{catLabel(p, c)}</td>{series.map((s) => <td key={s.name}>{num(s.values[i])}</td>)}</tr>)}</tbody></table>;
+    <tbody>{p.categories.map((c, i) => <tr key={c}><td>{p.to?.[i] ? <Link to={p.to[i] as string}>{catLabel(p, c)}</Link> : catLabel(p, c)}</td>{series.map((s) => <td key={s.name}>{num(s.values[i])}</td>)}</tr>)}</tbody></table>;
 }
+
+/** What a bar's place on the chart does: shows its figures, and opens its list when it has one. */
+function useOpen(p: Panel) {
+  const { navigate } = useRouter();
+  return (i: number) => {
+    const to = p.to?.[i];
+    return to ? { role: "link", className: "opens", onClick: () => navigate(to), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter") navigate(to); } } : {};
+  };
+}
+const roleOf = (p: Panel) => (p.to?.some(Boolean) ? "group" : "img");  // a picture has no links in it, a group may
 
 // ---- vertical bars: grouped, stacked, or stacked within groups -------------------------------------------
 function Columns({ p }: { p: Panel }) {
+  const open = useOpen(p);
   const [hover, setHover] = useState<number | null>(null);
   const series = p.series ?? [];
   const W = 560, H = 260, PAD = { l: 52, r: 12, t: 12, b: p.months ? 46 : 52 };
@@ -66,7 +82,7 @@ function Columns({ p }: { p: Panel }) {
   const y = (v: number) => PAD.t + ((max - v) * (H - PAD.t - PAD.b)) / max;
   const x0 = (i: number, k: number) => PAD.l + band * i + (band - barW * stacks.length) / 2 + k * barW;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${p.title}; table view available`}>
+    <svg viewBox={`0 0 ${W} ${H}`} role={roleOf(p)} aria-label={`${p.title}; table view available`}>
       {ticksOf(max, step).map((t) => <g key={t}><line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} className="grid" />
         <text x={PAD.l - 8} y={y(t) + 4} textAnchor="end" className="tick">{t}</text></g>)}
       <line x1={PAD.l} x2={W - PAD.r} y1={y(0)} y2={y(0)} className="axis" />
@@ -88,7 +104,7 @@ function Columns({ p }: { p: Panel }) {
             return <path key={s.name} d={d} className={`bar ${fill(s, si)}`} />;
           });
         })}
-        <rect x={PAD.l + band * i} y={PAD.t} width={band} height={H - PAD.t - PAD.b} fill="transparent" tabIndex={0}
+        <rect x={PAD.l + band * i} y={PAD.t} width={band} height={H - PAD.t - PAD.b} fill="transparent" tabIndex={0} {...open(i)}
               aria-label={`${catLabel(p, c)}: ${series.map((s) => `${s.name} ${num(s.values[i])}`).join(", ")}`}
               onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} />
       </g>)}
@@ -105,6 +121,7 @@ function Columns({ p }: { p: Panel }) {
 
 // ---- horizontal bars: ranked lists and the scorecard -----------------------------------------------------
 function Rows({ p }: { p: Panel }) {
+  const open = useOpen(p);
   const series = p.series ?? [];
   const order = p.categories.map((_, i) => i);
   if (p.kind === "ranked" && !p.keep_order) order.sort((a, b) => series[0].values[b] - series[0].values[a]);
@@ -115,7 +132,7 @@ function Rows({ p }: { p: Panel }) {
   const W = 560, row = 30, PAD = { l: label + 8, r: 44, t: 8, b: 40 }, H = PAD.t + PAD.b + row * p.categories.length;
   const x = (v: number) => PAD.l + (v * (W - PAD.l - PAD.r)) / max;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${p.title}; table view available`}>
+    <svg viewBox={`0 0 ${W} ${H}`} role={roleOf(p)} aria-label={`${p.title}; table view available`}>
       {ticksOf(max, step).map((t) => <g key={t}><line x1={x(t)} x2={x(t)} y1={PAD.t} y2={H - PAD.b} className="grid" />
         <text x={x(t)} y={H - PAD.b + 16} textAnchor="middle" className="tick">{num(t)}</text></g>)}
       <line x1={x(0)} x2={x(0)} y1={PAD.t} y2={H - PAD.b} className="axis" />
@@ -138,6 +155,8 @@ function Rows({ p }: { p: Panel }) {
               <title>{`${p.categories[ci]}: ${series.length > 1 ? `${s.name} ` : ""}${num(v)} ${word(v, p.unit)}`}</title></path>;
           })}
           <text x={x(totals[ci]) + 6} y={yy + bh / 2 + 4} className="value-label">{num(totals[ci])}</text>
+          {p.to?.[ci] && <rect x={0} y={PAD.t + row * r} width={W} height={row} fill="transparent" tabIndex={0} {...open(ci)}
+                               aria-label={`${p.categories[ci]}: ${num(totals[ci])} ${word(totals[ci], p.unit)}`}><title>{`${p.categories[ci]}: ${num(totals[ci])} ${word(totals[ci], p.unit)}`}</title></rect>}
         </g>;
       })}
     </svg>
@@ -224,7 +243,7 @@ export function PanelChart({ p, onPick }: { p: Panel; onPick?: (code: string, te
         : empty ? <p className="hint">Nothing to show for the period.</p>
         : p.kind === "heat" ? <Heat p={p} />
         : table ? <Table p={p} />
-        : <>{p.kind === "ranked" || p.kind === "stacked_h" ? <Rows p={p} /> : <Columns p={p} />}{!p.tones && <Legend series={series} />}</>}
+        : <>{p.kind === "ranked" || p.kind === "stacked_h" ? <Rows p={p} /> : <Columns p={p} />}{!p.tones && <Legend series={series} />}{p.to?.some(Boolean) && <p className="hint opens-hint">Choose a bar to open its {p.opens ?? "records"}.</p>}</>}
     </section>
   );
 }

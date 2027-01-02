@@ -179,6 +179,20 @@ SELECT x.lot_id, l.number AS lot_number, d.id AS dispatch_id, d.number AS dispat
   LEFT JOIN stock.customer c ON c.id = d.customer_id LEFT JOIN stock.sales_line s ON s.id = d.sales_line_id LEFT JOIN stock.sales_order o ON o.id = s.order_id
  WHERE d.status = 'shipped' AND x.lot_id = ANY (CAST(:ids AS uuid[])) ORDER BY d.shipped_at
 
+-- The line, the equipment of the steps, the balances used for dispensing and for the in-process checks.
+-- name: trace_equipment
+SELECT b.number AS batch, a.id AS asset_id, a.number, a.name, array_to_string(array_agg(DISTINCT x.use ORDER BY x.use), ', ') AS used_for, min(x.at) AS first_at, max(x.at) AS last_at FROM (
+    SELECT y.id AS batch_id, y.line_id AS asset_id, 'line' AS use, y.started_at AS at FROM prod.batch y WHERE y.started_at IS NOT NULL
+    UNION ALL SELECT s.batch_id, s.asset_id, coalesce(s.stage, 'step'), s.performed_at FROM prod.batch_step s WHERE s.performed_at IS NOT NULL
+    UNION ALL SELECT d.batch_id, d.asset_id, 'dispensing', d.at FROM prod.dispensing d
+    UNION ALL SELECT r.batch_id, r.asset_id, 'in-process check', r.at FROM prod.ipc_reading r) x
+  JOIN prod.batch b ON b.id = x.batch_id JOIN eng.asset a ON a.id = x.asset_id
+ WHERE b.number = ANY (CAST(:batches AS text[])) GROUP BY b.number, a.id, a.number, a.name ORDER BY b.number, a.number
+
+-- name: trace_samples
+SELECT s.id, s.number, s.source_kind, s.source_ref, s.status, s.sampled_at, s.reviewed_at, p.code AS specification FROM lab.sample s JOIN lab.spec p ON p.id = s.spec_id
+ WHERE s.source_ref = ANY (CAST(:refs AS text[])) ORDER BY s.sampled_at
+
 -- ---- reading a code ----------------------------------------------------------------------------------------------------------------------
 -- name: scan_number
 SELECT 'lots' AS kind, id, number FROM stock.lot WHERE number = :number

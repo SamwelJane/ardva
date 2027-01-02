@@ -98,6 +98,7 @@ jobs:
       - run: python e2e/test_documents_ui.py e2e/screens
       - run: python e2e/test_training_ui.py e2e/screens
       - run: python e2e/test_training_management_ui.py e2e/screens
+      - run: python e2e/test_sop_management_ui.py e2e/screens
       - run: python e2e/test_personnel_ui.py e2e/screens
       - run: python e2e/test_paper_ui.py e2e/screens
       - run: python e2e/test_quality_ui.py e2e/screens
@@ -120,6 +121,8 @@ jobs:
       - run: python e2e/test_experience_ui.py e2e/screens
       - run: python e2e/test_pdf_ui.py e2e/screens
       - run: python e2e/test_command_centre_ui.py e2e/screens
+      - run: python e2e/test_branding_ui.py e2e/screens
+      - run: python e2e/test_codes_ui.py e2e/screens
       - name: every screen again with a slow network (replies 200 ms late)
         run: ls e2e/test_*_ui.py | xargs -P 2 -I{} python {} /tmp/screens-slow
         env: { ARDVA_E2E_DELAY_MS: "200" }

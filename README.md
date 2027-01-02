@@ -1,4 +1,4 @@
-# Ad Solutions production system
+# Ardva Solutions production system
 
 Phase P1 (platform foundation), phase P2 stream A (Document management with
 the e-logbooks, the standard logbook library and paper pages; Training and
@@ -11,7 +11,7 @@ complete.
 ## Phase P1: platform foundation
 
 This repository is the start of the production system described in the
-*Ad Solutions production system plan*. Phase P1 builds the **platform
+*Ardva Solutions production system plan*. Phase P1 builds the **platform
 foundation**, the part of the system every module depends on. The foundation
 is the system itself: it is not a module, it cannot be switched off, and it is
 not listed with the seven modules.
@@ -301,7 +301,19 @@ Assessment and result: `docs/ux/12-training-assessment.md`, `docs/ux/13-training
 | Ardva console (`/console`) | Five staff roles, companies and agreements, the logbook library in versions, requests, and adaptation on a paper preview. Ardva staff see counts, the approved identity and the names of formats, not records; the company approves what they prepare |
 
 `docs/api.md` lists every address of the API, made by `python -m app.api.listing ../docs/api.md` in `backend/`.
-`frontend/e2e/live_journeys.py` carries nine journeys through the real server and database.
+`frontend/e2e/live_journeys.py` carries eleven journeys through the real server and database.
+
+## Codes, labels and scanning
+
+| Part | What it does |
+| --- | --- |
+| Codes | QR, GS1 Digital Link, GS1 DataMatrix, GS1-128, Code 128, EAN-13 and ITF-14 for materials, lots, batches, equipment, rooms, samples, documents and more; one record or hundreds; suspended, revoked or replaced with a reason |
+| Labels | Templates, sizes and printer resolutions; PDF, ZPL, PNG and SVG files. Each symbol is read back before the file is handed out. A second print needs a reason. The system does not drive printers |
+| Scanning | Camera, handheld reader or typed, on `/scan`. The answer comes from the records at that moment, and never says that an item is genuine |
+| Public page | Off until the company switches it on; then only products and lots it marked public |
+
+Set `ARDVA_PUBLIC_URL` before the first labels are printed: it stands in the QR codes. Design, limits and what comes next:
+`docs/identification.md`.
 
 ## Finding your way on screen
 
@@ -337,7 +349,7 @@ sub-modules have a screen; the other 19 say "No screen yet".
 ## Layout
 
 ```
-db/sql/            reviewed SQL migrations (0001 roles ... 0039 Ardva console) and cluster files
+db/sql/            reviewed SQL migrations (0001 roles ... 0042 codes and labels) and cluster files
 db/tests/          database tests (run.sh)
 backend/app/       domain (pure rules), security, db (named queries), services, api
 backend/tests/     unit tests, cross-checks against PostgreSQL, service and API tests

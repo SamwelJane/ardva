@@ -302,7 +302,7 @@ def document_pdf(doc: Doc) -> bytes:
     buffer = io.BytesIO()
     frame = SimpleDocTemplate(buffer, pagesize=(w, h), leftMargin=left - 6, rightMargin=right - 6, topMargin=top + head_h + 1 * mm, bottomMargin=bottom + 12 * mm,
                               title=f"{doc.values.get('number', '')} {doc.values.get('title', '')}".strip(), author=doc.values.get("company", ""), subject=doc.mark.words if doc.mark else doc.watermark,
-                              creator="Ad Solutions", initialFontName=st.font)
+                              creator="Ardva Solutions", initialFontName=st.font)
     story: list[Any] = []
     if t.signatures_at == "first_page" and doc.signs:
         story += [_sign_table(doc, st, width), Spacer(1, t.font.size)]

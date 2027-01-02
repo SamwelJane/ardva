@@ -112,7 +112,7 @@ def serve_static(route: Route) -> None:
     path = urlparse(route.request.url).path
     file = DIST / path.lstrip("/")
     if path.startswith("/assets/") and file.is_file():
-        route.fulfill(status=200, body=file.read_bytes(), content_type="text/css" if path.endswith(".css") else "application/javascript")
+        route.fulfill(status=200, body=file.read_bytes(), content_type="text/css" if path.endswith(".css") else "image/svg+xml" if path.endswith(".svg") else "application/javascript")
     else:
         route.fulfill(status=200, body=(DIST / "index.html").read_bytes(), content_type="text/html")
 

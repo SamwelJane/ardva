@@ -45,6 +45,8 @@ const PATHS = {
   fullscreen: "M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4",
   outline: "M3.5 5h13M6.5 10h10M6.5 15h10",
   compare: "M8 3.5H3.5v13H8M12 3.5h4.5v13H12M10 2v16",
+  camera: "M3 6.5h3.2L7.5 4.5h5l1.3 2H17v9.5H3zM10 8a2.9 2.9 0 1 1 0 5.8A2.9 2.9 0 0 1 10 8z",
+  codes: "M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13M7 7v6M9.3 7v6M11 7v6M13 7v6",
   upload: "M10 13V4M6.5 7.5 10 4l3.5 3.5M4 16.5h12",
   copies: "M7 6.5h9.5v11H7zM4 13.5H3.5v-11H13V3.5",
   returned: "M8 5 4 9l4 4M4 9h8a4 4 0 0 1 0 8h-2",

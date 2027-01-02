@@ -85,8 +85,8 @@ def test_totp_verify_window_and_replay():
 
 
 def test_totp_uri():
-    uri = totp.provisioning_uri("ABC", account="jane@alpha", issuer="Ad Solutions")
-    assert uri.startswith("otpauth://totp/Ad%20Solutions%3Ajane%40alpha?secret=ABC")
+    uri = totp.provisioning_uri("ABC", account="jane@alpha", issuer="Ardva Solutions")
+    assert uri.startswith("otpauth://totp/Ardva%20Solutions%3Ajane%40alpha?secret=ABC")
 
 
 # ---- tokens and secret box --------------------------------------------------

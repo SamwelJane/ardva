@@ -8,7 +8,7 @@ import path from "node:path";
 const port = Number(process.env.PORT ?? 3000);
 const api = new URL(process.env.ARDVA_API ?? "http://127.0.0.1:8000");
 const assets = path.resolve("dist/assets");
-const types = { ".js": "text/javascript", ".css": "text/css", ".map": "application/json" };
+const types = { ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".map": "application/json" };
 const csp = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 function forward(req, res) {

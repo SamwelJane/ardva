@@ -2,14 +2,14 @@
 import React, { useEffect, useState } from "react";
 import { ApiError, api } from "../api/client";
 import type { Stage } from "../api/types";
+import { PlatformLogo } from "../components/Brand";
 import { Banner, Button, ErrorBanner, TextField } from "../components/ui";
 
 function AuthCard({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
   return (
     <main className="auth-page">
       <div className="auth-card">
-        <div className="brand-mark" aria-hidden="true">A</div>
-        <p className="brand-name">Ad Solutions</p>
+        <PlatformLogo large />
         <h1>{title}</h1>
         {intro && <p className="intro">{intro}</p>}
         {children}

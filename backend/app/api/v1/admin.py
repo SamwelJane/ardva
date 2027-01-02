@@ -193,6 +193,19 @@ def update_settings(body: s.SettingsUpdateIn, request: Request, svc: Services = 
                                            reason=body.reason)
 
 
+@router.get("/branding")
+def get_branding(request: Request, svc: Services = Depends(services)):
+    with svc.auth.request(token(request)) as (db, st):
+        return svc.branding.get(db, st.principal)
+
+
+@router.put("/branding")
+def save_branding(body: s.BrandingIn, request: Request, svc: Services = Depends(services)):
+    with svc.auth.request(token(request)) as (db, st):
+        return svc.branding.save(db, st.principal, values=body.model_dump(exclude={"row_version", "reason"}),
+                                 row_version=body.row_version, reason=body.reason)
+
+
 @router.get("/modules")
 def list_modules(request: Request, svc: Services = Depends(services)):
     with svc.auth.request(token(request)) as (db, st):

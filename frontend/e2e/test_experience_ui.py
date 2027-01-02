@@ -141,7 +141,7 @@ def serve(route: Route):
     path = urlparse(route.request.url).path
     file = DIST / path.lstrip("/")
     asset = path.startswith("/assets/") and file.is_file()
-    kind = "text/html" if not asset else "text/css" if path.endswith(".css") else "application/javascript"
+    kind = "text/html" if not asset else "text/css" if path.endswith(".css") else "image/svg+xml" if path.endswith(".svg") else "application/javascript"
     route.fulfill(status=200, body=(file if asset else DIST / "index.html").read_bytes(), headers={"Content-Type": kind, "Content-Security-Policy": CSP})
 
 

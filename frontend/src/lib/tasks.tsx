@@ -139,6 +139,8 @@ const C_TASKS: [string, (r: Rec) => string, (r: Rec) => string][] = [
   ["conversions_to_decide", (r) => `/logbooks/${r.logbook_id}`, (r) => `Decide whether ${r.logbook_number} goes electronic`],
   ["formats_to_review", () => "/modules/documents/format-reviews", (r) => `Review ${r.subject_name} after the change of ${r.document_number}`],
   ["copies_requested", () => "/modules/documents/copies", (r) => `Issue ${r.copies} ${Number(r.copies) === 1 ? "copy" : "copies"} of ${r.document_number} for ${r.location}`],
+  ["coverage_to_confirm", (r) => `/modules/documents/coverage?tab=register&by=sop&line=${r.id}`, (r) => `Decide whether ${r.document_number} covers ${r.code} ${r.title}`],
+  ["impacts_to_close", (r) => `/modules/documents/impacts/${r.id}`, (r) => `Assess ${r.number}, ${r.reference_no} ${r.new_version}: ${r.decided} of ${r.lines} SOPs decided`],
   ["reviews_due", (r) => `/documents/${r.id}`, (r) => `Periodic review of ${r.number} ${r.title}`],
   ["extensions_to_decide", () => "/modules/documents/reviews", (r) => `Decide on more time for ${r.document_number}`],
   ["risks_to_approve", (r) => `/quality-risk/assessments/${r.id}`, (r) => `Approve risk assessment ${r.number} ${r.title}`],

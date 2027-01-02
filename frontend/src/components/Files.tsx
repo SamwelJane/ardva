@@ -47,7 +47,7 @@ export function Files({ kind, id, files, may, open, reload }: { kind: string; id
 }
 
 /** A file in a form: stored when it is chosen; the form keeps its id. The server checks the kind and the size. */
-export function UploadField({ label, hint, value, onChange, error }: { label: string; hint?: string; value: string; onChange: (id: string) => void; error?: string }) {
+export function UploadField({ label, hint, value, onChange, error, accept }: { label: string; hint?: string; value: string; onChange: (id: string) => void; error?: string; accept?: string }) {
   const [part, setPart] = useState<number | null>(null);
   const [problem, setProblem] = useState("");
   const send = async (file?: File) => {
@@ -61,5 +61,5 @@ export function UploadField({ label, hint, value, onChange, error }: { label: st
     } catch (e) { setProblem((e as ApiError).message); } finally { setPart(null); }
   };
   return <Field label={label} hint={part !== null ? `${Math.round(part * 100)}% sent` : value ? "The file is stored." : hint} error={problem || error}>
-    {(id, by) => <input id={id} aria-describedby={by} type="file" disabled={part !== null} onChange={(e) => void send(e.target.files?.[0])} />}</Field>;
+    {(id, by) => <input id={id} aria-describedby={by} type="file" accept={accept} disabled={part !== null} onChange={(e) => void send(e.target.files?.[0])} />}</Field>;
 }

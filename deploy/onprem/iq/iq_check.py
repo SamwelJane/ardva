@@ -6,7 +6,7 @@ IQ report (JSON and text) for the validation file.
                       --out iq-report --by "Name of the person running it"
 
 Database checks use IQ_DATABASE_URL with psycopg when it is set (inside the application image, as install.sh
-does), otherwise psql with the usual PG* environment (a DBA connection to the Ad Solutions database).
+does), otherwise psql with the usual PG* environment (a DBA connection to the Ardva Solutions database).
 Checks:
   * every SQL migration file shipped has the SHA-256 of the approved build, and none is missing or extra;
   * the database is at the approved migration (alembic head) and its role templates per module are as approved;
@@ -128,11 +128,11 @@ def main() -> int:
     if a.url:
         results += check_web(a.url.rstrip("/"))
     passed = all(ok for _, ok, _ in results)
-    report = {"system": "Ad Solutions", "version": manifest["version"], "ran_at": dt.datetime.now(dt.timezone.utc).isoformat(), "ran_by": a.by,
+    report = {"system": "Ardva Solutions", "version": manifest["version"], "ran_at": dt.datetime.now(dt.timezone.utc).isoformat(), "ran_by": a.by,
               "host": socket.gethostname(), "manifest_sha256": sha(Path(a.manifest)), "passed": passed,
               "checks": [{"check": n, "passed": ok, "evidence": ev} for n, ok, ev in results]}
     Path(f"{a.out}.json").write_text(json.dumps(report, indent=2))
-    lines = [f"IQ report - Ad Solutions {manifest['version']} - {report['ran_at']} - run by {a.by} on {report['host']}", ""]
+    lines = [f"IQ report - Ardva Solutions {manifest['version']} - {report['ran_at']} - run by {a.by} on {report['host']}", ""]
     lines += [f"[{'PASS' if ok else 'FAIL'}] {n}: {ev}" for n, ok, ev in results]
     lines += ["", f"RESULT {'all checks passed' if passed else 'some checks failed'}"]
     Path(f"{a.out}.txt").write_text("\n".join(lines) + "\n")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ad Solutions on-premise installer.
+# Ardva Solutions on-premise installer.
 #   sudo ./install.sh --version 1.3.0 --tls-dir /etc/ardva/tls [--images images.tar] [--url https://ardva.site.local]
 # 1. checks the server (Docker, Compose, disk, memory, port 443, the TLS files);
 # 2. writes .env with new random secrets (once; an existing .env is kept);
@@ -60,4 +60,4 @@ docker compose -f docker-compose.onprem.yml run --rm --no-deps -v "$PWD/iq:/iq:r
   -e IQ_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/ardva" migrate \
   python /iq/iq_check.py --manifest /iq/approved-configuration.json --sql-dir /sql ${URL:+--url "$URL"} --out "/iq-reports/iq-$stamp" --by "${SUDO_USER:-$USER}" \
   || echo "The IQ check found differences: see iq-reports/iq-$stamp.txt before the system is used."
-echo "Installed Ad Solutions $VERSION. IQ report: iq-reports/iq-$stamp.txt"
+echo "Installed Ardva Solutions $VERSION. IQ report: iq-reports/iq-$stamp.txt"
